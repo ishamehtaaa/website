@@ -1079,3 +1079,98 @@ body.bookshelf #bar button {
 .bookform input:focus, .bookform select:focus, .bookform textarea:focus { outline: none; border-color: var(--accent); }
 .bookform textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
 .form-actions { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+
+/* ---- quick add (phone-first) ----
+   status as a two-way switch, category as tappable chips, ♥ as a slider: fewer
+   keyboard trips than selects and number boxes. Rarely-used fields fold into
+   "more details". */
+.bookform .seg {
+  flex-direction: row; gap: 0;
+  border: 1px solid var(--edge); border-radius: var(--radius-md); overflow: hidden;
+}
+.bookform .seg label { flex: 1; margin: 0; }
+.bookform .seg input, .bookform .chip input {
+  position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;
+}
+.bookform .seg span {
+  display: block; text-align: center; cursor: pointer;
+  padding: 11px var(--space-2); color: var(--muted); font-size: var(--text-touch);
+  @media (min-width: 641px) { padding: 7px var(--space-2); font-size: var(--text-sm); }
+}
+.bookform .seg label + label span { border-left: 1px solid var(--edge); }
+.bookform .seg input:checked + span { background: var(--active); color: var(--accent); }
+.bookform .seg input:focus-visible + span,
+.bookform .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.bookform .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bookform .chip span {
+  display: inline-block; cursor: pointer;
+  border: 1px solid var(--edge); border-radius: 999px;
+  padding: 8px 14px; color: var(--muted); font-size: var(--text-sm);
+  @media (min-width: 641px) { padding: 4px 11px; font-size: var(--text-xs); }
+}
+.bookform .chip input:checked + span { border-color: var(--accent); color: var(--accent); background: var(--active); }
+
+.bookform .love-row input[type=range] { padding: 0; border: none; background: transparent; accent-color: var(--love); height: 32px; }
+.bookform .love-out { color: var(--love); font-weight: 600; margin-left: var(--space-1); }
+.bookform [hidden] { display: none; }
+
+.bookform .frow.full { position: relative; }
+.bookform .lookup-status:empty { display: none; }
+.bookform .suggest {
+  list-style: none; margin: var(--space-1) 0 0; padding: 0;
+  background: var(--field); border: 1px solid var(--edge); border-radius: var(--radius-sm);
+}
+.bookform .suggest li + li { border-top: 1px solid var(--line); }
+.bookform .suggest button {
+  width: 100%; text-align: left; font: inherit; cursor: pointer;
+  background: transparent; color: var(--fg); border: none;
+  padding: 11px var(--space-3); display: flex; flex-direction: column; gap: 2px;
+  @media (min-width: 641px) { padding: 7px 10px; }
+}
+.bookform .suggest .s-by { color: var(--muted); font-size: var(--text-xs); }
+@media (hover: hover) {
+  .bookform .suggest button:hover { background: var(--hover); }
+}
+.bookform .suggest button:active { background: var(--active); }
+
+.bookform .more summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
+.bookform .more-grid {
+  display: grid; gap: 14px var(--space-5); margin-top: var(--space-3);
+  grid-template-columns: 1fr;
+  @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
+}
+/* on phones the save button stays reachable while the long form scrolls */
+.bookform .form-actions {
+  position: sticky; bottom: 0; z-index: 1;
+  background: var(--surface);
+  padding: var(--space-2) 0 calc(var(--space-2) + var(--safe-bottom));
+  @media (min-width: 641px) { position: static; padding: 0; }
+}
+.bookform .form-actions button.primary { flex: 1; @media (min-width: 641px) { flex: none; } }
+.bookform .form-actions button:disabled { opacity: 0.6; }
+
+/* floating add button: phones only (desktop has "+ add" in the bar) */
+#fab {
+  position: fixed; z-index: 50;
+  right: max(var(--space-5), var(--safe-right));
+  bottom: calc(var(--space-5) + var(--safe-bottom));
+  width: 56px; height: 56px; border-radius: 50%;
+  border: none; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink);
+  font: inherit; font-size: 30px; line-height: 1;
+  box-shadow: 0 8px 24px var(--shadow);
+  @media (min-width: 641px) { display: none; }
+}
+#fab[hidden] { display: none; }
+
+body.bookshelf #flash {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 60;
+  bottom: calc(92px + var(--safe-bottom));
+  max-width: min(90vw, 32rem);
+  padding: 10px 14px; border-radius: var(--radius-md);
+  background: var(--surface); color: var(--fg); border: 1px solid var(--edge);
+  box-shadow: 0 8px 24px var(--shadow); font-size: var(--text-sm);
+  @media (min-width: 641px) { bottom: var(--space-6); }
+}
+body.bookshelf #flash[hidden] { display: none; }
