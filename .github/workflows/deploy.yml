@@ -1,0 +1,57 @@
+# Deploy to the VM whenever main changes (or on demand from the Actions tab).
+#
+# One-time setup, in GitHub → repo Settings → Secrets and variables → Actions:
+#   SSH_HOST    the VM's address (e.g. ishamehta.ca or its IP)
+#   SSH_USER    the user you normally ssh in as
+#   SSH_KEY     a private key that user accepts (see the README note in the PR)
+#   DEPLOY_DIR  where this repo is checked out on the VM, e.g. /home/isha/website
+#   COMPOSE_DIR (optional) the folder holding the production docker-compose.yml,
+#               if it isn't DEPLOY_DIR
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# never run two deploys at once; a newer push waits for the current one
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: pull and rebuild on the VM
+        uses: appleboy/ssh-action@v1
+        env:
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+          COMPOSE_DIR: ${{ secrets.COMPOSE_DIR }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: DEPLOY_DIR,COMPOSE_DIR
+          command_timeout: 10m
+          script: |
+            set -euo pipefail
+            cd "$DEPLOY_DIR"
+            # --ff-only: refuses (and fails the deploy) rather than clobbering
+            # anything edited by hand on the VM
+            git fetch origin main
+            git checkout main
+            git pull --ff-only origin main
+            cd "${COMPOSE_DIR:-$DEPLOY_DIR}"
+            # rebuild just the website container; caddy and the other apps keep running
+            docker compose up -d --build app
+            docker image prune -f >/dev/null
+            # fail the run if the site didn't come back
+            for i in $(seq 1 20); do
+              if docker compose exec -T app wget -qO- http://localhost:3000/api/hello >/dev/null 2>&1; then
+                echo "deployed $(git -C "$DEPLOY_DIR" rev-parse --short HEAD)"; exit 0
+              fi
+              sleep 2
+            done
+            echo "app didn't respond after deploy"; docker compose logs --tail 50 app; exit 1
