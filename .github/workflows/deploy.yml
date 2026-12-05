@@ -3,7 +3,10 @@
 # One-time setup, in GitHub → repo Settings → Secrets and variables → Actions:
 #   SSH_HOST    the VM's address (e.g. ishamehta.ca or its IP)
 #   SSH_USER    the user you normally ssh in as
-#   SSH_KEY     a private key that user accepts (see the README note in the PR)
+#   SSH_KEY     a private key that user accepts. Make a dedicated one on the VM:
+#                 ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""
+#                 cat ~/.ssh/github_deploy.pub >> ~/.ssh/authorized_keys
+#               then paste the contents of ~/.ssh/github_deploy here
 #   DEPLOY_DIR  where this repo is checked out on the VM, e.g. /home/isha/website
 #   COMPOSE_DIR (optional) the folder holding the production docker-compose.yml,
 #               if it isn't DEPLOY_DIR
