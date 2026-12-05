@@ -428,6 +428,122 @@ app.delete("/api/bookshelf/:id", requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- link lookup (owner-only): paste a URL on your phone, get the title, author
+// and a reading-time estimate filled in. Fetches server-side because most sites
+// don't allow cross-origin reads. Guarded against reaching private addresses,
+// redirects included, and capped in time and size.
+const dns = require("dns").promises;
+const net = require("net");
+
+function privateAddress(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127);
+  }
+  const v = ip.toLowerCase();
+  if (v.startsWith("::ffff:")) return privateAddress(v.slice(7));
+  return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+}
+
+async function safeUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const addrs = await dns.lookup(u.hostname, { all: true }).catch(() => []);
+  if (!addrs.length || addrs.some(a => privateAddress(a.address))) return null;
+  return u;
+}
+
+async function fetchPage(raw) {
+  let url = raw;
+  for (let hop = 0; hop < 4; hop++) {
+    const u = await safeUrl(url);
+    if (!u) return null;
+    const res = await fetch(u, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+      headers: { "User-Agent": "Mozilla/5.0 (bookshelf link preview)", Accept: "text/html" },
+    });
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      url = new URL(res.headers.get("location"), u).href;
+      continue;
+    }
+    if (!res.ok || !/html/i.test(res.headers.get("content-type") || "")) return null;
+    // read at most ~1.5 MB
+    const reader = res.body.getReader();
+    const chunks = [];
+    let size = 0;
+    while (size < 1_500_000) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    reader.cancel().catch(() => {});
+    return Buffer.concat(chunks).toString("utf8");
+  }
+  return null;
+}
+
+const decodeEntities = s => String(s || "")
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+  .replace(/\s+/g, " ").trim();
+
+function metaContent(html, key) {
+  // <meta property|name="key" content="..."> in either attribute order
+  const k = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const a = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${k}["'][^>]*content=["']([^"']*)["']`, "i"));
+  const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${k}["']`, "i"));
+  return decodeEntities((a || b || [])[1]);
+}
+
+app.get("/api/bookshelf/lookup", requireAuth, async (req, res) => {
+  const html = await fetchPage(String(req.query.url || "")).catch(() => null);
+  if (!html) return res.json({});
+  const title = metaContent(html, "og:title") || metaContent(html, "twitter:title") ||
+    decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]);
+  const author = metaContent(html, "author") || metaContent(html, "article:author") ||
+    metaContent(html, "og:site_name");
+  const type = metaContent(html, "og:type");
+  // rough reading time: words in <article> (or <body>) at ~230 wpm
+  const body = (html.match(/<article[\s\S]*?<\/article>/i) || html.match(/<body[\s\S]*<\/body>/i) || [""])[0]
+    .replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  const words = (body.match(/[A-Za-z0-9'’-]+/g) || []).length;
+  res.json({
+    title: title.slice(0, 200),
+    author: /^https?:/i.test(author) ? "" : author.slice(0, 120),
+    medium: /article/i.test(type) ? "article" : "",
+    reading_time: words > 300 ? Math.max(1, Math.round(words / 230)) : null,
+  });
+});
+
+// book title search (owner-only), proxied to Open Library so the add form can
+// offer "tap to fill title + author" without depending on their CORS headers
+app.get("/api/bookshelf/books", requireAuth, async (req, res) => {
+  const q = String(req.query.q || "").trim().slice(0, 120);
+  if (q.length < 3) return res.json([]);
+  try {
+    const r = await fetch(
+      `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=title,author_name&limit=5`,
+      { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "personal-bookshelf/1.0" } }
+    );
+    if (!r.ok) return res.json([]);
+    const data = await r.json();
+    res.json((data.docs || []).filter(d => d.title).map(d => ({
+      title: String(d.title).slice(0, 200),
+      author: String((d.author_name || [])[0] || "").slice(0, 120),
+    })));
+  } catch {
+    res.json([]);
+  }
+});
+
 app.get("/bookshelf", (req, res) => {
   res.sendFile(require("path").join(__dirname, "public", "bookshelf.html"));
 });
