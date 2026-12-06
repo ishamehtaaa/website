@@ -1,5 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
+const path = require("path");
 const db = require("./db");
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -13,6 +14,13 @@ const SITE_PASSWORD = process.env.SITE_PASSWORD || "";
 app.set("trust proxy", 1);
 
 app.use(express.json({ limit: "6mb" }));
+
+// never let a browser guess a response's type: user-supplied bytes (scrapbook
+// photos) must only ever render as what we label them.
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
 
 // ---- auth (stateless HMAC-signed cookie, no sessions table) ----
 const COOKIE = "sb_session";
@@ -117,10 +125,6 @@ app.get("/api/whoami", (req, res) => {
   res.json({ authed: isAuthed(req) });
 });
 
-app.get("/api/hello", (req, res) => {
-  res.json({ message: "Hello from the backend!", time: new Date().toISOString() });
-});
-
 app.get("/api/count", (req, res) => {
   const row = db
     .prepare("UPDATE counter SET visits = visits + 1 WHERE id = 1 RETURNING visits")
@@ -135,7 +139,7 @@ app.get("/api/count/peek", (req, res) => {
 
 app.get("/api/guestbook", (req, res) => {
   const rows = db
-    .prepare("SELECT name, message, created_at FROM guestbook ORDER BY id DESC LIMIT 100")
+    .prepare("SELECT id, name, message, created_at FROM guestbook ORDER BY id DESC LIMIT 100")
     .all();
   res.json(rows);
 });
@@ -148,6 +152,12 @@ app.post("/api/guestbook", (req, res) => {
     return res.status(400).json({ error: "name and message required" });
   }
   db.prepare("INSERT INTO guestbook (name, message) VALUES (?, ?)").run(name, message);
+  res.json({ ok: true });
+});
+
+// owner-only: clear out spam
+app.delete("/api/guestbook/:id", requireAuth, (req, res) => {
+  db.prepare("DELETE FROM guestbook WHERE id = ?").run(Number(req.params.id));
   res.json({ ok: true });
 });
 
@@ -239,6 +249,13 @@ function boardAccess(req, res, slug) {
 // ---- scrapbook ----
 const SCRAP_TYPES = new Set(["note", "image", "link"]);
 
+// the public board is open to visitors, so its content is untrusted. Photos are
+// served back from this origin, which makes an HTML or SVG "photo" a way to run
+// script with the owner's session: only plain raster images are accepted. Links
+// must be http(s), never javascript: and friends.
+const IMAGE_DATA_URL = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=\s]+$/;
+const HTTP_URL = /^https?:\/\/\S+$/i;
+
 app.get("/api/scrapbook", (req, res) => {
   const board = boardAccess(req, res);
   if (!board) return;
@@ -267,7 +284,9 @@ app.get("/api/scrapbook/img/:id", (req, res) => {
 
   const m = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(row.content || "");
   if (!m) return res.status(404).end();
-  const mime = m[1] || "application/octet-stream";
+  const mime = m[1] || "";
+  // rows saved before upload validation existed could hold anything
+  if (!/^image\/(png|jpeg|gif|webp|avif)$/.test(mime)) return res.status(404).end();
   const buf = m[2]
     ? Buffer.from(m[3], "base64")
     : Buffer.from(decodeURIComponent(m[3]), "utf8");
@@ -295,8 +314,16 @@ app.post("/api/scrapbook", (req, res) => {
     return res.status(400).json({ error: "content required" });
   }
   // images are data URLs and can be large; notes/links are short text
-  const maxLen = type === "image" ? 6_000_000 : 2000;
-  content = content.slice(0, maxLen);
+  if (type === "image") {
+    if (content.length > 6_000_000 || !IMAGE_DATA_URL.test(content)) {
+      return res.status(400).json({ error: "photo must be a png, jpeg, gif, webp or avif" });
+    }
+  } else {
+    content = content.slice(0, 2000);
+  }
+  if (type === "link" && !HTTP_URL.test(content)) {
+    return res.status(400).json({ error: "link must start with http:// or https://" });
+  }
 
   const top = db.prepare("SELECT COALESCE(MAX(z), 0) + 1 AS z FROM scrapbook WHERE board_id = ?").get(board.id).z;
   const info = db
@@ -544,13 +571,10 @@ app.get("/api/bookshelf/books", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/bookshelf", (req, res) => {
-  res.sendFile(require("path").join(__dirname, "public", "bookshelf.html"));
-});
-
-app.get("/scrapbook", (req, res) => {
-  res.sendFile(require("path").join(__dirname, "public", "scrapbook.html"));
-});
+// clean URLs for the pages (/bookshelf rather than /bookshelf.html)
+for (const page of ["bookshelf", "scrapbook", "login"]) {
+  app.get(`/${page}`, (req, res) => res.sendFile(path.join(__dirname, "public", `${page}.html`)));
+}
 
 app.use(express.static("public"));
 app.listen(PORT, () => console.log(`Server listening on port ${PORT}`));
