@@ -10,17 +10,20 @@
 </head>
 <body class="scrapbook">
   <div id="bar">
-    <a href="/">← home</a>
-    <a href="/bookshelf">bookshelf</a>
+    <nav class="sitenav">
+      <a href="/">home</a>
+      <a href="/scrapbook" aria-current="page">scrapbook</a>
+      <a href="/bookshelf">bookshelf</a>
+    </nav>
     <nav id="boards"></nav>
     <span id="add-controls">
-      <button data-add="note">+ note</button>
-      <button data-add="image">+ photo</button>
-      <button data-add="link">+ link</button>
+      <button data-add="note" title="add a note (n)">+ note</button>
+      <button data-add="image" title="add photos (p)">+ photo</button>
+      <button data-add="link" title="add a link (l)">+ link</button>
     </span>
     <span id="owner-controls"></span>
     <span id="auth-control"></span>
-    <span id="hint">drag to move · click to select · double-click to remove</span>
+    <span id="hint">paste or drop photos, links &amp; text · drag to move · double-click to remove</span>
   </div>
 
   <div id="board">
@@ -31,16 +34,19 @@
     <div class="deadend-card">
       <p>404 — there's nothing here</p>
       <a href="/">← back home</a>
+      <a href="/login?next=/scrapbook">log in</a>
     </div>
   </div>
 
-  <input type="file" id="file-input" accept="image/*" hidden />
+  <input type="file" id="file-input" accept="image/*" multiple hidden />
+  <div id="dropzone" hidden>drop to add to the board</div>
 
   <dialog id="overlay">
     <form class="modal" id="modal" autocomplete="off"></form>
   </dialog>
 
   <script src="/vendor/interact.min.js"></script>
+  <script src="/common.js"></script>
   <script src="/scrapbook.js"></script>
 </body>
 </html>

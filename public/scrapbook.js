@@ -1,6 +1,4 @@
-// ---- helpers ----
-const esc = s => String(s).replace(/[&<>"']/g, c =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// ---- helpers (esc, httpUrl, jsonBody, api, flash, sign-in: see common.js) ----
 
 // coalesce a burst of calls (e.g. many images finishing at once) into one run on
 // the next frame.
@@ -149,7 +147,7 @@ function itemInner(it) {
   }
   if (it.type === "link") {
     const cap = it.caption ? `<div class="cap">${esc(it.caption)}</div>` : "";
-    return `${cap}<a href="${esc(it.content)}" target="_blank" rel="noopener">${esc(it.content)}</a>`;
+    return `${cap}<a href="${esc(httpUrl(it.content))}" target="_blank" rel="noopener">${esc(it.content)}</a>`;
   }
   return esc(it.content); // note
 }
@@ -230,11 +228,8 @@ function normalizePositions(rows) {
   rows.forEach(r => {
     r.x += dx;
     r.y += dy;
-    api(`/api/scrapbook/${r.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ x: r.x, y: r.y, rotation: r.rotation, z: r.z }),
-    }).catch(() => {});
+    api(`/api/scrapbook/${r.id}`, jsonBody("PATCH", { x: r.x, y: r.y, rotation: r.rotation, z: r.z }))
+      .catch(() => {});
   });
 }
 
@@ -285,53 +280,45 @@ function reflowMobile(rows, els) {
   }
 }
 
-// central fetch: rejects on non-2xx and logs, so silent failures stop being silent.
-function api(url, opts) {
-  return fetch(url, opts).then(r => {
-    if (!r.ok) throw new Error(`${opts?.method || "GET"} ${url} → ${r.status}`);
-    return r;
-  }).catch(err => {
-    console.error("[scrapbook]", err);
-    throw err;
-  });
-}
-
-
 // no access (private + no key, or no such board): make the page look like any
 // dead link — hide everything and show a plain 404 with a way home.
 function showDeadEnd() {
   board.hidden = true;
   document.getElementById("bar").hidden = true;
   document.getElementById("deadend").hidden = false;
+  // the owner may just be logged out: offer a way in that comes straight back
+  document.querySelector('#deadend a[href^="/login"]').href =
+    `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 }
 
 // ---- adding ----
-function postItem(payload) {
-  return api(listUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  }).then(r => r.json());
-}
-
 // POST an item, render it, and grow the board to fit. For photos, the grow waits
 // on the image so a tall picture near the edge still extends the scrollable area.
 function placeNewItem(payload) {
-  return postItem(payload).then(renderItem).then(el => {
-    whenImageReady(el, () => growToFit(el));
-    return el;
-  });
+  return fetch(listUrl, jsonBody("POST", payload))
+    .then(async r => {
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "couldn't add that");
+      return r.json();
+    })
+    .then(renderItem)
+    .then(el => {
+      whenImageReady(el, () => growToFit(el));
+      return el;
+    })
+    .catch(err => flash(err.message || "couldn't add that"));
 }
 
-// drop new items somewhere near the middle, with a small random offset + tilt
-function freshPlacement() {
-  const jitter = () => Math.round((Math.random() - 0.5) * 160);
-  // item top is board-relative; the board is offset down by its reserved gutter
-  // (reserveToolbarSpace), so subtract that to land items at the viewport centre
-  // rather than a gutter-height below it.
-  const boardTop = board.getBoundingClientRect().top + window.scrollY;
-  const x = Math.max(12, Math.round(window.scrollX + window.innerWidth / 2 - 110) + jitter());
-  const y = Math.round(window.scrollY + window.innerHeight / 2 - 60 - boardTop) + jitter();
+// where a new item lands: at `point` (viewport coords of a drop) if given, else
+// near the middle of the screen with a small random offset. Always a slight tilt.
+function freshPlacement(point) {
+  const jitter = () => point ? 0 : Math.round((Math.random() - 0.5) * 160);
+  // item coords are board-relative, and the board sits below a reserved toolbar
+  // gutter (reserveToolbarSpace), so measure from the board's own corner.
+  const b = board.getBoundingClientRect();
+  const cx = point ? point.x : window.innerWidth / 2;
+  const cy = point ? point.y : window.innerHeight / 2;
+  const x = Math.max(12, Math.round(cx - b.left - 110) + jitter());
+  const y = Math.max(12, Math.round(cy - b.top - 60) + jitter());
   const place = { x, y, rotation: +((Math.random() - 0.5) * 8).toFixed(1) };
   // on mobile, also seed the item's mobile position (same board-relative spot) so
   // it lands where the viewer is looking instead of being reflowed on next load
@@ -339,13 +326,23 @@ function freshPlacement() {
   return place;
 }
 
+// a lone URL becomes a link card; anything else is a sticky note
+function addText(text, point) {
+  text = text.trim();
+  if (!text) return;
+  if (/^https?:\/\/\S+$/i.test(text)) {
+    placeNewItem({ type: "link", content: text, ...freshPlacement(point) });
+  } else {
+    placeNewItem({ type: "note", content: text.slice(0, 2000), ...freshPlacement(point) });
+  }
+}
+
 async function addNote() {
   const r = await openModal({
     title: "new note",
-    fields: [{ name: "text", label: "what's on your mind?", type: "textarea", placeholder: "type something…" }],
+    fields: [{ name: "text", label: "what's on your mind?", type: "textarea", placeholder: "type something, or paste a link…" }],
   });
-  if (!r || !r.text) return;
-  placeNewItem({ type: "note", content: r.text, ...freshPlacement() });
+  if (r && r.text) addText(r.text);
 }
 
 async function addLink() {
@@ -357,7 +354,9 @@ async function addLink() {
     ],
   });
   if (!r || !r.url) return;
-  placeNewItem({ type: "link", content: r.url, caption: r.caption, ...freshPlacement() });
+  // people paste "example.com" without the scheme; assume https
+  const url = /^[a-z][a-z0-9+.-]*:/i.test(r.url) ? r.url : `https://${r.url}`;
+  placeNewItem({ type: "link", content: url, caption: r.caption, ...freshPlacement() });
 }
 
 function addPhoto() {
@@ -365,36 +364,114 @@ function addPhoto() {
   fileInput.click();
 }
 
-fileInput.addEventListener("change", () => {
-  const file = fileInput.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => downscale(reader.result, 1000, async dataUrl => {
+fileInput.addEventListener("change", () => addPhotos(fileInput.files, null, false));
+
+// add one or more photo files. A single photo picked from the button asks for an
+// optional caption; several at once, or a paste/drop, go straight on the board.
+// `point` is a drop position; several photos fan out from it.
+async function addPhotos(files, point, quiet) {
+  const images = [...files].filter(f => f.type.startsWith("image/"));
+  if (!images.length) return;
+  let caption = "";
+  if (images.length === 1 && !quiet) {
     const r = await openModal({
       title: "new photo",
       fields: [{ name: "caption", label: "caption (optional)", type: "text", placeholder: "say something…" }],
     });
     if (!r) return; // cancelled
-    placeNewItem({ type: "image", content: dataUrl, caption: r.caption, ...freshPlacement() });
+    caption = r.caption;
+  }
+  if (images.length > 1) flash(`adding ${images.length} photos…`);
+  for (const [i, file] of images.entries()) {
+    const dataUrl = await downscale(file, 1000);
+    if (!dataUrl) { flash(`couldn't read ${file.name || "that photo"}`); continue; }
+    const at = point ? { x: point.x + i * 30, y: point.y + i * 30 } : null;
+    await placeNewItem({ type: "image", content: dataUrl, caption, ...freshPlacement(at) });
+  }
+}
+
+// shrink large photos client-side so data URLs stay small, and re-encode anything
+// that isn't a plain web image (the server only accepts png/jpeg/gif/webp/avif).
+// Resolves to a data URL, or null if the browser can't decode the file.
+function downscale(file, maxPx) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve(null);
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+        if (scale === 1 && /^data:image\/(png|jpeg|gif|webp|avif);/.test(dataUrl)) return resolve(dataUrl);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   });
-  reader.readAsDataURL(file);
+}
+
+// ---- quick add: paste, drag-and-drop, keyboard ----
+const canAdd = () => !board.hidden;
+
+// paste anywhere on the page (outside a text box): a copied photo, link or text
+// goes straight onto the board
+document.addEventListener("paste", e => {
+  if (!canAdd() || typingIn(e)) return;
+  const dt = e.clipboardData;
+  if (!dt) return;
+  if ([...dt.files].some(f => f.type.startsWith("image/"))) {
+    e.preventDefault();
+    addPhotos(dt.files, null, true);
+    return;
+  }
+  const text = dt.getData("text/plain");
+  if (text.trim()) { e.preventDefault(); addText(text); }
 });
 
-// shrink large photos client-side so data URLs stay small
-function downscale(dataUrl, maxPx, cb) {
-  const img = new Image();
-  img.onload = () => {
-    const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
-    if (scale === 1) return cb(dataUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    cb(canvas.toDataURL("image/jpeg", 0.85));
-  };
-  img.onerror = () => cb(dataUrl);
-  img.src = dataUrl;
-}
+// drop photos (from the desktop or another tab), links or text where you want them
+const dropzone = document.getElementById("dropzone");
+let dragDepth = 0, draggingFromPage = false;
+const droppable = e => canAdd() && !draggingFromPage &&
+  [...(e.dataTransfer?.types || [])].some(t => t === "Files" || t === "text/uri-list" || t === "text/plain");
+// a link dragged off one of the board's own cards would otherwise duplicate itself
+document.addEventListener("dragstart", () => { draggingFromPage = true; });
+document.addEventListener("dragend", () => { draggingFromPage = false; });
+window.addEventListener("dragenter", e => {
+  if (!droppable(e)) return;
+  e.preventDefault();
+  dragDepth += 1;
+  dropzone.hidden = false;
+});
+window.addEventListener("dragover", e => { if (droppable(e)) e.preventDefault(); });
+window.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) dropzone.hidden = true;
+});
+window.addEventListener("drop", e => {
+  dragDepth = 0;
+  dropzone.hidden = true;
+  if (!droppable(e)) return;
+  e.preventDefault();
+  const point = { x: e.clientX, y: e.clientY };
+  const dt = e.dataTransfer;
+  if (dt.files.length) return addPhotos(dt.files, point, true);
+  // uri-list may hold several lines and # comments; take the first URL
+  const uri = (dt.getData("text/uri-list") || "").split(/\r?\n/).find(l => l && !l.startsWith("#"));
+  addText(uri || dt.getData("text/plain"), point);
+});
+
+// keyboard: n = note, p = photo, l = link
+document.addEventListener("keydown", e => {
+  if (!canAdd() || typingIn(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  const action = { n: addNote, p: addPhoto, l: addLink }[e.key.toLowerCase()];
+  if (action) { e.preventDefault(); action(); }
+});
 
 // ---- interaction: drag, resize handle, pinch (+ persist) ----
 const MIN_SCALE = 0.3, MAX_SCALE = 4;
@@ -434,15 +511,11 @@ function persist(el) {
   const pos = mobileMode()
     ? { mx: left, my: top, mscale: sc }
     : { x: left, y: top, scale: sc };
-  api(`/api/scrapbook/${el.dataset.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...pos,
-      rotation: parseFloat(el.dataset.rot) || 0,
-      z: parseInt(el.style.zIndex, 10) || topZ,
-    }),
-  }).catch(() => {});
+  api(`/api/scrapbook/${el.dataset.id}`, jsonBody("PATCH", {
+    ...pos,
+    rotation: parseFloat(el.dataset.rot) || 0,
+    z: parseInt(el.style.zIndex, 10) || topZ,
+  })).catch(() => flash("couldn't save that move"));
 }
 
 function makeDraggable(el) {
@@ -553,7 +626,6 @@ document.getElementById("bar").addEventListener("click", e => {
 // ---- boards + auth ----
 const boardsNav = document.getElementById("boards");
 const ownerControls = document.getElementById("owner-controls");
-const authControl = document.getElementById("auth-control");
 
 // the board switcher only exists for logged-in users; to a public visitor the
 // page looks exactly as it did before (just the add buttons + home link).
@@ -585,13 +657,6 @@ function renderOwnerControls(boards) {
   if (share) share.onclick = () => shareBoard(current);
   const del = document.getElementById("del-board");
   if (del) del.onclick = () => deleteBoard(current);
-}
-
-function renderAuth() {
-  // no public "log in" button — logging in is done with a ?key=… link. Only
-  // surface a way back out once you're in.
-  authControl.innerHTML = authed ? '<button id="logout">log out</button>' : "";
-  if (authed) document.getElementById("logout").onclick = logout;
 }
 
 function growToFit(el) {
@@ -634,23 +699,16 @@ async function newBoard() {
   if (!r || !r.title) return;
   let created;
   try {
-    const res = await api("/api/boards", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: r.title, visibility: r.visibility }),
-    });
+    const res = await api("/api/boards", jsonBody("POST", { title: r.title, visibility: r.visibility }));
     created = await res.json();
-  } catch { return; }
+  } catch { flash("couldn't create that board"); return; }
   location.href = `/scrapbook?board=${encodeURIComponent(created.slug)}`;
 }
 
 async function toggleVisibility(b) {
   const next = b.visibility === "private" ? "public" : "private";
-  await api(`/api/boards/${encodeURIComponent(b.slug)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility: next }),
-  }).catch(() => {});
+  await api(`/api/boards/${encodeURIComponent(b.slug)}`, jsonBody("PATCH", { visibility: next }))
+    .catch(() => {});
   location.reload();
 }
 
@@ -660,31 +718,12 @@ async function deleteBoard(b) {
   location.href = "/scrapbook";
 }
 
-async function logout() {
-  await api("/api/logout", { method: "POST" }).catch(() => {});
-  location.href = "/scrapbook"; // drop any private ?board= and land on the public one
-}
-
 // the key from the secret link, kept in memory so we can build share links.
 let unlockKey = null;
 
 // ---- init ----
 (async function init() {
-  const params = new URLSearchParams(location.search);
-  const key = params.get("key");
-  if (key) {
-    unlockKey = key;
-    // exchange the key for a session cookie, then scrub it from the address bar
-    // so the password doesn't sit in the URL after the page loads.
-    await api("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: key }),
-    }).catch(() => {});
-    params.delete("key");
-    const qs = params.toString();
-    history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : ""));
-  }
+  unlockKey = await signInFromLink();
 
   // kick off the board items (the heaviest payload — images ride inline) right
   // away, in parallel with the auth/boards chrome. It only needs the login
@@ -692,13 +731,14 @@ let unlockKey = null;
   loadBoard();
 
   const [who, boards] = await Promise.all([
-    fetch("/api/whoami").then(r => r.json()).catch(() => ({ authed: false })),
+    whoami(),
     fetch("/api/boards").then(r => r.json()).catch(() => []),
   ]);
-  authed = !!who.authed;
+  authed = who;
   renderBoards(boards);
   renderOwnerControls(boards);
-  renderAuth();
+  // logging out drops any private ?board= and lands on the public one
+  renderAuthControl(document.getElementById("auth-control"), authed, "/scrapbook");
   // the bar's height is only known once its controls are in the DOM; reserve the
   // gutter now and re-fit the board around the new offset.
   reserveToolbarSpace();
