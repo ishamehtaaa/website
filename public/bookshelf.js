@@ -1,36 +1,4 @@
-// ---- helpers (self-contained; the bookshelf shares no code with the scrapbook) ----
-const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-// esc() blocks attribute-breaking but not scheme abuse: javascript: in an href
-// runs on click. Anything not http(s) is defused.
-const httpUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
-
-// central fetch: rejects on non-2xx and logs, so silent failures stop being silent.
-function api(url, opts) {
-  return fetch(url, opts).then(r => {
-    if (!r.ok) throw new Error(`${opts?.method || "GET"} ${url} → ${r.status}`);
-    return r;
-  }).catch(err => {
-    console.error("[bookshelf]", err);
-    throw err;
-  });
-}
-
-let flashTimer;
-function flash(msg) {
-  let el = document.getElementById("flash");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "flash";
-    el.setAttribute("role", "status");
-    document.body.appendChild(el);
-  }
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { el.hidden = true; }, 3500);
-}
+// ---- helpers (esc, httpUrl, jsonBody, api, flash, sign-in: see common.js) ----
 
 // escape text but turn bare http(s) URLs into links; newlines are preserved by the
 // writeup's `white-space: pre-wrap`, so no <br> needed.
@@ -241,10 +209,9 @@ function render() {
 
   // owner-only controls. On phones the bar's "+ add" is joined by a floating
   // button in thumb reach, so adding never means scrolling back to the top.
-  ownerAdd.innerHTML = authed ? `<button id="add-book">+ add</button>` : "";
+  ownerAdd.innerHTML = authed ? `<button id="add-book" title="add (n)">+ add</button>` : "";
   if (authed) document.getElementById("add-book").onclick = () => startAdd();
-  authControl.innerHTML = authed ? `<button id="logout">log out</button>` : "";
-  if (authed) document.getElementById("logout").onclick = logout;
+  renderAuthControl(authControl, authed, "/bookshelf");
   fab.hidden = !authed || adding;
 
   wireForms();
@@ -403,11 +370,7 @@ async function save(form) {
   const btn = form.querySelector("button[type=submit]");
   btn.disabled = true;
   try {
-    const res = await api(id ? `/api/bookshelf/${id}` : "/api/bookshelf", {
-      method: id ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const res = await api(id ? `/api/bookshelf/${id}` : "/api/bookshelf", jsonBody(id ? "PATCH" : "POST", payload));
     const row = await res.json();
     if (id) {
       entries = entries.map(b => (b.id === row.id ? row : b));
@@ -442,11 +405,7 @@ async function remove(id) {
 
 async function markRead(id) {
   try {
-    const res = await api(`/api/bookshelf/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "read" }),
-    });
+    const res = await api(`/api/bookshelf/${id}`, jsonBody("PATCH", { status: "read" }));
     const row = await res.json();
     entries = entries.map(b => (b.id === row.id ? row : b));
     // straight into edit, so the score and notes can go in right away
@@ -481,10 +440,7 @@ shelf.addEventListener("click", e => {
     markRead(id);
   } else if (action === "cancel") {
     if (adding && el.closest(".addslot")) clearDraft();
-    adding = false;
-    addSeed = null;
-    editingId = null;
-    render();
+    closeForm();
   }
 });
 
@@ -509,23 +465,35 @@ fab.hidden = true;
 fab.onclick = () => startAdd();
 document.body.appendChild(fab);
 
-async function logout() {
-  await api("/api/logout", { method: "POST" }).catch(() => { });
-  location.href = "/bookshelf";
+// close whichever form is open. An add in progress survives as a draft, so
+// Escape is never destructive; the cancel button is the way to discard it.
+function closeForm() {
+  adding = false;
+  addSeed = null;
+  editingId = null;
+  render();
 }
+
+// keyboard: n (or a) to add, Escape to close the form, Cmd/Ctrl+Enter to save
+document.addEventListener("keydown", e => {
+  const form = e.target.closest?.(".bookform");
+  if (form && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    form.requestSubmit();
+  } else if (e.key === "Escape" && (adding || editingId != null)) {
+    e.preventDefault();
+    closeForm();
+  } else if (authed && !adding && !typingIn(e) && !e.metaKey && !e.ctrlKey && !e.altKey &&
+             (e.key === "n" || e.key === "a")) {
+    e.preventDefault();
+    startAdd();
+  }
+});
 
 // ---- init ----
 (async function init() {
+  await signInFromLink();
   const params = new URLSearchParams(location.search);
-  const key = params.get("key");
-  if (key) {
-    // exchange the key for a session cookie, then scrub it from the address bar
-    await api("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: key }),
-    }).catch(() => { });
-  }
 
   // a prefilled add: /bookshelf?add&url=…&title=… — what the Android share
   // sheet (manifest share_target) and an iOS Shortcut both open. Shared text
@@ -539,19 +507,23 @@ async function logout() {
     seed = { url, title, author: params.get("author") || "", status: params.get("status") === "queue" ? "queue" : "read" };
   }
 
-  for (const k of ["key", "add", "url", "title", "text", "author", "status"]) params.delete(k);
+  for (const k of ["add", "url", "title", "text", "author", "status"]) params.delete(k);
   const qs = params.toString();
   history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : ""));
 
   const [rows, who] = await Promise.all([
     fetch("/api/bookshelf").then(r => r.json()).catch(() => []),
-    fetch("/api/whoami").then(r => r.json()).catch(() => ({ authed: false })),
+    whoami(),
   ]);
   entries = Array.isArray(rows) ? rows : [];
-  authed = !!who.authed;
+  authed = who;
   render();
   if (seed) {
     if (authed) startAdd(seed);
-    else flash("log in first (open your ?key= link once), then share again");
+    else {
+      // send the share on through the log-in page so nothing has to be redone
+      const back = new URLSearchParams({ add: "", url: seed.url, title: seed.title, author: seed.author, status: seed.status });
+      location.href = `/login?next=${encodeURIComponent("/bookshelf?" + back)}`;
+    }
   }
 })();
