@@ -40,6 +40,13 @@ jobs:
           command_timeout: 10m
           script: |
             set -euo pipefail
+            # quoted paths don't expand a leading ~, so do it here
+            DEPLOY_DIR="${DEPLOY_DIR/#\~/$HOME}"
+            COMPOSE_DIR="${COMPOSE_DIR/#\~/$HOME}"
+            if [ ! -d "$DEPLOY_DIR/.git" ]; then
+              echo "DEPLOY_DIR isn't a git checkout on this machine (logged in as $(whoami), home $HOME)"
+              exit 1
+            fi
             cd "$DEPLOY_DIR"
             # --ff-only: refuses (and fails the deploy) rather than clobbering
             # anything edited by hand on the VM
@@ -48,13 +55,13 @@ jobs:
             git pull --ff-only origin main
             cd "${COMPOSE_DIR:-$DEPLOY_DIR}"
             # rebuild just the website container; caddy and the other apps keep running
-            docker compose up -d --build app
+            docker compose up -d --build website
             docker image prune -f >/dev/null
             # fail the run if the site didn't come back
             for i in $(seq 1 20); do
-              if docker compose exec -T app wget -qO- http://localhost:3000/api/hello >/dev/null 2>&1; then
+              if docker compose exec -T website wget -qO- http://localhost:3000/api/hello >/dev/null 2>&1; then
                 echo "deployed $(git -C "$DEPLOY_DIR" rev-parse --short HEAD)"; exit 0
               fi
               sleep 2
             done
-            echo "app didn't respond after deploy"; docker compose logs --tail 50 app; exit 1
+            echo "app didn't respond after deploy"; docker compose logs --tail 50 website; exit 1
