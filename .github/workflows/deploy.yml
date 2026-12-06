@@ -10,6 +10,8 @@
 #   DEPLOY_DIR  where this repo is checked out on the VM, e.g. /home/isha/website
 #   COMPOSE_DIR (optional) the folder holding the production docker-compose.yml,
 #               if it isn't DEPLOY_DIR
+#   APP_SERVICE (optional) the website's service name in that compose file;
+#               defaults to "app" (`docker compose config --services` lists them)
 name: deploy
 
 on:
@@ -32,11 +34,12 @@ jobs:
         env:
           DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
           COMPOSE_DIR: ${{ secrets.COMPOSE_DIR }}
+          APP_SERVICE: ${{ secrets.APP_SERVICE }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          envs: DEPLOY_DIR,COMPOSE_DIR
+          envs: DEPLOY_DIR,COMPOSE_DIR,APP_SERVICE
           command_timeout: 10m
           script: |
             set -euo pipefail
@@ -54,14 +57,21 @@ jobs:
             git checkout main
             git pull --ff-only origin main
             cd "${COMPOSE_DIR:-$DEPLOY_DIR}"
+            SERVICE="${APP_SERVICE:-app}"
+            if ! docker compose config --services | grep -qx "$SERVICE"; then
+              echo "no service named '$SERVICE' in $(pwd). Services here:"
+              docker compose config --services | sed 's/^/  - /'
+              echo "set the APP_SERVICE secret to the website's one (or COMPOSE_DIR if this is the wrong folder)"
+              exit 1
+            fi
             # rebuild just the website container; caddy and the other apps keep running
-            docker compose up -d --build app
+            docker compose up -d --build "$SERVICE"
             docker image prune -f >/dev/null
             # fail the run if the site didn't come back
             for i in $(seq 1 20); do
-              if docker compose exec -T app wget -qO- http://localhost:3000/api/hello >/dev/null 2>&1; then
+              if docker compose exec -T "$SERVICE" wget -qO- http://localhost:3000/api/hello >/dev/null 2>&1; then
                 echo "deployed $(git -C "$DEPLOY_DIR" rev-parse --short HEAD)"; exit 0
               fi
               sleep 2
             done
-            echo "app didn't respond after deploy"; docker compose logs --tail 50 app; exit 1
+            echo "app didn't respond after deploy"; docker compose logs --tail 50 "$SERVICE"; exit 1
