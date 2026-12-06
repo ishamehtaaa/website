@@ -9,9 +9,11 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="home">
-  <nav id="nav">
-    <a href="/scrapbook">scrapbook →</a>
-    <a href="/bookshelf">bookshelf →</a>
+  <nav id="nav" class="sitenav">
+    <a href="/" aria-current="page">home</a>
+    <a href="/scrapbook">scrapbook</a>
+    <a href="/bookshelf">bookshelf</a>
+    <span id="auth-control"></span>
   </nav>
 
   <main>
@@ -22,15 +24,16 @@
 
   <aside id="guestbook">
     <h2>guestbook</h2>
-    <div class="gb-form">
-      <input id="gb-name" placeholder="your name" maxlength="50" />
-      <textarea id="gb-message" placeholder="leave a note..." maxlength="500"></textarea>
-      <button id="gb-submit">sign</button>
-      <span id="gb-status"></span>
-    </div>
+    <form class="gb-form" id="gb-form" autocomplete="off">
+      <input id="gb-name" placeholder="your name" maxlength="50" autocomplete="nickname" enterkeyhint="next" />
+      <textarea id="gb-message" placeholder="leave a note..." maxlength="500" enterkeyhint="send"></textarea>
+      <button id="gb-submit" type="submit">sign</button>
+      <span id="gb-status" aria-live="polite"></span>
+    </form>
     <ul id="gb-entries"></ul>
   </aside>
 
+  <script src="/common.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
