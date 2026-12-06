@@ -1,10 +1,11 @@
 {
-  "name": "deploy-demo",
+  "name": "isha-house",
   "version": "1.0.0",
-  "description": "Minimal full-stack deploy demo",
+  "description": "isha's house: scrapbook, bookshelf and guestbook",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "reset-count": "node scripts/reset-count.js"
   },
   "dependencies": {
     "better-sqlite3": "12.10.0",
