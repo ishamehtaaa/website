@@ -40,6 +40,13 @@ jobs:
           command_timeout: 10m
           script: |
             set -euo pipefail
+            # quoted paths don't expand a leading ~, so do it here
+            DEPLOY_DIR="${DEPLOY_DIR/#\~/$HOME}"
+            COMPOSE_DIR="${COMPOSE_DIR/#\~/$HOME}"
+            if [ ! -d "$DEPLOY_DIR/.git" ]; then
+              echo "DEPLOY_DIR isn't a git checkout on this machine (logged in as $(whoami), home $HOME)"
+              exit 1
+            fi
             cd "$DEPLOY_DIR"
             # --ff-only: refuses (and fails the deploy) rather than clobbering
             # anything edited by hand on the VM
