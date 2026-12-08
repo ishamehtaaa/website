@@ -1,0 +1,94 @@
+# isha's house
+
+ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, and a bookshelf reading log.
+
+Next.js (App Router) + React + TypeScript, with SQLite through Drizzle. One server process, one database file.
+
+## Running it
+
+```sh
+cp .env.example .env    # set SITE_PASSWORD
+npm install
+npm run dev             # http://localhost:3000
+```
+
+The database is created at `data/site.db` on first start.
+
+| command | what it does |
+| --- | --- |
+| `npm run dev` | dev server with hot reload |
+| `npm run typecheck` | TypeScript check |
+| `npm run build` | production build (what CI and Docker run) |
+| `npm run db:generate` | write a migration after changing `src/db/schema.ts` |
+| `npm run backup` | copy the database to `data/backups/` |
+| `npm run reset-count [n]` | set the visitor count |
+
+## Logging in
+
+Every page has a **log in** link. Use `SITE_PASSWORD`. A login lasts a year on that device.
+
+On a phone, an app added to the home screen keeps its own cookies apart from Safari, so log in once from inside the app too: tap **log in** on the bookshelf.
+
+Logged in, you can:
+- add, edit and delete bookshelf entries
+- make and manage scrapbook boards
+- delete guestbook notes
+
+## Scrapbook boards
+
+The main board (`/scrapbook`) is public: anyone can add, move and remove things on it. Other boards live at `/scrapbook/<name>`:
+
+- **public**: works like the main board.
+- **private**: only you can see it. **share link** makes a view-only link (`/share/…`) for friends. **new link** turns the old link off, and **stop sharing** turns sharing off entirely.
+
+Moving things:
+- **mouse**: drag to move, drag the corner dot to resize, double-click to remove.
+- **phone**: hold, then drag. Pinch or drag the corner dot to resize. Tap to select, which shows ×.
+- **adding**: paste or drop a photo, link or text anywhere on the board. Keyboard shortcuts: `n` note, `p` photo, `l` link.
+
+Phones keep their own layout: moving something on a phone doesn't move it on desktop, and the reverse is true too.
+
+## Bookshelf
+
+Paste a link into the title box to fill in the title, author and reading time. Type a book title to get matches from Open Library. Shortcuts:
+- `n` add
+- `Esc` close the form (your add is kept as a draft)
+- `Cmd/Ctrl+Enter` save
+
+The bookshelf installs as a home-screen app ("notes"). On Android, sharing a link to it opens a prefilled add.
+
+## Layout
+
+```
+src/app/          pages, their components and stylesheets, and api/ routes
+src/components/   shared UI: nav, dialogs, toast
+src/server/       server-only logic: auth, validation, data access
+src/db/           Drizzle schema and connection (runs migrations on start)
+src/lib/          types and helpers shared by browser and server
+drizzle/          SQL migrations
+```
+
+Each page's CSS is scoped under its root class (`.home-page`, `.scrapbook-page`, …). Shared tokens and components live in `src/app/globals.css`.
+
+## Deploying
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which does the following on the VM:
+1. Pulls the change.
+2. Rebuilds the `website` container with `docker compose up -d --build website`.
+3. Waits for `/api/health`.
+
+Pull requests run a typecheck and build first (`ci.yml`).
+
+The production compose file lives on the VM. The service needs:
+- port 3000
+- `DB_PATH=/data/site.db`
+- `SITE_PASSWORD`
+- a volume on `/data`
+
+Migrations run automatically when the server starts.
+
+Backups on the server:
+
+```sh
+docker compose exec website node scripts/backup.mjs
+```

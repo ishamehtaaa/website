@@ -1,0 +1,10 @@
+import { isOwner } from "@/server/auth";
+import { clientIp, readJson, route } from "@/server/http";
+import { signGuestbook } from "@/server/home";
+import { rateLimit } from "@/server/rate-limit";
+
+export const POST = route(async req => {
+  if (!(await isOwner())) rateLimit(`guestbook:${clientIp(req)}`, 5, 10 * 60_000);
+  const note = signGuestbook(await readJson(req, 10_000));
+  return Response.json(note, { status: 201 });
+});
