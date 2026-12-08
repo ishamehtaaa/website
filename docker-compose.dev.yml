@@ -1,8 +1,6 @@
-# LOCAL DEV — app only, served directly on http://localhost:3000.
-# No Caddy, no TLS, no Cloudflare. Frontend files are bind-mounted so you can
-# edit public/*.html|js|css and just refresh (server.js changes need a restart).
+# Production-like local run: the real Docker image on http://localhost:3000,
+# no Caddy or TLS. For day-to-day work `npm run dev` is quicker.
 #   docker compose -f docker-compose.dev.yml up --build
-#   -> open http://localhost:3000
 services:
   app:
     build: .
@@ -12,10 +10,9 @@ services:
       - "3000:3000"
     environment:
       - DB_PATH=/data/site.db
-      - SITE_PASSWORD=devpass          # dev-only shared password for the private boards
+      - SITE_PASSWORD=devpass
     volumes:
-      - website_data_dev:/data        # separate dev database, never shared with prod
-      - ./public:/app/public          # live-edit the frontend, no rebuild needed
+      - website_data_dev:/data # a separate dev database, never shared with prod
 
 volumes:
   website_data_dev:
