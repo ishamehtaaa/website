@@ -1,0 +1,154 @@
+"use client";
+import { useState } from "react";
+import { flash } from "@/components/Flash";
+import { Field, Modal, type useDialogs } from "@/components/Modal";
+import { api, errorMessage } from "@/lib/api";
+import type { BoardSummary } from "@/lib/types";
+
+type Dialogs = ReturnType<typeof useDialogs>;
+
+// The owner's board tools: new board, public/private, share link, delete.
+// The main board always stays public and can't be deleted.
+export function BoardControls({
+  board,
+  shareUrl,
+  ask,
+  confirm,
+}: {
+  board: BoardSummary;
+  shareUrl: string | null;
+  ask: Dialogs["ask"];
+  confirm: Dialogs["confirm"];
+}) {
+  const [share, setShare] = useState(shareUrl);
+
+  async function newBoard() {
+    const answer = await ask<{ title: string; visibility: string }>(done => (
+      <Modal
+        title="new board"
+        okLabel="create"
+        onCancel={() => done(null)}
+        onSubmit={f => done({ title: String(f.get("title") ?? "").trim(), visibility: String(f.get("visibility")) })}
+      >
+        <Field label="name">
+          <input name="title" placeholder="summer 2026…" maxLength={60} required />
+        </Field>
+        <Field label="who can see it">
+          <select name="visibility" defaultValue="private">
+            <option value="private">private (just me, and anyone I share it with)</option>
+            <option value="public">public (anyone can add things)</option>
+          </select>
+        </Field>
+      </Modal>
+    ));
+    if (!answer?.title) return;
+    try {
+      const created = await api<BoardSummary>("/api/boards", { body: answer });
+      window.location.href = `/scrapbook/${created.slug}`;
+    } catch (err) {
+      flash(errorMessage(err, "couldn't create that board"));
+    }
+  }
+
+  async function toggleVisibility() {
+    const visibility = board.visibility === "private" ? "public" : "private";
+    try {
+      await api(`/api/boards/${board.slug}`, { method: "PATCH", body: { visibility } });
+      window.location.reload();
+    } catch (err) {
+      flash(errorMessage(err, "couldn't change that"));
+    }
+  }
+
+  async function deleteBoard() {
+    if (!(await confirm(`delete "${board.title}" and everything on it?`, "delete"))) return;
+    try {
+      await api(`/api/boards/${board.slug}`, { method: "DELETE" });
+      window.location.href = "/scrapbook";
+    } catch (err) {
+      flash(errorMessage(err, "couldn't delete that board"));
+    }
+  }
+
+  async function newShareLink() {
+    const { url } = await api<{ url: string }>(`/api/boards/${board.slug}/share`, { method: "POST" });
+    setShare(url);
+    return url;
+  }
+
+  // Anyone with the link can look at this board (not change it). Showing the
+  // link again doesn't change it; "new link" turns the old one off.
+  async function showShare(known?: string) {
+    let url = known ?? share;
+    try {
+      url ??= await newShareLink();
+    } catch (err) {
+      return flash(errorMessage(err, "couldn't make a share link"));
+    }
+    const full = `${window.location.origin}${url}`;
+    navigator.clipboard?.writeText(full).then(
+      () => flash("link copied"),
+      () => {},
+    );
+
+    const choice = await ask<"done" | "rotate" | "stop">(done => (
+      <Modal
+        title="share this board"
+        onCancel={() => done(null)}
+        onSubmit={() => done("done")}
+        actions={
+          <>
+            <button type="button" className="btn-cancel" onClick={() => done("stop")}>
+              stop sharing
+            </button>
+            <button type="button" className="btn-cancel" onClick={() => done("rotate")}>
+              new link
+            </button>
+            <button type="submit" className="btn-ok">
+              done
+            </button>
+          </>
+        }
+      >
+        <Field label="anyone with this link can look (but not change anything)">
+          <input readOnly value={full} onFocus={e => e.currentTarget.select()} />
+        </Field>
+      </Modal>
+    ));
+
+    try {
+      if (choice === "rotate") {
+        showShare(await newShareLink());
+      } else if (choice === "stop") {
+        await api(`/api/boards/${board.slug}/share`, { method: "DELETE" });
+        setShare(null);
+        flash("the share link is off");
+      }
+    } catch (err) {
+      flash(errorMessage(err, "couldn't change the share link"));
+    }
+  }
+
+  return (
+    <span className="owner-controls">
+      <button type="button" onClick={newBoard}>
+        + board
+      </button>
+      {!board.isDefault && (
+        <>
+          <button type="button" onClick={toggleVisibility}>
+            {board.visibility === "private" ? "make public" : "make private"}
+          </button>
+          {board.visibility === "private" && (
+            <button type="button" onClick={() => showShare()}>
+              share link
+            </button>
+          )}
+          <button type="button" onClick={deleteBoard}>
+            delete board
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
