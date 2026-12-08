@@ -1,0 +1,57 @@
+/* log-in page */
+.login-page { min-height: 100svh; }
+.login-page .sitenav {
+  padding: max(var(--space-4), var(--safe-top)) var(--space-5) 0;
+  @media (min-width: 641px) { padding: var(--space-6) var(--space-6) 0; }
+}
+.login-page main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70svh;
+  padding: var(--space-5);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, 320px);
+}
+.login-card h1 {
+  font-weight: 500;
+  font-size: var(--text-2xl);
+  margin: 0 0 var(--space-3);
+  @media (min-width: 641px) { font-size: var(--text-xl); }
+}
+.login-card p { margin: 0; }
+.login-card a { color: var(--fg); text-decoration: none; border-bottom: 1px dashed var(--muted); }
+.login-card label { color: var(--muted); font-size: var(--text-sm); }
+.login-card input {
+  font: inherit;
+  font-size: var(--control-font);
+  background: var(--field);
+  color: var(--fg);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+}
+.login-card input:focus { outline: none; border-color: var(--accent); }
+.login-card button {
+  font: inherit;
+  cursor: pointer;
+  margin-top: var(--space-2);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 9px;
+  font-weight: 600;
+}
+.login-card button.secondary {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--edge);
+  font-weight: 400;
+}
+.login-status { color: var(--danger); font-size: var(--text-sm); min-height: 1.2em; }
