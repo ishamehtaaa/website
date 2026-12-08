@@ -2,7 +2,7 @@
   "name": "isha's notes",
   "short_name": "notes",
   "start_url": "/bookshelf",
-  "scope": "/bookshelf",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0f0f0f",
   "theme_color": "#0f0f0f",
