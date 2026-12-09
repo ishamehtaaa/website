@@ -22,6 +22,18 @@ const config: NextConfig = {
     ];
   },
 
+  // deals.ishamehta.ca is the flights page's own address: its root shows
+  // /flights (the page still needs the owner login).
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/", has: [{ type: "host", value: "deals.ishamehta.ca" }], destination: "/flights" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+
   async redirects() {
     return [
       // boards used to live at /scrapbook?board=slug
