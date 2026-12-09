@@ -126,3 +126,99 @@ function check(data: FlightsData): { data: FlightsData } | { error: string } {
   if (data?.meta?.schema !== SCHEMA) return { error: "The scanner is on a different data version. Redeploy both." };
   return { data };
 }
+
+// ---- settings: your places, trips and limits, stored by the scanner ----
+// (airplane's settings.json on its data volume; edited at /flights/settings)
+
+export type Destination = {
+  code: string;
+  name: string;
+  haul?: Haul | null;
+  trip_length?: { min: number; max: number } | null;
+  departure_weekdays?: string[] | null;
+};
+
+export type TravelWindow = {
+  name: string;
+  depart: string;
+  return_on: string;
+  destinations: string[];
+  max_stops: number;
+  flex_days: number;
+  pto: string[];
+  wfh: string[];
+};
+
+export type Range = { min: number; max: number };
+
+export type FlightSettings = {
+  destinations: { curated: Destination[] };
+  travel_windows: TravelWindow[];
+  thresholds: {
+    max_price: Partial<Record<Haul, number>>;
+    below_median_pct: number;
+    min_history_points: number;
+    abs_requires_history_ok: boolean;
+  };
+  dashboard: {
+    sweet_spot: Partial<Record<Haul, Range>>;
+    stale_after_hours: number;
+    min_change: number;
+    lowest_after_scans: number;
+    other_shown: number;
+    other_max: number;
+    calendar_months: number;
+    open_levels: Level[];
+  };
+};
+
+export type SettingsPayload = {
+  settings: FlightSettings;
+  hauls: Record<string, Haul>;
+  airports: Record<string, string | null>;
+  origin: string;
+  currency: string;
+};
+
+export type Airport = { iata: string; name: string; city: string; country: string };
+
+// Production: derived from FLIGHTS_DATA_URL (http://flight-deals:8080).
+// Local dev: FLIGHTS_API_URL=http://localhost:8099 (a scanner running --serve).
+function apiBase(): string {
+  if (process.env.FLIGHTS_API_URL) return process.env.FLIGHTS_API_URL.replace(/\/$/, "");
+  if (process.env.FLIGHTS_DATA_URL) return new URL(process.env.FLIGHTS_DATA_URL).origin;
+  return "http://flight-deals:8080";
+}
+
+export class ScannerError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function scanner<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    const token = process.env.FLIGHTS_SETTINGS_TOKEN;
+    res = await fetch(`${apiBase()}${path}`, {
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  } catch (e) {
+    console.error("flights: scanner unreachable", e);
+    throw new ScannerError(502, "can't reach the flight scanner");
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ScannerError(res.status === 400 ? 400 : 502, body?.error || `scanner answered ${res.status}`);
+  return body as T;
+}
+
+export const loadSettings = () => scanner<SettingsPayload>("/settings");
+export const saveSettings = (s: FlightSettings) =>
+  scanner<SettingsPayload>("/settings", { method: "PUT", body: JSON.stringify(s) });
+export const searchAirports = (q: string) => scanner<Airport[]>(`/airports?q=${encodeURIComponent(q)}`);

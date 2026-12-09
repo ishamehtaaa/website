@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOwner } from "@/server/auth";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
@@ -68,6 +69,9 @@ export default async function FlightsPage() {
             <span className="faint">
               · {meta.queries} queries · {meta.currency}
             </span>
+            <Link href="/flights/settings" className="gear" aria-label="settings">
+              settings
+            </Link>
           </span>
         </header>
 

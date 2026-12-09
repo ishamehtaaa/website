@@ -370,3 +370,16 @@
 }
 .flights-page .more > summary::-webkit-details-marker { display: none; }
 .flights-page .more[open] > summary { display: none; }
+
+.flights-page .gear {
+  margin-left: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .flights-page .gear:hover { color: var(--strong); border-color: var(--muted); }
+}
+.flights-page .brand .back { color: inherit; text-decoration: none; }
