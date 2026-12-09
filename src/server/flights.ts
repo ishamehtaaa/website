@@ -9,65 +9,97 @@ import { readFile } from "node:fs/promises";
 // Production: FLIGHTS_DATA_URL, default http://flight-deals:8080/data.json.
 // Local dev:  FLIGHTS_DATA_PATH=../airplane/var/dashboard.json reads the file.
 
-export type Change = { dir: "down" | "up"; amount: string; since: string };
+export type Level = "book" | "watch" | "soon" | "closed" | "none";
+export type Haul = "short" | "medium" | "long";
+
+export type Change = { dir: "down" | "up"; amount: string; amount_num: number; since: string };
+
+export type FlexPoint = { shift: number; price: string; price_num: number; link: string };
 
 export type Fare = {
-  dest_name: string;
   dest: string;
+  dest_name: string;
   origin: string;
-  route: string;
-  dates: string;
+  depart: string;
+  return: string;
+  window: string | null;
+  /** days off the trip's own departure date; 0 = exact, null = not part of a trip */
+  shift: number | null;
   nights: number;
-  haul: string;
+  haul: Haul;
+  stops: number | null;
+  airline: string | null;
   price: string;
   price_num: number;
+  /** your price limit for this haul */
+  cap: number | null;
+  /** % under the route's usual price (negative = over); null without history */
   vs_median: number | null;
+  per_day_num: number;
   is_deal: boolean;
-  reason: string | null;
+  deal_by: "cap" | "median" | null;
   tracked: number;
   change: Change | null;
   lowest: boolean;
   trend: [string, number][];
-  google_link: string;
-  bar_pct?: number;
-  alt?: string;
-  flex?: { dates: string; shift: string; save: string; price: string; link: string };
-};
-
-export type Verdict = {
-  level: "book" | "watch" | "soon" | "closed" | "none";
-  label: string;
-  text: string;
+  link: string;
+  /** trips only: every priced departure for this route within the trip's flex days */
+  flex?: FlexPoint[];
+  best_flex?: (FlexPoint & { save: string; save_num: number }) | null;
 };
 
 export type Trip = {
   name: string;
   id: string;
-  span: string;
-  mon: string;
-  day: number;
+  depart: string;
+  return: string;
   nights: number;
   days_away: number;
-  fares: Fare[];
+  pto: string[];
+  wfh: string[];
+  flex_days: number;
+  max_stops: number;
+  haul: Haul;
+  cap: number | null;
+  level: Level;
+  phase: "early" | "sweet" | "late";
+  booking: { sweet_from: string; sweet_to: string; opens: string };
   best: Fare | null;
-  verdict: Verdict;
-  timing: { phase: "early" | "sweet" | "late"; text: string };
-  missing: string[];
+  cheapest_flex: (FlexPoint & { save: string; save_num: number; dest_name: string }) | null;
+  fares: Fare[];
+  missing: { dest: string; dest_name: string }[];
 };
+
+export type Health =
+  | { level: "bad"; kind: "no_prices"; planned: number; failed: number; empty: number; at: string; shown_at: string | null }
+  | { level: "warn"; kind: "partial"; planned: number; failed: number; empty: number; at: string }
+  | { level: "warn"; kind: "stale"; hours: number };
 
 export type FlightsData = {
   meta: {
+    schema: number;
+    today: string;
     scanned_at: string;
-    scanned_iso: string;
     latest_at: string;
+    mode: string;
     queries: number;
-    health: { level: "bad" | "warn"; text: string }[];
+    health: Health[];
     status: "ok" | "warn" | "bad";
-    headline: string;
-    lede: string;
     origins: string[];
     currency: string;
-    pct: number;
+    priced_until: string;
+    counts: Record<Level, number> & { trips: number; other: number; other_deals: number };
+  };
+  /** limits from [dashboard] in airplane's config.toml */
+  settings: {
+    other_shown: number;
+    calendar_months: number;
+    open_levels: Level[];
+    stale_after_hours: number;
+    below_median_pct: number;
+    max_price: Partial<Record<Haul, number>>;
+    sweet_spot: Partial<Record<Haul, [number, number]>>;
+    horizon_days: number;
   };
   windows: Trip[];
   other: Fare[];
@@ -76,14 +108,21 @@ export type FlightsData = {
 export async function loadFlights(): Promise<{ data: FlightsData } | { error: string }> {
   try {
     const path = process.env.FLIGHTS_DATA_PATH;
-    if (path) return { data: JSON.parse(await readFile(path, "utf8")) };
+    if (path) return check(JSON.parse(await readFile(path, "utf8")));
     const url = process.env.FLIGHTS_DATA_URL || "http://flight-deals:8080/data.json";
     const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (res.status === 503) return { error: "The scanner hasn't finished its first scan yet." };
     if (!res.ok) return { error: `The scanner answered ${res.status}.` };
-    return { data: await res.json() };
+    return check(await res.json());
   } catch (e) {
     console.error("flights: could not load scanner data", e);
     return { error: "Can't reach the flight scanner right now." };
   }
+}
+
+const SCHEMA = 2;
+
+function check(data: FlightsData): { data: FlightsData } | { error: string } {
+  if (data?.meta?.schema !== SCHEMA) return { error: "The scanner is on a different data version. Redeploy both." };
+  return { data };
 }
