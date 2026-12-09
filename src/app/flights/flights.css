@@ -159,7 +159,6 @@
 .flights-page .trip {
   --c: var(--faint);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--c);
   border-radius: var(--radius-lg);
   background: var(--surface);
   scroll-margin-top: 16px;
@@ -201,39 +200,56 @@
   @media (min-width: 641px) { padding: 4px 18px 18px 82px; }
 }
 
-/* booking timeline: today → departure, best-booking band, sale opening */
+/* booking timeline: best-booking window → departure, with a today marker */
 .flights-page .timeline { margin-bottom: var(--space-4); }
+.flights-page .tl-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.flights-page .tl-head .sweet-l { color: var(--book); }
+.flights-page .tl-state { color: var(--faint); }
+.flights-page .tl-state.on { color: var(--strong); }
 .flights-page .timeline .track {
   position: relative;
   height: 8px;
   border-radius: 4px;
   background: var(--line);
-  overflow: hidden;
 }
+.flights-page .timeline .track > span { position: absolute; top: 0; bottom: 0; }
 .flights-page .timeline .closed {
-  position: absolute;
-  inset: 0 auto 0 0;
   background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px);
 }
 .flights-page .timeline .sweet {
-  position: absolute;
-  top: 0;
-  bottom: 0;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--book) 55%, transparent);
+  background: color-mix(in srgb, var(--book) 60%, transparent);
+}
+.flights-page .timeline .past {
+  left: 0;
+  border-radius: 4px 0 0 4px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.flights-page .timeline .now {
+  top: -4px !important;
+  bottom: -4px !important;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--strong);
 }
 .flights-page .tl-labels {
   position: relative;
   display: flex;
   justify-content: space-between;
   height: 18px;
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 11px;
   color: var(--faint);
 }
-.flights-page .tl-labels .at { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.flights-page .tl-labels .sweet-l { color: var(--book); }
-.flights-page .tl-labels .closed-l { transform: translateX(-100%); padding-right: 4px; }
+.flights-page .tl-labels .at { position: absolute; transform: translateX(-50%); white-space: nowrap; color: var(--strong); font-weight: 500; }
 
 /* fare rows */
 .flights-page .fare {
