@@ -370,27 +370,42 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
 }
 
 function BookingTimeline({ trip: w, today }: { trip: Trip; today: string }) {
-  const span = Math.max(days(today, w.depart), 1);
-  const pos = (iso: string) => Math.min(Math.max((days(today, iso) / span) * 100, 0), 100);
-  const a = pos(w.booking.sweet_from);
-  const b = pos(w.booking.sweet_to);
-  const opens = w.booking.opens > today ? pos(w.booking.opens) : null;
+  const { sweet_from: from, sweet_to: to, opens } = w.booking;
+  const start = [today, from].sort()[0];
+  const span = Math.max(days(start, w.depart), 1);
+  const pos = (iso: string) => Math.min(Math.max((days(start, iso) / span) * 100, 0), 100);
+  const a = pos(from);
+  const b = pos(to);
+  const now = pos(today);
+  const sale = opens > today ? pos(opens) : null;
+  const state =
+    sale !== null
+      ? `on sale ${md(opens)}`
+      : today < from
+        ? `opens in ${days(today, from)}d`
+        : today <= to
+          ? `${days(today, to)}d left`
+          : "passed";
+  const nowLabel = start < today ? Math.min(Math.max(now, 10), 90) : null;
   return (
     <div className="timeline">
+      <div className="tl-head">
+        <span className="sweet-l">
+          best {md(from)} – {md(to)}
+        </span>
+        <span className={`tl-state${today >= from && today <= to && sale === null ? " on" : ""}`}>{state}</span>
+      </div>
       <div className="track">
-        {opens !== null && <span className="closed" style={{ width: `${opens}%` }} />}
-        <span className="sweet" style={{ left: `${a}%`, width: `${Math.max(b - a, 0.5)}%` }} />
+        {sale !== null && <span className="closed" style={{ left: `${now}%`, width: `${sale - now}%` }} />}
+        {b > a && <span className="sweet" style={{ left: `${a}%`, width: `${b - a}%` }} />}
+        {now > 0 && <span className="past" style={{ width: `${now}%` }} />}
+        <span className="now" style={{ left: `${now}%` }} />
       </div>
       <div className="tl-labels">
-        <span className="edge">today</span>
-        {opens !== null && (
-          <span className="at closed-l" style={{ left: `${opens}%` }}>
-            on sale {md(w.booking.opens)}
-          </span>
-        )}
-        {b > a && (
-          <span className="at sweet-l" style={{ left: `${Math.min(Math.max((a + b) / 2, 28), 72)}%` }}>
-            best {md(w.booking.sweet_from)} – {md(w.booking.sweet_to)}
+        <span className="edge">{start < today ? md(start) : "today"}</span>
+        {nowLabel !== null && (
+          <span className="at" style={{ left: `${nowLabel}%` }}>
+            today
           </span>
         )}
         <span className="edge r">✈ {md(w.depart)}</span>
