@@ -105,6 +105,16 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
               hauls={saved.hauls}
               onChange={(t) => setTrips(s.travel_windows.map((x, j) => (j === i ? t : x)))}
               onRemove={() => setTrips(s.travel_windows.filter((_, j) => j !== i))}
+              onAddPlace={(a) => {
+                setNames((n) => ({ ...n, [a.iata]: `${a.name}, ${a.country}` }));
+                setS({
+                  ...s,
+                  destinations: { curated: [...places, { code: a.iata, name: a.city || a.name }] },
+                  travel_windows: s.travel_windows.map((x, j) =>
+                    j === i ? { ...x, destinations: [...x.destinations, a.iata] } : x,
+                  ),
+                });
+              }}
             />
           ))}
         </div>
@@ -307,12 +317,14 @@ function TripEditor({
   hauls,
   onChange,
   onRemove,
+  onAddPlace,
 }: {
   trip: TravelWindow;
   places: Destination[];
   hauls: Record<string, Haul>;
   onChange: (t: TravelWindow) => void;
   onRemove: () => void;
+  onAddPlace: (a: Airport) => void;
 }) {
   const nights = Math.round((ms(w.return_on) - ms(w.depart)) / DAY);
   const days = nights >= 0 && nights <= 60 ? Array.from({ length: nights + 1 }, (_, i) => addDays(w.depart, i)) : [];
@@ -328,15 +340,8 @@ function TripEditor({
     else onChange({ ...w, pto: [...w.pto, d].sort() });
   }
 
-  const toggle = (code: string) =>
-    onChange({
-      ...w,
-      destinations: w.destinations.includes(code) ? w.destinations.filter((c) => c !== code) : [...w.destinations, code],
-    });
-
-  const byHaul = HAULS.map((h) => [h, places.filter((p) => (p.haul ?? hauls[p.code] ?? "medium") === h)] as const).filter(
-    ([, ps]) => ps.length,
-  );
+  const byCode = new Map(places.map((p) => [p.code, p]));
+  const haulOf = (p: Destination) => p.haul ?? hauls[p.code] ?? null;
 
   return (
     <div className="tedit">
@@ -387,37 +392,36 @@ function TripEditor({
         </div>
       )}
       <div className="dests">
-        {byHaul.map(([h, ps]) => (
-          <div key={h} className="dgroup">
-            <span className="dh">{h}</span>
-            {ps.map((p) => {
-              const on = w.destinations.includes(p.code);
-              return (
-                <button
-                  key={p.code}
-                  type="button"
-                  className={`dchip${on ? " on" : ""}`}
-                  aria-pressed={on}
-                  title={p.name}
-                  onClick={() => toggle(p.code)}
-                >
-                  {p.code}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+        {w.destinations.map((code) => {
+          const p = byCode.get(code);
+          return (
+            <span key={code} className="dsel">
+              {p?.name ?? code} <i>{code}</i>
+              <button
+                type="button"
+                aria-label={`remove ${p?.name ?? code}`}
+                onClick={() => onChange({ ...w, destinations: w.destinations.filter((c) => c !== code) })}
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+        <PlacePicker
+          places={places.filter((p) => !w.destinations.includes(p.code))}
+          haulOf={haulOf}
+          onPick={(code) => onChange({ ...w, destinations: [...w.destinations, code] })}
+          onNew={onAddPlace}
+        />
       </div>
     </div>
   );
 }
 
-function AddPlace({ known, onAdd }: { known: Set<string>; onAdd: (a: Airport) => void }) {
-  const [q, setQ] = useState("");
+function useAirportSearch(q: string) {
   const [results, setResults] = useState<Airport[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const seq = useRef(0);
-
   useEffect(() => {
     const query = q.trim();
     const n = ++seq.current;
@@ -435,8 +439,88 @@ function AddPlace({ known, onAdd }: { known: Set<string>; onAdd: (a: Airport) =>
     }, 200);
     return () => clearTimeout(t);
   }, [q]);
+  return { results: q.trim().length < 2 ? [] : results, err };
+}
 
-  const shown = q.trim().length < 2 ? [] : results;
+// "+ add" on a trip: your places first (by name), then any airport.
+function PlacePicker({
+  places,
+  haulOf,
+  onPick,
+  onNew,
+}: {
+  places: Destination[];
+  haulOf: (p: Destination) => Haul | null;
+  onPick: (code: string) => void;
+  onNew: (a: Airport) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const { results, err } = useAirportSearch(q);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const needle = q.trim().toLowerCase();
+  const mine = places
+    .filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const known = new Set(places.map((p) => p.code));
+  const others = results.filter((a) => !known.has(a.iata));
+  const done = () => {
+    setQ("");
+    setOpen(false);
+  };
+
+  return (
+    <div className="picker" ref={box}>
+      <button type="button" className="dadd" onClick={() => setOpen(!open)}>
+        + add
+      </button>
+      {open && (
+        <div className="pop">
+          <input
+            autoFocus
+            type="search"
+            placeholder="city or code"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          />
+          <div className="plist">
+            {mine.map((p) => (
+              <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
+                {p.name} <i>{p.code}</i>
+                <span>{haulOf(p) ?? ""}</span>
+              </button>
+            ))}
+            {others.map((a) => (
+              <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
+                {a.city || a.name} <i>{a.iata}</i>
+                <span>new · {a.country}</span>
+              </button>
+            ))}
+            {!mine.length && !others.length && (
+              <p className="none">{err ?? (needle.length < 2 ? "type a city" : "no match")}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddPlace({ known, onAdd }: { known: Set<string>; onAdd: (a: Airport) => void }) {
+  const [q, setQ] = useState("");
+  const { results, err } = useAirportSearch(q);
+  const shown = results;
   return (
     <div className="addplace">
       <input
@@ -457,7 +541,6 @@ function AddPlace({ known, onAdd }: { known: Set<string>; onAdd: (a: Airport) =>
               onClick={() => {
                 onAdd(a);
                 setQ("");
-                setResults([]);
               }}
             >
               <b>{a.iata}</b> {a.city} <span>{a.name} · {a.country}</span>
