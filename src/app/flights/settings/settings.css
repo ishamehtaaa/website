@@ -102,21 +102,6 @@
 }
 .flights-page .day.wfh .dk { color: var(--accent); }
 
-/* destination toggles, grouped by haul */
-.flights-page .dests { display: flex; flex-direction: column; gap: 6px; }
-.flights-page .dgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.flights-page .dgroup .dh { width: 52px; font-size: 11px; color: var(--faint); }
-.flights-page .dchip {
-  font-size: 12px;
-  font-weight: 500;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: none;
-  color: var(--faint);
-}
-.flights-page .dchip.on { color: var(--accent-ink); background: var(--positive); border-color: var(--positive); }
-
 /* places */
 .flights-page .addplace { position: relative; margin-bottom: var(--space-3); }
 .flights-page .addplace input { width: 100%; }
@@ -228,3 +213,74 @@
 }
 .flights-page .savebar .primary { background: var(--positive); border-color: var(--positive); color: var(--accent-ink); }
 .flights-page .savebar button:disabled { opacity: 0.6; }
+
+/* trip destinations: the chosen places by name, plus a picker */
+.flights-page .dests { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+.flights-page .dsel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--positive) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--positive) 40%, transparent);
+}
+.flights-page .dsel i,
+.flights-page .plist i { font-style: normal; font-size: 11px; color: var(--faint); font-weight: 400; }
+.flights-page .dsel button {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font-size: 15px;
+  line-height: 1;
+}
+@media (hover: hover) {
+  .flights-page .dsel button:hover { color: var(--danger); background: var(--hover); }
+}
+.flights-page .picker { position: relative; }
+.flights-page .dadd {
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--edge);
+  background: none;
+  color: var(--muted);
+}
+.flights-page .pop {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 280px;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 10px 30px var(--shadow);
+}
+.flights-page .pop input { width: 100%; }
+.flights-page .plist { display: flex; flex-direction: column; max-height: 280px; overflow: auto; margin-top: 6px; }
+.flights-page .plist button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font-size: 13px;
+}
+.flights-page .plist button span { margin-left: auto; font-size: 11px; color: var(--faint); }
+.flights-page .plist button.new span { color: var(--positive); }
+@media (hover: hover) {
+  .flights-page .plist button:hover { background: var(--hover); }
+}
+.flights-page .plist .none { padding: 8px; font-size: 12px; color: var(--faint); }
