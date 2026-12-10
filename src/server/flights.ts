@@ -14,7 +14,17 @@ export type Haul = "short" | "medium" | "long";
 
 export type Change = { dir: "down" | "up"; amount: string; amount_num: number; since: string };
 
-export type FlexPoint = { shift: number; price: string; price_num: number; link: string };
+/** One departure day in a trip's flex range: same trip length, shifted dates. */
+export type FlexPoint = {
+  shift: number;
+  depart: string;
+  return: string;
+  price: string;
+  price_num: number;
+  is_deal: boolean;
+  deal_by: "cap" | "median" | null;
+  link: string;
+};
 
 export type Fare = {
   dest: string;
@@ -43,9 +53,8 @@ export type Fare = {
   lowest: boolean;
   trend: [string, number][];
   link: string;
-  /** trips only: every priced departure for this route within the trip's flex days */
+  /** trips only: every priced departure for this route within the trip's flex days, by shift */
   flex?: FlexPoint[];
-  best_flex?: (FlexPoint & { save: string; save_num: number }) | null;
 };
 
 export type Trip = {
@@ -64,8 +73,10 @@ export type Trip = {
   level: Level;
   phase: "early" | "sweet" | "late";
   booking: { sweet_from: string; sweet_to: string; opens: string };
+  /** cheapest fare on the trip's exact dates */
   best: Fare | null;
-  cheapest_flex: (FlexPoint & { save: string; save_num: number; dest_name: string }) | null;
+  /** cheapest cell in the whole grid: any destination, any flex day */
+  cheapest: (FlexPoint & { dest: string; dest_name: string }) | null;
   fares: Fare[];
   missing: { dest: string; dest_name: string }[];
 };
@@ -120,7 +131,7 @@ export async function loadFlights(): Promise<{ data: FlightsData } | { error: st
   }
 }
 
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 function check(data: FlightsData): { data: FlightsData } | { error: string } {
   if (data?.meta?.schema !== SCHEMA) return { error: "The scanner is on a different data version. Redeploy both." };
