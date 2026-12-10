@@ -34,7 +34,6 @@ const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
 const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" });
 const wd = (iso: string) => fmt(iso, { weekday: "short" });
 const days = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
-const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export default async function FlightsPage() {
   if (!(await isOwner())) redirect(`/login?next=${encodeURIComponent("/flights")}`);
@@ -130,8 +129,8 @@ function HealthChip({ h }: { h: Health }) {
 function Stats({ data }: { data: FlightsData }) {
   const c = data.meta.counts;
   const cheapest = data.windows
-    .map((w) => w.best)
-    .filter((f): f is Fare => !!f)
+    .map((w) => w.cheapest)
+    .filter((f) => !!f)
     .sort((a, b) => a.price_num - b.price_num)[0];
   const tiles: [string, React.ReactNode, string][] = [
     ["book", c.book, LABEL.book],
@@ -154,7 +153,7 @@ function Stats({ data }: { data: FlightsData }) {
 }
 
 // ---- calendar: months ahead, trips painted on as coloured spans ----
-type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean };
+type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean; flex: boolean };
 
 function Calendar({ data }: { data: FlightsData }) {
   const { meta, settings, windows, other } = data;
@@ -169,6 +168,14 @@ function Calendar({ data }: { data: FlightsData }) {
   }
 
   const marks = new Map<string, DayMark>();
+  // flex days first (the days a shifted trip could cover), so trips paint over them
+  for (const w of windows) {
+    for (let t = ms(w.depart) - w.flex_days * DAY; t <= ms(w.return) + w.flex_days * DAY; t += DAY) {
+      const iso = isoOf(t);
+      if (iso < w.depart || iso > w.return)
+        marks.set(iso, { trip: w, start: false, end: false, pto: false, wfh: false, flex: true });
+    }
+  }
   for (const w of windows) {
     for (let t = ms(w.depart); t <= ms(w.return); t += DAY) {
       const iso = isoOf(t);
@@ -178,6 +185,7 @@ function Calendar({ data }: { data: FlightsData }) {
         end: iso === w.return,
         pto: w.pto.includes(iso),
         wfh: w.wfh.includes(iso),
+        flex: false,
       });
     }
   }
@@ -214,6 +222,10 @@ function Calendar({ data }: { data: FlightsData }) {
         <span>
           <i className="sw wfh" />
           wfh
+        </span>
+        <span>
+          <i className="sw flex" />
+          flex
         </span>
         <span>
           <i className="sw beyond" />
@@ -258,7 +270,7 @@ function Month({
       iso < today && "past",
       iso === today && "today",
       iso > pricedUntil && "beyond",
-      m && `in ${m.trip.level}`,
+      m && (m.flex ? `flex ${m.trip.level}` : `in ${m.trip.level}`),
       m?.start && "s",
       m?.end && "e",
       m?.pto && "pto",
@@ -273,7 +285,7 @@ function Month({
           key={iso}
           href={`#${m.trip.id}`}
           className={cls}
-          title={`${m.trip.name}${m.trip.best ? ` · ${m.trip.best.price}` : ""}${m.pto ? " · pto" : m.wfh ? " · wfh" : ""}`}
+          title={`${m.trip.name}${m.flex ? " · flex" : m.trip.cheapest ? ` · ${m.trip.cheapest.price}` : ""}${m.pto ? " · pto" : m.wfh ? " · wfh" : ""}`}
         >
           {d}
         </a>
@@ -304,7 +316,7 @@ function Month({
 
 // ---- trips ----
 function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: string }) {
-  const top = Math.max(...w.fares.map((f) => f.price_num), w.cap ?? 0, 1) * 1.08;
+  const c = w.cheapest;
   return (
     <details className={`trip ${w.level}`} id={w.id} open={open}>
       <summary>
@@ -319,47 +331,39 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
               {wd(w.depart)} {md(w.depart)} → {wd(w.return)} {md(w.return)}
             </span>
             <span>{w.nights}n</span>
+            {w.flex_days > 0 && <span>±{w.flex_days}d</span>}
             <span>in {w.days_away}d</span>
             {w.pto.length > 0 && <span>{w.pto.length} pto</span>}
           </span>
         </span>
         <span className="tright">
-          {w.best && (
-            <span className="tprice">
-              {w.best.price} <span className="tdest">{w.best.dest}</span>
+          <span className="tline">
+            <span className={`chip ${w.level}`}>{LABEL[w.level]}</span>
+            {c && <span className="tprice">{c.price}</span>}
+          </span>
+          {c && (
+            <span className="tdest">
+              {c.dest}
+              {c.shift !== 0 && (
+                <em>
+                  {" "}
+                  · {wd(c.depart)} {md(c.depart)}
+                </em>
+              )}
             </span>
           )}
-          <span className={`chip ${w.level}`}>{LABEL[w.level]}</span>
         </span>
       </summary>
 
       <div className="tbody">
-        <BookingTimeline trip={w} today={today} />
-        {w.fares.length > 0 && (
-          <div className="fares">
-            <div className="fare fhead" aria-hidden="true">
-              <span />
-              <span className="bar-h">{w.cap !== null && <>limit {w.cap.toLocaleString("en")}</>}</span>
-              <span />
-              <span />
-              {w.flex_days > 0 && (
-                <span className="flexhead">
-                  <span>−{w.flex_days}d</span>
-                  <span>+{w.flex_days}d</span>
-                </span>
-              )}
-              <span />
-            </div>
-            {w.fares.map((f, i) => (
-              <FareRow key={`${f.origin}-${f.dest}`} fare={f} best={i === 0} top={top} flexDays={w.flex_days} />
-            ))}
-          </div>
-        )}
+        <BookingLine trip={w} today={today} />
+        {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
           <div className="missing">
+            <span className="ml">no prices</span>
             {w.missing.map((m) => (
               <span key={m.dest} className="mchip" title={m.dest_name}>
-                {m.dest}
+                {m.dest_name}
               </span>
             ))}
           </div>
@@ -369,7 +373,9 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
   );
 }
 
-function BookingTimeline({ trip: w, today }: { trip: Trip; today: string }) {
+// When to book, on one line: the best-booking window as a span on a track
+// that runs from today (or the window's start) to departure.
+function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
   const { sweet_from: from, sweet_to: to, opens } = w.booking;
   const start = [today, from].sort()[0];
   const span = Math.max(days(start, w.depart), 1);
@@ -378,130 +384,136 @@ function BookingTimeline({ trip: w, today }: { trip: Trip; today: string }) {
   const b = pos(to);
   const now = pos(today);
   const sale = opens > today ? pos(opens) : null;
+  const inWindow = sale === null && today >= from && today <= to;
   const state =
     sale !== null
       ? `on sale ${md(opens)}`
       : today < from
-        ? `opens in ${days(today, from)}d`
-        : today <= to
-          ? `${days(today, to)}d left`
-          : "passed";
-  const nowLabel = start < today ? Math.min(Math.max(now, 10), 90) : null;
+        ? `best from ${md(from)}`
+        : inWindow
+          ? `best now · ${days(today, to)}d left`
+          : `best was by ${md(to)}`;
   return (
-    <div className="timeline">
-      <div className="tl-head">
-        <span className="sweet-l">
-          best {md(from)} – {md(to)}
-        </span>
-        <span className={`tl-state${today >= from && today <= to && sale === null ? " on" : ""}`}>{state}</span>
-      </div>
-      <div className="track">
+    <div className="booking" title={`best time to book: ${md(from)} – ${md(to)}`}>
+      <span className={`bk-state${inWindow ? " on" : ""}`}>{state}</span>
+      <span className="track">
         {sale !== null && <span className="closed" style={{ left: `${now}%`, width: `${sale - now}%` }} />}
         {b > a && <span className="sweet" style={{ left: `${a}%`, width: `${b - a}%` }} />}
         {now > 0 && <span className="past" style={{ width: `${now}%` }} />}
         <span className="now" style={{ left: `${now}%` }} />
-      </div>
-      <div className="tl-labels">
-        <span className="edge">{start < today ? md(start) : "today"}</span>
-        {nowLabel !== null && (
-          <span className="at" style={{ left: `${nowLabel}%` }}>
-            today
-          </span>
-        )}
-        <span className="edge r">✈ {md(w.depart)}</span>
-      </div>
+      </span>
+      <span className="bk-end">✈ {md(w.depart)}</span>
     </div>
   );
 }
 
-function FareRow({ fare: f, best, top, flexDays }: { fare: Fare; best: boolean; top: number; flexDays: number }) {
+// The trip's prices as a grid: one row per place, one column per departure
+// day in the flex range (same number of nights), your own dates outlined.
+// Every price opens that exact trip on Google Flights.
+function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
+  const shifts = Array.from({ length: w.flex_days * 2 + 1 }, (_, i) => i - w.flex_days);
+  const dayOf = (s: number) => isoOf(ms(w.depart) + s * DAY);
+  const top = w.cheapest?.price_num;
   return (
-    <div className={`fare${best ? " best" : ""}${f.is_deal ? " deal" : ""}`}>
-      <span className="dest">
-        <span className="dn">{f.dest_name}</span>
-        <span className="dc">
-          {f.origin}–{f.dest}
-          {f.stops !== null && <> · {f.stops === 0 ? "nonstop" : `${f.stops} stop`}</>}
-          {f.shift ? <em> · {signed(f.shift)}d</em> : null}
+    <div className="pgrid-wrap">
+      <div className="pgrid" style={{ "--n": shifts.length } as React.CSSProperties}>
+        <div className="prow phead">
+          <span className="pdest">leave</span>
+          {shifts.map((s, i) => {
+            const d = dayOf(s);
+            const newMonth = i === 0 || d.slice(8) === "01";
+            return (
+              <span
+                key={s}
+                className={`ph${s === 0 ? " zero" : ""}${d < today ? " past" : ""}`}
+                title={`${wd(d)} ${md(d)} → ${md(isoOf(ms(d) + w.nights * DAY))}`}
+              >
+                <span className="phw">{wd(d)}</span>
+                <span className="phd">{newMonth ? md(d) : fmt(d, { day: "numeric" })}</span>
+              </span>
+            );
+          })}
+        </div>
+        {w.fares.map((f) => {
+          const at = new Map((f.flex ?? []).map((p) => [p.shift, p]));
+          const low = Math.min(...(f.flex ?? []).map((p) => p.price_num));
+          return (
+            <div key={`${f.origin}-${f.dest}`} className="prow">
+              <span className="pdest">
+                <span className="dn">{f.dest_name}</span>
+                <span className="dc">
+                  {f.origin}–{f.dest}
+                  {f.stops !== null && <> · {f.stops === 0 ? "nonstop" : `${f.stops} stop`}</>}
+                  <Moves f={f} />
+                </span>
+              </span>
+              {shifts.map((s) => {
+                const p = at.get(s);
+                const cls = [
+                  "pc",
+                  s === 0 && "zero",
+                  p?.is_deal && "deal",
+                  p && at.size > 1 && p.price_num === low && "low",
+                  p && p.price_num === top && "top",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                if (!p) return <span key={s} className={cls} aria-hidden="true" />;
+                const why = p.is_deal ? (p.deal_by === "median" ? " · deal: under usual" : " · deal: under limit") : "";
+                return (
+                  <a
+                    key={s}
+                    className={cls}
+                    href={p.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${f.dest_name} · ${wd(p.depart)} ${md(p.depart)} → ${wd(p.return)} ${md(p.return)} · ${p.price}${why}`}
+                  >
+                    {Math.round(p.price_num).toLocaleString("en")}
+                  </a>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <div className="pkey" aria-hidden="true">
+        <span>
+          <i className="k zero" />
+          your dates
         </span>
-      </span>
-      <span className="bar">
-        <span className="fill" style={{ width: `${(f.price_num / top) * 100}%` }} />
-        {f.cap !== null && <span className="cap" style={{ left: `${(f.cap / top) * 100}%` }} />}
-      </span>
-      <span className="dp">{f.price}</span>
-      <span className="sigs">
-        <Signals f={f} />
-        <Spark trend={f.trend} />
-      </span>
-      {flexDays > 0 && <FlexStrip fare={f} flexDays={flexDays} />}
-      <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>
-        ↗
-      </a>
+        <span>
+          <i className="k deal" />
+          deal
+        </span>
+        <span>
+          <i className="k low" />
+          cheapest day
+        </span>
+      </div>
     </div>
   );
 }
 
-function Signals({ f }: { f: Fare }) {
+// Price movement on the exact dates: since the last scan, and against usual.
+function Moves({ f }: { f: Fare }) {
   return (
-    <span className="badges">
-      {f.is_deal && <span className="b deal">{f.deal_by === "median" ? "deal · usual" : "deal · limit"}</span>}
-      {f.lowest && <span className="b down">low</span>}
-      {!f.lowest && f.change && (
-        <span className={`b ${f.change.dir}`} title={`since ${md(f.change.since)}`}>
+    <>
+      {f.change && (
+        <span className={`mv ${f.change.dir}`} title={`since ${md(f.change.since)}`}>
+          {" "}
           {f.change.dir === "down" ? "↓" : "↑"}
           {f.change.amount}
         </span>
       )}
-      {f.vs_median !== null && (
-        <span className={`b ${f.vs_median >= 0 ? "down" : "up"}`} title="vs usual">
+      {f.vs_median !== null && Math.abs(f.vs_median) >= 1 && (
+        <span className={`mv ${f.vs_median >= 0 ? "down" : "up"}`} title="vs usual price">
+          {" "}
           {f.vs_median >= 0 ? "−" : "+"}
           {Math.abs(f.vs_median).toFixed(0)}%
         </span>
       )}
-    </span>
-  );
-}
-
-function Spark({ trend }: { trend: [string, number][] }) {
-  const vals = trend.map(([, v]) => v);
-  if (vals.length < 2) return <svg className="spark" aria-hidden="true" />;
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const xy = vals.map((v, i) => [(i / (vals.length - 1)) * 60 + 2, hi === lo ? 9 : 16 - ((v - lo) / (hi - lo)) * 14]);
-  const [lx, ly] = xy.at(-1)!;
-  return (
-    <svg className="spark" viewBox="0 0 64 18" aria-hidden="true">
-      <polyline points={xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} />
-      <circle cx={lx} cy={ly} r="1.8" />
-    </svg>
-  );
-}
-
-function FlexStrip({ fare: f, flexDays }: { fare: Fare; flexDays: number }) {
-  const at = new Map((f.flex ?? []).map((p) => [p.shift, p]));
-  const exact = at.get(0)?.price_num ?? f.price_num;
-  return (
-    <span className="flexstrip">
-      <span className="cells">
-        {Array.from({ length: flexDays * 2 + 1 }, (_, i) => i - flexDays).map((s) => {
-          const p = at.get(s);
-          const cls = [
-            "c",
-            s === 0 && "zero",
-            p && (p.price_num < exact ? "cheaper" : p.price_num > exact ? "dearer" : "same"),
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return p ? (
-            <a key={s} className={cls} href={p.link} target="_blank" rel="noopener noreferrer" title={`${signed(s)}d · ${p.price}`} />
-          ) : (
-            <span key={s} className={cls} title={`${signed(s)}d`} />
-          );
-        })}
-      </span>
-      <span className="save">{f.best_flex ? `−${f.best_flex.save}` : ""}</span>
-    </span>
+    </>
   );
 }
 
@@ -520,7 +532,10 @@ function OtherList({ fares }: { fares: Fare[] }) {
             {wd(f.depart)} {md(f.depart)} → {md(f.return)} · {f.nights}n
           </span>
           <span className="dp">{f.price}</span>
-          <Signals f={f} />
+          <span className="badges">
+            {f.is_deal && <span className="b deal">deal</span>}
+            <Moves f={f} />
+          </span>
           <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>
             ↗
           </a>
