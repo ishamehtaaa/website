@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOwner } from "@/server/auth";
@@ -14,8 +13,6 @@ import "./flights.css";
 // config.toml), delivered as data.settings.
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
-
-const geist = Geist({ subsets: ["latin"], variable: "--fl-font" });
 
 const LABEL: Record<Level, string> = {
   book: "book",
@@ -41,10 +38,10 @@ export default async function FlightsPage() {
 
   if ("error" in loaded) {
     return (
-      <div className={`flights-page ${geist.variable}`}>
-        <main>
+      <div className="flights-page">
+        <main className="shell">
           <header className="mast">
-            <span className="brand">flights</span>
+            <h1 className="title">flights</h1>
           </header>
           <p className="fl-error">{loaded.error}</p>
         </main>
@@ -55,20 +52,17 @@ export default async function FlightsPage() {
   const data = loaded.data;
   const { meta, settings, windows, other } = data;
   return (
-    <div className={`flights-page ${geist.variable}`}>
+    <div className="flights-page">
       <OpenOnHash />
-      <main>
+      <main className="shell">
         <header className="mast">
-          <span className="brand">
-            flights <span className="from">{meta.origins.join(" · ")}</span>
-          </span>
+          <h1 className="title">
+            flights<span className="count">from {meta.origins.join(" · ")}</span>
+          </h1>
           <span className="stamp">
-            <span className={`pip ${meta.status}`} aria-hidden="true" />
+            <span className={`pip ${meta.status}`} aria-hidden="true" title={`${meta.queries} queries · ${meta.currency}`} />
             <Ago iso={meta.scanned_at} fallback={md(meta.scanned_at)} />
-            <span className="faint">
-              · {meta.queries} queries · {meta.currency}
-            </span>
-            <Link href="/flights/settings" className="gear" aria-label="settings">
+            <Link href="/flights/settings" className="btn">
               settings
             </Link>
           </span>
@@ -326,14 +320,9 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
         </span>
         <span className="tmain">
           <span className="tname">{w.name}</span>
-          <span className="tmeta">
-            <span>
-              {wd(w.depart)} {md(w.depart)} → {wd(w.return)} {md(w.return)}
-            </span>
-            <span>{w.nights}n</span>
-            {w.flex_days > 0 && <span>±{w.flex_days}d</span>}
-            <span>in {w.days_away}d</span>
-            {w.pto.length > 0 && <span>{w.pto.length} pto</span>}
+          <span className="tmeta" title={`in ${w.days_away}d${w.pto.length ? ` · ${w.pto.length} pto` : ""}`}>
+            {wd(w.depart)} {md(w.depart)} → {wd(w.return)} {md(w.return)} · {w.nights}n
+            {w.flex_days > 0 && ` ±${w.flex_days}d`}
           </span>
         </span>
         <span className="tright">
@@ -533,7 +522,7 @@ function OtherList({ fares }: { fares: Fare[] }) {
           </span>
           <span className="dp">{f.price}</span>
           <span className="badges">
-            {f.is_deal && <span className="b deal">deal</span>}
+            {f.is_deal && <span className="chip book">deal</span>}
             <Moves f={f} />
           </span>
           <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>

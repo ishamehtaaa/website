@@ -98,13 +98,13 @@ export function BoardControls({
         onSubmit={() => done("done")}
         actions={
           <>
-            <button type="button" className="btn-cancel" onClick={() => done("stop")}>
+            <button type="button" className="btn" onClick={() => done("stop")}>
               stop sharing
             </button>
-            <button type="button" className="btn-cancel" onClick={() => done("rotate")}>
+            <button type="button" className="btn" onClick={() => done("rotate")}>
               new link
             </button>
-            <button type="submit" className="btn-ok">
+            <button type="submit" className="btn primary">
               done
             </button>
           </>
@@ -131,20 +131,20 @@ export function BoardControls({
 
   return (
     <span className="owner-controls">
-      <button type="button" onClick={newBoard}>
+      <button type="button" className="btn" onClick={newBoard}>
         + board
       </button>
       {!board.isDefault && (
         <>
-          <button type="button" onClick={toggleVisibility}>
+          <button type="button" className="btn" onClick={toggleVisibility}>
             {board.visibility === "private" ? "make public" : "make private"}
           </button>
           {board.visibility === "private" && (
-            <button type="button" onClick={() => showShare()}>
+            <button type="button" className="btn" onClick={() => showShare()}>
               share link
             </button>
           )}
-          <button type="button" onClick={deleteBoard}>
+          <button type="button" className="btn" onClick={deleteBoard}>
             delete board
           </button>
         </>

@@ -103,7 +103,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
       <section>
         <h2 className="shead">
           trips <span>{s.travel_windows.length}</span>
-          <button type="button" className="add" onClick={addTrip}>
+          <button type="button" className="btn add" onClick={addTrip}>
             + trip
           </button>
         </h2>
@@ -288,10 +288,10 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
         <span className={error ? "err" : "msg"}>{error ?? flash ?? (dirty ? "unsaved changes" : "")}</span>
         {dirty && (
           <>
-            <button type="button" className="ghost" disabled={busy} onClick={() => { setS(saved.settings); setError(null); }}>
+            <button type="button" className="btn" disabled={busy} onClick={() => { setS(saved.settings); setError(null); }}>
               discard
             </button>
-            <button type="button" className="primary" disabled={busy} onClick={save}>
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
               {busy ? "saving…" : "save"}
             </button>
           </>

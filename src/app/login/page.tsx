@@ -17,15 +17,17 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const owner = await isOwner();
 
   return (
-    <div className="login-page">
-      <SiteNav current="login" />
+    <div className="login-page shell">
+      <header className="topbar">
+        <SiteNav current="login" />
+      </header>
       <main>
         {owner ? (
           <div className="login-card">
-            <h1>you&apos;re logged in</h1>
-            <p>
-              <a href={next}>continue →</a>
-            </p>
+            <h1 className="title">you&apos;re logged in</h1>
+            <a className="btn primary" href={next}>
+              continue →
+            </a>
             <LogoutButton />
           </div>
         ) : (

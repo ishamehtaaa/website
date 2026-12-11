@@ -11,15 +11,16 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const owner = await isOwner();
   return (
-    <div className="home-page">
-      <header className="home-nav">
+    <div className="home-page shell">
+      <header className="topbar">
         <SiteNav current="home" />
+        <span className="spacer" />
         <AuthControl owner={owner} here="/" />
       </header>
 
       <main>
-        <h1>welcome to isha&apos;s house</h1>
-        <p>currently under construction...see you soon</p>
+        <h1 className="title">welcome to isha&apos;s house</h1>
+        <p className="sub">currently under construction… see you soon</p>
         <VisitCount initial={visitCount()} />
       </main>
 

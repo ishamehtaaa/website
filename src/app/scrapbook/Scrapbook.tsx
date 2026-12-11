@@ -337,9 +337,9 @@ export function Scrapbook({
       <div className="bar" ref={barRef}>
         <SiteNav current="scrapbook" />
         {access.owner && (
-          <nav className="boards" aria-label="boards">
+          <nav className="boards tabs" aria-label="boards">
             {boards.map(b => (
-              <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "active" : undefined}>
+              <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "tab active" : "tab"}>
                 {b.title}
                 {b.visibility === "private" && " 🔒"}
               </a>
@@ -348,13 +348,13 @@ export function Scrapbook({
         )}
         {access.edit && (
           <span className="add-controls">
-            <button type="button" onClick={addNote} title="add a note (n)">
+            <button type="button" className="btn" onClick={addNote} title="add a note (n)">
               + note
             </button>
-            <button type="button" onClick={choosePhotos} title="add photos (p)">
+            <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
               + photo
             </button>
-            <button type="button" onClick={addLink} title="add a link (l)">
+            <button type="button" className="btn" onClick={addLink} title="add a link (l)">
               + link
             </button>
           </span>

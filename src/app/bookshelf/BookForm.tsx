@@ -243,7 +243,7 @@ export function BookForm({
         <span className="label">category</span>
         <div className="chips" role="radiogroup" aria-label="category">
           {BOOK_CATEGORIES.map(c => (
-            <label key={c} className="chip">
+            <label key={c} className="pick">
               <input type="radio" name="category" checked={v.category === c} onChange={() => set({ category: c })} />
               <span>{c}</span>
             </label>
@@ -335,10 +335,10 @@ export function BookForm({
       </details>
 
       <div className="form-actions">
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className="btn primary" disabled={busy}>
           save
         </button>
-        <button type="button" onClick={onCancel}>
+        <button type="button" className="btn" onClick={onCancel}>
           cancel
         </button>
       </div>

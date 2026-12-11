@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 import { Flash } from "@/components/Flash";
 import "./globals.css";
+
+// Geist everywhere, the same type as the flights pages (airplane's dashboard).
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: { default: "isha's house", template: "%s · isha's house" },
@@ -18,7 +22,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={geist.variable}>
       <body>
         {children}
         <Flash />

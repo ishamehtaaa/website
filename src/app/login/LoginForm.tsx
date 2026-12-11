@@ -22,9 +22,12 @@ export function LoginForm({ next, enabled }: { next: string; enabled: boolean })
 
   return (
     <form className="login-card" onSubmit={submit}>
-      <h1>log in</h1>
-      <label htmlFor="password">password</label>
+      <h1 className="title">log in</h1>
+      <label className="label" htmlFor="password">
+        password
+      </label>
       <input
+        className="input"
         id="password"
         name="password"
         type="password"
@@ -34,7 +37,7 @@ export function LoginForm({ next, enabled }: { next: string; enabled: boolean })
         value={password}
         onChange={e => setPassword(e.target.value)}
       />
-      <button type="submit" disabled={busy || !enabled}>
+      <button type="submit" className="btn primary" disabled={busy || !enabled}>
         log in
       </button>
       <p className="login-status" aria-live="polite">
@@ -50,7 +53,7 @@ export function LogoutButton() {
     window.location.href = "/login";
   }
   return (
-    <button type="button" className="secondary" onClick={logout}>
+    <button type="button" className="btn" onClick={logout}>
       log out
     </button>
   );
