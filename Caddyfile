@@ -4,8 +4,8 @@
 # Caddy there (see README → Deploying).
 
 # Main site, plus subdomains the same app serves at their own root:
-#   deals.ishamehta.ca → /flights (owner login; reads flight-deals:8080/data.json)
-#   utils.ishamehta.ca → /utils   (owner login)
+#   deals.ishamehta.ca → /flights (owner or friend link; reads flight-deals:8080/data.json)
+#   utils.ishamehta.ca → /utils   (owner or friend link)
 ishamehta.ca, deals.ishamehta.ca, utils.ishamehta.ca {
         reverse_proxy website:3000
 }

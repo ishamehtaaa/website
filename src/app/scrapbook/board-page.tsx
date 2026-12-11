@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Board } from "@/db/schema";
+import { viewer } from "@/server/auth";
 import { accessTo, listBoards, summary } from "@/server/boards";
 import { listItems } from "@/server/scrapbook";
 import { Scrapbook } from "./Scrapbook";
@@ -17,7 +18,7 @@ export async function BoardPage({ board }: { board: Board | undefined }) {
       <Scrapbook
         board={summary(board)}
         initialItems={listItems(board.id)}
-        boards={access.owner ? (await listBoards()).map(summary) : []}
+        boards={(await viewer()) ? (await listBoards()).map(summary) : []}
         access={access}
         shareUrl={access.owner && board.shareToken ? `/share/${board.shareToken}` : null}
       />

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthControl } from "@/components/AuthControl";
 import { flash } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
-import { SiteNav } from "@/components/SiteNav";
+import { MenuButton } from "@/components/SideNavDrawer";
 import { api } from "@/lib/api";
 import { typingIn, useLatest } from "@/lib/hooks";
 import { BOOK_CATEGORIES, type Book, type BookDraft } from "@/lib/types";
@@ -130,7 +130,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   return (
     <>
       <header className="topbar">
-        <SiteNav current="bookshelf" />
+        <MenuButton />
         <span className="spacer" />
         {owner && (
           <button type="button" className="btn add" onClick={() => startAdd()} title="add (n)">

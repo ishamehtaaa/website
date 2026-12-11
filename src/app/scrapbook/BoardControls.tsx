@@ -6,8 +6,16 @@ import { api, errorMessage } from "@/lib/api";
 import type { BoardSummary } from "@/lib/types";
 
 type Dialogs = ReturnType<typeof useDialogs>;
+type Visibility = BoardSummary["visibility"];
 
-// The owner's board tools: new board, public/private, share link, delete.
+// "make …" menu labels, one per visibility
+const MAKE: Record<Visibility, string> = {
+  public: "make public",
+  friends: "make friends-only",
+  private: "make private",
+};
+
+// The owner's board tools: new board, who can see it, share link, delete.
 // The main board always stays public and can't be deleted.
 export function BoardControls({
   board,
@@ -52,6 +60,7 @@ export function BoardControls({
         <Field label="who can see it">
           <select name="visibility" defaultValue="private">
             <option value="private">private (just me, and anyone I share it with)</option>
+            <option value="friends">friends (anyone with my friend link can look)</option>
             <option value="public">public (anyone can add things)</option>
           </select>
         </Field>
@@ -66,8 +75,7 @@ export function BoardControls({
     }
   }
 
-  async function toggleVisibility() {
-    const visibility = board.visibility === "private" ? "public" : "private";
+  async function setVisibility(visibility: Visibility) {
     try {
       await api(`/api/boards/${board.slug}`, { method: "PATCH", body: { visibility } });
       window.location.reload();
@@ -163,10 +171,14 @@ export function BoardControls({
         </button>
         {!board.isDefault && (
           <>
-            <button type="button" onClick={pick(toggleVisibility)}>
-              {board.visibility === "private" ? "make public" : "make private"}
-            </button>
-            {board.visibility === "private" && (
+            {(Object.keys(MAKE) as Visibility[])
+              .filter(v => v !== board.visibility)
+              .map(v => (
+                <button key={v} type="button" onClick={pick(() => setVisibility(v))}>
+                  {MAKE[v]}
+                </button>
+              ))}
+            {board.visibility !== "public" && (
               <button type="button" onClick={pick(() => showShare())}>
                 share link
               </button>

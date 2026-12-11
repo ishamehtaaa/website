@@ -23,7 +23,7 @@ const config: NextConfig = {
   },
 
   // deals.ishamehta.ca is the flights page's own address: its root shows
-  // /flights (the page still needs the owner login). utils.ishamehta.ca
+  // /flights (the page still needs a login or the friend link). utils.ishamehta.ca
   // serves /utils and its tools at its root: / and /speed.
   async rewrites() {
     const utils = [{ type: "host" as const, value: "utils.ishamehta.ca" }];

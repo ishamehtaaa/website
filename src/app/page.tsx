@@ -1,5 +1,5 @@
 import { AuthControl } from "@/components/AuthControl";
-import { SiteNav } from "@/components/SiteNav";
+import { MenuButton } from "@/components/SideNavDrawer";
 import { isOwner } from "@/server/auth";
 import { listGuestbook, visitCount } from "@/server/home";
 import { Guestbook } from "./Guestbook";
@@ -13,7 +13,7 @@ export default async function Home() {
   return (
     <div className="home-page shell">
       <header className="topbar">
-        <SiteNav current="home" />
+        <MenuButton />
         <span className="spacer" />
         <AuthControl owner={owner} here="/" />
       </header>

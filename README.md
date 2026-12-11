@@ -34,12 +34,24 @@ Logged in, you can:
 - make and manage scrapbook boards
 - delete guestbook notes
 
+### The friend link
+
+Set `FRIEND_KEY` and hand out `https://ishamehta.ca/friend/<FRIEND_KEY>`. It signs a friend in for a year without a password, on the main site, deals. and utils. alike. Add `?next=/flights` (or any path) to land them somewhere other than the home page. Friends can:
+- use the utils
+- look at the flight deals (not the settings)
+- view **friends** scrapbook boards
+
+They can't change anything. To cut everyone off, change `FRIEND_KEY` and redeploy.
+
 ## Scrapbook boards
 
 The main board (`/scrapbook`) is public: anyone can add, move and remove things on it. Other boards live at `/scrapbook/<name>`:
 
 - **public**: works like the main board.
-- **private**: only you can see it. **share link** makes a view-only link (`/share/…`) for friends. **new link** turns the old link off, and **stop sharing** turns sharing off entirely.
+- **friends**: anyone who came in through the friend link can look, but not change anything.
+- **private**: only you can see it.
+
+Friends and private boards both have **share link**, which makes a view-only link (`/share/…`) to that one board. **new link** turns the old link off, and **stop sharing** turns sharing off entirely.
 
 Moving things:
 - **mouse**: drag to move, drag the corner dot to resize, double-click to remove.
@@ -59,7 +71,7 @@ The bookshelf installs as a home-screen app ("notes"). On Android, sharing a lin
 
 ## Utils
 
-Owner-only tools at `/utils`, also served at the root of `utils.ishamehta.ca`.
+Tools for you and friends at `/utils`, also served at the root of `utils.ishamehta.ca`.
 
 - **speed** (`/speed`): speeds a video up (or down) to any speed, or to a target length. It works entirely in the browser, so the video never leaves the device. It makes an MP4 Instagram accepts: H.264 at 30 fps, at most 1920 × 1080, AAC audio, upright, SDR. Sound keeps its pitch and works up to 8×; above that the track is silent. On iPhone, **save or share** opens the share sheet, where you can pick Save Video or Instagram.
 
@@ -98,6 +110,7 @@ The production compose file lives on the VM. The service needs:
 - port 3000
 - `DB_PATH=/data/site.db`
 - `SITE_PASSWORD`
+- `FRIEND_KEY` (optional: the friend link)
 - a volume on `/data`
 
 Migrations run automatically when the server starts.

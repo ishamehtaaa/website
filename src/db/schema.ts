@@ -21,7 +21,7 @@ export const boards = sqliteTable("boards", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
-  visibility: text("visibility", { enum: ["public", "private"] }).notNull().default("public"),
+  visibility: text("visibility", { enum: ["public", "friends", "private"] }).notNull().default("public"),
   // the original scrapbook: always public, can't be deleted
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
   // secret for a private board's view-only share link; null = not shared

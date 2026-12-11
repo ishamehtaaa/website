@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { AuthControl } from "@/components/AuthControl";
 import { flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
-import { SiteNav } from "@/components/SiteNav";
+import { MenuButton } from "@/components/SideNavDrawer";
 import { api, errorMessage } from "@/lib/api";
 import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
 import type { BoardSummary, Item } from "@/lib/types";
@@ -335,13 +335,14 @@ export function Scrapbook({
   return (
     <>
       <div className="bar" ref={barRef}>
-        <SiteNav current="scrapbook" />
-        {access.owner && (
+        <MenuButton />
+        {boards.length > 0 && (
           <nav className="boards tabs" aria-label="boards">
             {boards.map(b => (
               <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "tab active" : "tab"}>
                 {b.title}
                 {b.visibility === "private" && " 🔒"}
+                {b.visibility === "friends" && " 👥"}
               </a>
             ))}
           </nav>

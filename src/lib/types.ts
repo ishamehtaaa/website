@@ -22,7 +22,7 @@ export type Item = {
 export type BoardSummary = {
   slug: string;
   title: string;
-  visibility: "public" | "private";
+  visibility: "public" | "friends" | "private";
   isDefault: boolean;
 };
 

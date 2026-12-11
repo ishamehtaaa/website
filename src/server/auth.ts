@@ -6,6 +6,11 @@ import { HttpError } from "./http";
 // One owner, one password (SITE_PASSWORD). Logging in sets a signed session
 // cookie; there's no sessions table. The signing key is derived from the
 // password, so changing SITE_PASSWORD logs out every device.
+//
+// Friends get in with a link instead: /friend/<FRIEND_KEY> sets a signed
+// friend cookie (keyed off FRIEND_KEY, so changing it signs every friend out).
+// Friends can use the utils, look at deals and view "friends" boards; they
+// can't change anything.
 
 export const SESSION_COOKIE = "session";
 export const SESSION_MAX_AGE = 365 * 24 * 60 * 60; // seconds: log in once a year per device
@@ -28,17 +33,17 @@ export function passwordMatches(input: unknown): boolean {
   return loginEnabled() && typeof input === "string" && safeEqual(input, password());
 }
 
-const sign = (payload: string) => b64url(crypto.createHmac("sha256", signingKey()).update(payload).digest());
+const hmac = (key: Buffer, payload: string) => b64url(crypto.createHmac("sha256", key).update(payload).digest());
 
-export function newSessionToken(): string {
+function signedToken(key: Buffer): string {
   const payload = b64url(JSON.stringify({ exp: Date.now() + SESSION_MAX_AGE * 1000 }));
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${hmac(key, payload)}`;
 }
 
-export function sessionValid(token: string | undefined): boolean {
-  if (!loginEnabled() || !token) return false;
+function tokenValid(key: Buffer, token: string | undefined): boolean {
+  if (!token) return false;
   const [payload, sig] = token.split(".");
-  if (!payload || !sig || !safeEqual(sig, sign(payload))) return false;
+  if (!payload || !sig || !safeEqual(sig, hmac(key, payload))) return false;
   try {
     const { exp } = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     return typeof exp === "number" && exp > Date.now();
@@ -47,10 +52,35 @@ export function sessionValid(token: string | undefined): boolean {
   }
 }
 
-// Is the current request from the site owner? Usable in pages and routes.
-export async function isOwner(): Promise<boolean> {
-  return sessionValid((await cookies()).get(SESSION_COOKIE)?.value);
+export const newSessionToken = () => signedToken(signingKey());
+export const sessionValid = (token: string | undefined) => loginEnabled() && tokenValid(signingKey(), token);
+
+// ---- friends ----
+
+export const FRIEND_COOKIE = "friend";
+
+const friendKey = () => process.env.FRIEND_KEY || "";
+const friendSigningKey = () => crypto.createHmac("sha256", friendKey()).update("friend").digest();
+
+// No FRIEND_KEY configured = no friend link.
+export const friendLinkMatches = (key: string) => friendKey() !== "" && safeEqual(key, friendKey());
+export const newFriendToken = () => signedToken(friendSigningKey());
+const friendValid = (token: string | undefined) => friendKey() !== "" && tokenValid(friendSigningKey(), token);
+
+// Who's asking: the owner, a friend (came in through the friend link), or a
+// stranger. Usable in pages and routes.
+export type Viewer = "owner" | "friend" | null;
+
+export async function viewer(): Promise<Viewer> {
+  const jar = await cookies();
+  if (sessionValid(jar.get(SESSION_COOKIE)?.value)) return "owner";
+  if (friendValid(jar.get(FRIEND_COOKIE)?.value)) return "friend";
+  return null;
 }
+
+export const isOwner = async () => (await viewer()) === "owner";
+// Owner or friend: for the things friends can use too.
+export const isFriend = async () => (await viewer()) !== null;
 
 // A random URL-safe secret, used for board share links.
 export const randomToken = () => crypto.randomBytes(18).toString("base64url");

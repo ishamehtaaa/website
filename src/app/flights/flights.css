@@ -1,6 +1,7 @@
 /* flights: the airplane scanner's read on upcoming trips. Numbers and
-   pictures over sentences: a calendar of trips, then one card per trip with a
-   one-line booking track and a price grid (place × departure day). */
+   pictures over sentences: a one-line summary, a calendar of trips, then one
+   card per trip with a one-line booking track and a price grid (place ×
+   departure day). On a phone the calendar is a strip you swipe. */
 .flights-page {
   --book: var(--positive);
   --soon: var(--danger);
@@ -38,31 +39,46 @@
 .flights-page .hchip.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .flights-page .hchip b { font-weight: 600; }
 
-/* ---- stat tiles ---- */
-/* ---- counts: a plain row of numbers, no boxes ---- */
-.flights-page .stats {
+/* ---- summary: "4 to book · 3 watching · from C$656 · Feb long weekend" ---- */
+.flights-page .summary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  margin-bottom: var(--space-8);
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-6);
+  color: var(--muted);
 }
-.flights-page .stat { display: flex; flex-direction: column; gap: 2px; }
-.flights-page .stat .n { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.02em; color: var(--strong); line-height: 1.1; }
-.flights-page .stat .l { font-size: var(--text-xs); color: var(--muted); }
-.flights-page .stat.book .n { color: var(--book); }
-.flights-page .stat.soon .n { color: var(--soon); }
-.flights-page .stat.watch .n { color: var(--watch); }
-.flights-page .stat.closed .n { color: var(--faint); }
-
+.flights-page .summary b { font-weight: 600; color: var(--strong); }
+.flights-page .summary .book b { color: var(--book); }
+.flights-page .summary .soon b { color: var(--soon); }
+.flights-page .summary .watch b { color: var(--watch); }
+.flights-page .summary a { text-decoration: none; }
 
 /* ---- calendar ---- */
 .flights-page .calendar { margin-bottom: var(--space-8); }
+/* phone: one row of months you swipe through, two and a bit on screen (the
+   peek says there's more); desktop: a grid, four across */
 .flights-page .months {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-4) var(--space-3);
-  @media (min-width: 641px) { grid-template-columns: repeat(4, 1fr); gap: var(--space-6) var(--space-5); }
+  grid-auto-flow: column;
+  grid-auto-columns: 42%;
+  gap: var(--space-4);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  scroll-padding: 0 var(--space-4);
+  @media (min-width: 641px) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-6) var(--space-5);
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
 }
+.flights-page .months::-webkit-scrollbar { display: none; }
+.flights-page .month { scroll-snap-align: start; }
 .flights-page .mhead { font-size: 13px; font-weight: 600; color: var(--fg); margin-bottom: 6px; }
 .flights-page .mhead span { color: var(--faint); font-weight: 400; }
 .flights-page .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
@@ -120,6 +136,8 @@
   color: var(--faint);
 }
 .flights-page .legend span { display: inline-flex; align-items: center; gap: 6px; }
+/* the finer marks only get a legend entry where there's room for it */
+.flights-page .legend .wide { display: none; @media (min-width: 641px) { display: inline-flex; } }
 .flights-page .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .flights-page .sw.book { background: color-mix(in srgb, var(--book) 45%, transparent); }
 .flights-page .sw.soon { background: color-mix(in srgb, var(--soon) 45%, transparent); }
@@ -160,11 +178,9 @@
 .flights-page .tmain { display: flex; flex-direction: column; min-width: 0; }
 .flights-page .tname { font-size: 16px; font-weight: 600; color: var(--strong); letter-spacing: -0.01em; }
 .flights-page .tmeta { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
-.flights-page .tright { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.flights-page .tline { display: flex; align-items: center; gap: 8px; }
-.flights-page .tprice { font-size: 17px; font-weight: 600; color: var(--strong); white-space: nowrap; }
-.flights-page .tdest { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
-.flights-page .tdest em { font-style: normal; color: var(--watch); }
+/* price over its verdict */
+.flights-page .tright { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.flights-page .tprice { font-size: 17px; font-weight: 600; color: var(--strong); white-space: nowrap; line-height: 1.1; }
 .flights-page .tbody {
   display: flex;
   flex-direction: column;
@@ -173,10 +189,10 @@
   @media (min-width: 641px) { padding: 4px 18px 18px 82px; }
 }
 
-/* booking: one line, state · track (today → departure, best window shaded) · departure */
+/* booking: one line, state · track (today → departure, best window shaded) */
 .flights-page .booking {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: var(--space-3);
   font-size: 12px;
@@ -184,7 +200,6 @@
 }
 .flights-page .bk-state { font-weight: 500; white-space: nowrap; }
 .flights-page .bk-state.on { color: var(--book); }
-.flights-page .bk-end { white-space: nowrap; }
 .flights-page .booking .track { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
 .flights-page .booking .track > span { position: absolute; top: 0; bottom: 0; }
 .flights-page .booking .closed { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px); }
@@ -268,12 +283,13 @@
 @media (hover: hover) {
   .flights-page a.pc:hover { outline: 1.5px solid var(--fg); outline-offset: -1px; }
 }
-.flights-page .pkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11px; color: var(--faint); }
+/* one key above all the trips */
+.flights-page .pkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: var(--space-1); font-size: 11px; color: var(--faint); }
 .flights-page .pkey span { display: inline-flex; align-items: center; gap: 5px; }
 .flights-page .pkey .k { display: inline-block; width: 12px; height: 10px; border-radius: 3px; background: var(--hover); }
 .flights-page .pkey .k.zero { box-shadow: inset 0 0 0 1.5px var(--muted); }
 .flights-page .pkey .k.deal { background: color-mix(in srgb, var(--book) 30%, transparent); }
-.flights-page .pkey .k.low { background: var(--book); }
+.flights-page .pkey .k.top { background: var(--book); }
 .flights-page .dest { display: flex; flex-direction: column; min-width: 0; }
 .flights-page .dn { color: var(--fg); font-weight: 500; }
 .flights-page .dc { font-size: 12px; color: var(--faint); }
@@ -291,15 +307,7 @@
 @media (hover: hover) {
   .flights-page .go:hover { color: var(--strong); }
 }
-.flights-page .missing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.flights-page .missing .ml { font-size: 11px; color: var(--faint); margin-right: 4px; }
-.flights-page .mchip {
-  font-size: 12px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--faint);
-  border: 1px dashed var(--edge);
-}
+.flights-page .missing { font-size: var(--text-xs); color: var(--faint); }
 
 /* ---- other fares ---- */
 .flights-page .other { margin-top: var(--space-8); }

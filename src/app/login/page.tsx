@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteNav } from "@/components/SiteNav";
+import { MenuButton } from "@/components/SideNavDrawer";
 import { isOwner, loginEnabled } from "@/server/auth";
 import { LoginForm, LogoutButton } from "./LoginForm";
 import "./login.css";
@@ -19,7 +19,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   return (
     <div className="login-page shell">
       <header className="topbar">
-        <SiteNav current="login" />
+        <MenuButton />
       </header>
       <main>
         {owner ? (
