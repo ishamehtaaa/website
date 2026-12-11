@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flash } from "@/components/Flash";
 import { Field, Modal, type useDialogs } from "@/components/Modal";
 import { api, errorMessage } from "@/lib/api";
@@ -21,6 +21,22 @@ export function BoardControls({
   confirm: Dialogs["confirm"];
 }) {
   const [share, setShare] = useState(shareUrl);
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  // the menu closes on any press outside it, and on Escape
+  useEffect(() => {
+    const close = (e: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !el.contains(e.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
 
   async function newBoard() {
     const answer = await ask<{ title: string; visibility: string }>(done => (
@@ -129,26 +145,39 @@ export function BoardControls({
     }
   }
 
+  // one "board" button holding everything, so the toolbar stays short; a
+  // choice closes the menu before it runs
+  const pick = (fn: () => unknown) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (menu.current) menu.current.open = false;
+    fn();
+  };
+
   return (
-    <span className="owner-controls">
-      <button type="button" className="btn" onClick={newBoard}>
-        + board
-      </button>
-      {!board.isDefault && (
-        <>
-          <button type="button" className="btn" onClick={toggleVisibility}>
-            {board.visibility === "private" ? "make public" : "make private"}
-          </button>
-          {board.visibility === "private" && (
-            <button type="button" className="btn" onClick={() => showShare()}>
-              share link
+    <details className="menu owner-controls" ref={menu}>
+      <summary className="btn" aria-label="board options">
+        board ⋯
+      </summary>
+      <div className="menu-list">
+        <button type="button" onClick={pick(newBoard)}>
+          new board
+        </button>
+        {!board.isDefault && (
+          <>
+            <button type="button" onClick={pick(toggleVisibility)}>
+              {board.visibility === "private" ? "make public" : "make private"}
             </button>
-          )}
-          <button type="button" className="btn" onClick={deleteBoard}>
-            delete board
-          </button>
-        </>
-      )}
-    </span>
+            {board.visibility === "private" && (
+              <button type="button" onClick={pick(() => showShare())}>
+                share link
+              </button>
+            )}
+            <hr />
+            <button type="button" className="danger" onClick={pick(deleteBoard)}>
+              delete board
+            </button>
+          </>
+        )}
+      </div>
+    </details>
   );
 }

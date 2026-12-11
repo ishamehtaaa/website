@@ -188,7 +188,7 @@ export function BookForm({
         {(["read", "queue"] as const).map(s => (
           <label key={s}>
             <input type="radio" name="status" checked={v.status === s} onChange={() => set({ status: s })} />
-            <span>{s === "read" ? "read it" : "on my list"}</span>
+            <span>{s === "read" ? "read it" : "to read"}</span>
           </label>
         ))}
       </div>
