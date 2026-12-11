@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { logout } from "@/components/SideNavDrawer";
 import { api, errorMessage } from "@/lib/api";
 
 export function LoginForm({ next, enabled }: { next: string; enabled: boolean }) {
@@ -48,10 +49,6 @@ export function LoginForm({ next, enabled }: { next: string; enabled: boolean })
 }
 
 export function LogoutButton() {
-  async function logout() {
-    await api("/api/session", { method: "DELETE" }).catch(() => {});
-    window.location.href = "/login";
-  }
   return (
     <button type="button" className="btn" onClick={logout}>
       log out

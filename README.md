@@ -25,9 +25,9 @@ The database is created at `data/site.db` on first start.
 
 ## Logging in
 
-Every page has a **log in** link. Use `SITE_PASSWORD`. A login lasts a year on that device.
+**Log in** is at the bottom of the ☰ menu on every page. Use `SITE_PASSWORD`. A login lasts a year on that device.
 
-On a phone, an app added to the home screen keeps its own cookies apart from Safari, so log in once from inside the app too: tap **log in** on the bookshelf.
+On a phone, an app added to the home screen keeps its own cookies apart from Safari, so log in once from inside the app too: open the ☰ menu on the bookshelf and tap **log in**.
 
 Logged in, you can:
 - add, edit and delete bookshelf entries
@@ -79,14 +79,14 @@ Tools for you and friends at `/utils`, also served at the root of `utils.ishameh
 
 ```
 src/app/          pages, their components and stylesheets, and api/ routes
-src/components/   shared UI: nav, dialogs, toast
+src/components/   shared UI: top bar, ☰ menu, dialogs, toast
 src/server/       server-only logic: auth, validation, data access
 src/db/           Drizzle schema and connection (runs migrations on start)
 src/lib/          types and helpers shared by browser and server
 drizzle/          SQL migrations
 ```
 
-Each page's CSS is scoped under its root class (`.home-page`, `.scrapbook-page`, …). Shared tokens and components live in `src/app/globals.css`.
+Every page starts with `<TopBar>` (☰, title, actions). Each page's stylesheet nests its rules inside the page's root class (`.home-page { … }`), so pages can't restyle each other. Shared tokens and components (buttons, tabs, chips, `.form` fields, `.check`) live in `src/app/globals.css`.
 
 ## Deploying
 

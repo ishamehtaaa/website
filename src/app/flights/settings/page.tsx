@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { isOwner } from "@/server/auth";
+import { TopBar } from "@/components/TopBar";
+import { requireViewer } from "@/server/auth";
 import { loadSettings, type SettingsPayload } from "@/server/flights";
 import { SettingsEditor } from "./SettingsEditor";
 import "../flights.css";
@@ -13,7 +12,7 @@ export const metadata: Metadata = { title: { absolute: "flights · settings" }, 
 export const dynamic = "force-dynamic";
 
 export default async function FlightSettingsPage() {
-  if (!(await isOwner())) redirect(`/login?next=${encodeURIComponent("/flights/settings")}`);
+  await requireViewer("owner", "/flights/settings");
   let loaded: SettingsPayload | null = null;
   let error = "";
   try {
@@ -22,19 +21,15 @@ export default async function FlightSettingsPage() {
     error = e instanceof Error ? e.message : "can't reach the flight scanner";
   }
   return (
-    <div className="flights-page">
-      <main className="shell">
-        <header className="mast">
-          <h1 className="title">
-            <Link href="/flights" className="back">
-              flights
-            </Link>
-            <span className="count">settings</span>
-          </h1>
-          {loaded && <span className="stamp">from {loaded.origin} · {loaded.currency}</span>}
-        </header>
-        {loaded ? <SettingsEditor initial={loaded} /> : <p className="fl-error">{error}</p>}
-      </main>
+    <div className="flights-page shell">
+      <TopBar title="settings" parent={{ href: "/flights", label: "flights" }}>
+        {loaded && (
+          <span className="stamp">
+            from {loaded.origin} · {loaded.currency}
+          </span>
+        )}
+      </TopBar>
+      {loaded ? <SettingsEditor initial={loaded} /> : <p className="note">{error}</p>}
     </div>
   );
 }

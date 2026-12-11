@@ -1,5 +1,6 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
+import { HttpError } from "./http";
 
 // The flights page shows what the airplane scanner (a separate repo and
 // container) worked out: it writes dashboard.json after every scan and serves
@@ -193,21 +194,15 @@ export type SettingsPayload = {
 
 export type Airport = { iata: string; name: string; city: string; country: string };
 
+// Talking to the scanner's API. Failures are HttpErrors, so routes pass them
+// straight on (a 400 is the scanner refusing the settings; anything else is 502).
+//
 // Production: derived from FLIGHTS_DATA_URL (http://flight-deals:8080).
 // Local dev: FLIGHTS_API_URL=http://localhost:8099 (a scanner running --serve).
 function apiBase(): string {
   if (process.env.FLIGHTS_API_URL) return process.env.FLIGHTS_API_URL.replace(/\/$/, "");
   if (process.env.FLIGHTS_DATA_URL) return new URL(process.env.FLIGHTS_DATA_URL).origin;
   return "http://flight-deals:8080";
-}
-
-export class ScannerError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
 }
 
 async function scanner<T>(path: string, init?: RequestInit): Promise<T> {
@@ -222,10 +217,10 @@ async function scanner<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch (e) {
     console.error("flights: scanner unreachable", e);
-    throw new ScannerError(502, "can't reach the flight scanner");
+    throw new HttpError(502, "can't reach the flight scanner");
   }
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ScannerError(res.status === 400 ? 400 : 502, body?.error || `scanner answered ${res.status}`);
+  if (!res.ok) throw new HttpError(res.status === 400 ? 400 : 502, body?.error || `scanner answered ${res.status}`);
   return body as T;
 }
 

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
 const createdAt = () =>
@@ -21,10 +22,10 @@ export const boards = sqliteTable("boards", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
-  visibility: text("visibility", { enum: ["public", "friends", "private"] }).notNull().default("public"),
+  visibility: text("visibility", { enum: VISIBILITIES }).notNull().default("public"),
   // the original scrapbook: always public, can't be deleted
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
-  // secret for a private board's view-only share link; null = not shared
+  // secret for a non-public board's view-only share link; null = not shared
   shareToken: text("share_token").unique(),
   createdAt: createdAt(),
 });
@@ -70,5 +71,3 @@ export const bookshelf = sqliteTable("bookshelf", {
 
 export type Board = typeof boards.$inferSelect;
 export type ScrapItem = typeof scrapbook.$inferSelect;
-export type BookEntry = typeof bookshelf.$inferSelect;
-export type GuestbookEntry = typeof guestbook.$inferSelect;
