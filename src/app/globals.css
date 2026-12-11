@@ -2,8 +2,8 @@
    isha's house: shared styles (tokens, base, nav, toast, dialogs, 404)
 
    Each page has its own stylesheet next to it (home.css, scrapbook.css, …),
-   with every rule scoped under that page's root class (.home-page, …) so pages
-   can't restyle each other.
+   with every rule nested inside that page's root class (.home-page { … }) so
+   pages can't restyle each other.
 
    CONVENTIONS
    1. Mobile first. Base rules describe the phone; desktop changes live in a
@@ -148,9 +148,15 @@ body {
 }
 h1, h2, h3, p { margin: 0; }
 
-/* links inside text: a quiet solid underline (no dashed mono-era rules) */
+/* links inside text: a quiet solid underline. Also on buttons that should
+   read as a link (log out). */
 .textlink {
+  font: inherit;
   color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
   text-decoration: underline;
   text-decoration-color: var(--edge);
   text-underline-offset: 3px;
@@ -168,8 +174,8 @@ button:active { transform: scale(0.97); }
 button:disabled { opacity: 0.6; }
 
 /* ============================================================
-   page shell, shared by every page: a centred column, a top bar (menu button
-   left, actions right), then a masthead (title left, status right)
+   page shell, shared by every page: a centred column under a top bar
+   (components/TopBar.tsx): ☰, the title, then the page's actions on the right
    ============================================================ */
 .shell {
   max-width: var(--page-w);
@@ -182,21 +188,16 @@ button:disabled { opacity: 0.6; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-8);
-}
-.topbar .spacer { flex: 1; }
-
-.mast {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-1);
   margin-bottom: var(--space-6);
 }
-/* the masthead's left side when it holds the menu button: ☰ title */
-.mast-l { display: inline-flex; align-items: center; gap: var(--space-1); }
+.topbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
+}
 .title {
   font-size: var(--text-title);
   font-weight: 600;
@@ -204,8 +205,14 @@ button:disabled { opacity: 0.6; }
   line-height: 1.2;
   color: var(--strong);
 }
-.title .count { color: var(--faint); font-weight: 400; font-size: var(--text-md); letter-spacing: 0; margin-left: var(--space-1); }
+/* "utils / speed": the parent is a quiet link */
+.title .crumb { color: var(--muted); font-weight: 400; text-decoration: none; }
+@media (hover: hover) {
+  .title .crumb:hover { color: var(--strong); }
+}
 .sub { color: var(--muted); margin-top: var(--space-1); }
+/* a line of plain muted text: an error, an empty state */
+.note { color: var(--muted); }
 
 /* a section heading with a faint count */
 .shead {
@@ -221,7 +228,7 @@ button:disabled { opacity: 0.6; }
 
 /* ---- site menu (components/SideNav*.tsx): a ☰ button on every page opens
    a panel from the left: the site's pages, then deals and utils for me and
-   friends ---- */
+   friends, then log in / out ---- */
 .menu-btn {
   display: inline-grid;
   place-items: center;
@@ -298,10 +305,17 @@ dialog.sidenav::backdrop {
 }
 .sidenav li a:active { background: var(--hover); }
 .sidenav-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
   margin-top: auto;
   padding: var(--space-4) var(--space-3) 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--faint);
+}
+@media (hover: hover) {
+  .sidenav-foot .textlink:hover { color: var(--strong); }
 }
 
 /* ============================================================
@@ -338,23 +352,6 @@ dialog.sidenav::backdrop {
 }
 .btn.armed { color: var(--danger); border-color: var(--danger); }
 .btn.good { color: var(--positive); border-color: var(--positive); }
-
-/* log in / log out: plain text, so it never competes with a page's actions */
-.auth-control {
-  font: inherit;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  cursor: pointer;
-  text-decoration: none;
-  color: var(--faint);
-  background: none;
-  border: none;
-  padding: var(--space-2) 0;
-  @media (min-width: 641px) { padding: 0; }
-}
-@media (hover: hover) {
-  .auth-control:hover { color: var(--fg); }
-}
 
 /* a menu behind one button: <details class="menu"><summary class="btn">…
    then a .menu-list of buttons */
@@ -449,9 +446,11 @@ dialog.sidenav::backdrop {
   border-radius: var(--radius-lg);
 }
 
-/* text fields, one look everywhere (a page may restyle its own, e.g. the
-   guestbook's paper). Dialog fields get it without the class. */
-.input, .modal :is(input, textarea, select) {
+/* text fields, one look everywhere: .input on its own, or every field inside
+   a .form (dialogs, the bookshelf form, flight settings). :where keeps it weak,
+   so a page's own field rules (sizes, the guestbook's paper) always win. */
+.input,
+.form :where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) {
   width: 100%;
   min-width: 0;
   font: inherit;
@@ -463,9 +462,14 @@ dialog.sidenav::backdrop {
   padding: 9px var(--space-3);
   @media (min-width: 641px) { font-size: var(--text-base); padding: 7px 10px; }
 }
-.input:focus, .modal :is(input, textarea, select):focus { outline: none; border-color: var(--accent); }
-textarea.input { resize: vertical; line-height: 1.5; }
+.input:focus, .form :where(input, textarea, select):focus { outline: none; border-color: var(--accent); }
+textarea.input, .form :where(textarea) { resize: vertical; line-height: 1.5; }
 .label { display: block; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-1); }
+
+/* a checkbox and its words: <label class="check"><input type="checkbox"> … */
+.check { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.check:has(input:disabled) { color: var(--muted); cursor: default; }
 
 /* ---- status toast ---- */
 .flash {

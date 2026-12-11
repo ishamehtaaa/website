@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { LocalDate } from "@/components/LocalDate";
 import { api, errorMessage } from "@/lib/api";
+import { submitOnModEnter } from "@/lib/hooks";
 import type { GuestbookNote } from "@/lib/types";
 
 const NAME_KEY = "guestbook:name";
@@ -15,7 +16,6 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   const [armed, setArmed] = useState<number | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
 
   // remember who you are from last time
   useEffect(() => setName(localStorage.getItem(NAME_KEY) || ""), []);
@@ -59,24 +59,18 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
     setArmed(null);
   }
 
-  // Enter in the name hops to the note; Cmd/Ctrl+Enter in the note signs
+  // Enter in the name hops to the note; Cmd/Ctrl+Enter signs
   const nameKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       messageRef.current?.focus();
-    }
-  };
-  const messageKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      formRef.current?.requestSubmit();
     }
   };
 
   return (
     <aside className="guestbook">
       <h2>guestbook</h2>
-      <form ref={formRef} className="gb-form" autoComplete="off" onSubmit={sign}>
+      <form className="gb-form" autoComplete="off" onSubmit={sign} onKeyDown={submitOnModEnter}>
         <input
           ref={nameRef}
           value={name}
@@ -92,7 +86,6 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
           ref={messageRef}
           value={message}
           onChange={e => setMessage(e.target.value)}
-          onKeyDown={messageKey}
           placeholder="leave a note..."
           maxLength={500}
           enterKeyHint="send"

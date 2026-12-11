@@ -37,18 +37,6 @@ const config: NextConfig = {
       fallback: [],
     };
   },
-
-  async redirects() {
-    return [
-      // boards used to live at /scrapbook?board=slug
-      {
-        source: "/scrapbook",
-        has: [{ type: "query", key: "board", value: "(?<slug>.+)" }],
-        destination: "/scrapbook/:slug",
-        permanent: true,
-      },
-    ];
-  },
 };
 
 export default config;

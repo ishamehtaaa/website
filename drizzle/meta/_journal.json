@@ -15,6 +15,13 @@
       "when": 1796581903510,
       "tag": "0001_board_share_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797015998866,
+      "tag": "0002_clamp_positions",
+      "breakpoints": true
     }
   ]
 }

@@ -1,17 +1,10 @@
 import type { Board } from "@/db/schema";
-import { requireOwner } from "@/server/auth";
-import { findBoard, isVisibility, summary, updateBoard } from "@/server/boards";
-import { HttpError, notFound, readJson, requiredText, route } from "@/server/http";
+import { isVisibility } from "@/lib/types";
+import { ownedBoard, summary, updateBoard } from "@/server/boards";
+import { HttpError, readJson, requiredText, route } from "@/server/http";
 import { deleteBoardAndItems } from "@/server/scrapbook";
 
 type Params = { slug: string };
-
-async function ownedBoard(slug: string) {
-  await requireOwner();
-  const board = findBoard(slug);
-  if (!board) throw notFound();
-  return board;
-}
 
 // Rename or change visibility: PATCH { title?, visibility? }.
 export const PATCH = route<Params>(async (req, { slug }) => {

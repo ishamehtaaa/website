@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from "react";
 
 // True when the media query matches. False on the server and during hydration,
 // then the real value.
@@ -35,3 +35,11 @@ export function useLatest<T>(value: T) {
 export const typingIn = (e: Event) =>
   !!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]") ||
   !!document.querySelector("dialog[open]");
+
+// Cmd/Ctrl+Enter submits the form, from any field (put it on the <form>).
+export function submitOnModEnter(e: KeyboardEvent<HTMLFormElement>) {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+  }
+}

@@ -2,244 +2,240 @@
    opening in place to its notes. Shell, title, tabs, chips and buttons are the
    shared ones in globals.css. */
 
-/* desktop has "+ add" in the top bar; phones get the floating button */
-.bookshelf-page .topbar .add {
-  display: none;
-  @media (min-width: 641px) { display: inline-flex; }
+.bookshelf-page {
+  /* desktop has "+ add" in the top bar; phones get the floating button */
+  .topbar .add {
+    display: none;
+    @media (min-width: 641px) { display: inline-flex; }
+  }
+
+  .filters { margin-bottom: var(--space-4); }
+  .tab.clear { color: var(--accent); }
+
+  .shelf .bare { color: var(--muted); padding: 40px 0; border-top: 1px solid var(--line); }
+  .shelf .showing { color: var(--faint); font-size: var(--text-xs); margin-top: var(--space-4); }
+
+  /* an entry: a quiet row (name · kind · date); tapping it opens the notes */
+  .entry { border-top: 1px solid var(--line); }
+  .entry:last-child { border-bottom: 1px solid var(--line); }
+  .entry .row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: var(--space-3) var(--space-1);
+    cursor: pointer;
+    transition: background 0.14s ease;
+    @media (min-width: 641px) { grid-template-columns: 1fr auto 76px; gap: var(--space-4); padding: 10px var(--space-2); }
+  }
+  .entry .row:active { transform: none; background: var(--hover); }
+  @media (hover: hover) {
+    .entry .row:hover { background: var(--hover); }
+  }
+  .entry.open > .row { background: var(--hover); }
+
+  .r-name { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+  .r-title {
+    color: var(--fg);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (hover: hover) {
+    .entry .row:hover .r-title { color: var(--strong); }
+  }
+  .entry.open .r-title { color: var(--strong); }
+  .r-by {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    flex-shrink: 2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .r-fav { color: var(--accent); font-size: var(--text-sm); flex: none; }
+  /* phones drop the date column (the open panel still shows it) */
+  .r-date {
+    display: none;
+    color: var(--faint);
+    font-size: var(--text-sm);
+    text-align: right;
+    white-space: nowrap;
+    @media (min-width: 641px) { display: block; }
+  }
+
+  /* an open entry: notes and details */
+  .panel {
+    padding: var(--space-2) var(--space-2) var(--space-5);
+    animation: book-open 0.16s ease;
+  }
+
+  .panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); color: var(--muted); font-size: var(--text-sm); }
+  .panel-top .love { color: var(--love); }
+  .panel-top .fav { color: var(--accent); }
+  .panel .tags { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: 6px; }
+  .writeup { margin-top: var(--space-3); max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+  .writeup.empty { color: var(--faint); }
+  .writeup a { color: var(--link); }
+  .panel-actions,
+  .form-actions { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; }
+
+  /* ---- add / edit form: one column on phones, two on desktop ---- */
+  .addslot { margin: var(--space-1) 0 30px; }
+  .bookform {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    display: grid;
+    gap: 14px var(--space-5);
+    animation: form-open 0.2s ease;
+    transform-origin: top center;
+    grid-template-columns: 1fr;
+    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
+  }
+
+  .bookform .frow { display: flex; flex-direction: column; gap: var(--space-1); }
+  .bookform .frow.full,
+  .bookform .form-actions { grid-column: 1 / -1; }
+  .bookform label,
+  .bookform .label { color: var(--muted); font-size: var(--text-sm); }
+  .bookform .hint { color: var(--faint); font-size: var(--text-xs); }
+  /* fields are the shared .form ones */
+  .bookform textarea { min-height: 120px; }
+  .bookform .check { flex-direction: row; color: var(--fg); }
+
+  /* status as a two-way switch */
+  .bookform .seg {
+    flex-direction: row;
+    gap: 0;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+  }
+  .bookform .seg label { flex: 1; margin: 0; }
+  .bookform .seg input,
+  .bookform .pick input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  .bookform .seg span {
+    display: block;
+    text-align: center;
+    cursor: pointer;
+    padding: 11px var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-touch);
+    @media (min-width: 641px) { padding: 7px var(--space-2); font-size: var(--text-sm); }
+  }
+  .bookform .seg label + label span { border-left: 1px solid var(--edge); }
+  .bookform .seg input:checked + span { background: var(--hover); color: var(--strong); }
+  .bookform .seg input:focus-visible + span,
+  .bookform .pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* category as tappable chips */
+  .bookform .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bookform .pick span {
+    display: inline-block;
+    cursor: pointer;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-pill);
+    padding: var(--space-2) 14px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    @media (min-width: 641px) { padding: var(--space-1) 11px; font-size: var(--text-xs); }
+  }
+  .bookform .pick input:checked + span { border-color: var(--muted); color: var(--strong); background: var(--hover); }
+
+  .bookform .love-row input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--love); height: 32px; }
+  .bookform .love-out { color: var(--love); font-weight: 600; margin-left: var(--space-1); }
+
+  /* book matches under the title */
+  .bookform .suggest {
+    list-style: none;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    background: var(--field);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .bookform .suggest li + li { border-top: 1px solid var(--line); }
+  .bookform .suggest button {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: var(--fg);
+    border: none;
+    padding: 11px var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    @media (min-width: 641px) { padding: 7px 10px; }
+  }
+  .bookform .suggest .s-by { color: var(--muted); font-size: var(--text-xs); }
+  @media (hover: hover) {
+    .bookform .suggest button:hover { background: var(--hover); }
+  }
+  .bookform .suggest button:active { transform: none; background: var(--active); }
+
+  .bookform .more summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
+  .bookform .more-grid {
+    display: grid;
+    gap: 14px var(--space-5);
+    margin-top: var(--space-3);
+    grid-template-columns: 1fr;
+    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* on phones, save stays reachable while the long form scrolls */
+  .bookform .form-actions {
+    margin-top: var(--space-1);
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--surface);
+    padding: var(--space-2) 0 calc(var(--space-2) + var(--safe-bottom));
+    @media (min-width: 641px) { position: static; padding: 0; }
+  }
+  .bookform .form-actions button.primary {
+    flex: 1;
+    @media (min-width: 641px) { flex: none; }
+  }
+
+  /* floating add button: phones only (desktop has "+ add" in the bar) */
+  .fab {
+    position: fixed;
+    z-index: 50;
+    right: max(var(--space-5), var(--safe-right));
+    bottom: calc(var(--space-5) + var(--safe-bottom));
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: 30px;
+    line-height: 1;
+    box-shadow: 0 8px 24px var(--shadow);
+    @media (min-width: 641px) { display: none; }
+  }
 }
 
-.bookshelf-page .controls { margin-bottom: var(--space-4); }
-.bookshelf-page .tab.clear { color: var(--accent); }
-
-.shelf .bare { color: var(--muted); padding: 40px 0; border-top: 1px solid var(--line); }
-.shelf .showing { color: var(--faint); font-size: var(--text-xs); margin-top: var(--space-4); }
-
-/* an entry: a quiet row (name · kind · date); tapping it opens the notes */
-.entry { border-top: 1px solid var(--line); }
-.entry:last-child { border-bottom: 1px solid var(--line); }
-.entry .row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--space-3);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 12px var(--space-1);
-  cursor: pointer;
-  transition: background 0.14s ease;
-  @media (min-width: 641px) { grid-template-columns: 1fr auto 76px; gap: var(--space-4); padding: 10px var(--space-2); }
-}
-.entry .row:active { transform: none; background: var(--hover); }
-@media (hover: hover) {
-  .entry .row:hover { background: var(--hover); }
-}
-.entry.open > .row { background: var(--hover); }
-
-.r-name { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-.r-title {
-  color: var(--fg);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (hover: hover) {
-  .entry .row:hover .r-title { color: var(--strong); }
-}
-.entry.open .r-title { color: var(--strong); }
-.r-by {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  flex-shrink: 2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.r-fav { color: var(--accent); font-size: var(--text-sm); flex: none; }
-/* phones drop the date column (the open panel still shows it) */
-.r-date {
-  display: none;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  text-align: right;
-  white-space: nowrap;
-  @media (min-width: 641px) { display: block; }
-}
-
-/* an open entry: notes and details */
-.panel {
-  padding: var(--space-2) var(--space-2) var(--space-5);
-  animation: book-open 0.16s ease;
-}
 @keyframes book-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); color: var(--muted); font-size: var(--text-sm); }
-.panel-top .love { color: var(--love); }
-.panel-top .fav { color: var(--accent); }
-.panel .tags { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: 6px; }
-.writeup { margin-top: var(--space-3); max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
-.writeup.empty { color: var(--faint); }
-.writeup a { color: var(--link); }
-.panel-actions, .form-actions { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; }
-
-/* ---- add / edit form: one column on phones, two on desktop ---- */
-.addslot { margin: var(--space-1) 0 30px; }
-.bookform {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
-  display: grid;
-  gap: 14px var(--space-5);
-  animation: form-open 0.2s ease;
-  transform-origin: top center;
-  grid-template-columns: 1fr;
-  @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
-}
 @keyframes form-open { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
-.bookform .frow { display: flex; flex-direction: column; gap: var(--space-1); }
-.bookform .frow.full, .bookform .form-actions { grid-column: 1 / -1; }
-.bookform label, .bookform .label { color: var(--muted); font-size: var(--text-sm); }
-.bookform .hint { color: var(--faint); font-size: var(--text-xs); }
-.bookform input, .bookform select, .bookform textarea {
-  font: inherit;
-  font-size: var(--control-font);
-  background: var(--field);
-  color: var(--fg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-md);
-  padding: 9px var(--space-3);
-  width: 100%;
-  @media (min-width: 641px) { font-size: var(--text-base); padding: 7px 10px; }
-}
-.bookform input:focus, .bookform select:focus, .bookform textarea:focus { outline: none; border-color: var(--accent); }
-.bookform textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
-.bookform .frow.check { flex-direction: row; align-items: center; }
-.bookform .frow.check label { display: flex; align-items: center; gap: var(--space-2); color: var(--fg); }
-.bookform .frow.check input { width: auto; }
-
-/* status as a two-way switch */
-.bookform .seg {
-  flex-direction: row;
-  gap: 0;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
-.bookform .seg label { flex: 1; margin: 0; }
-.bookform .seg input, .bookform .pick input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-.bookform .seg span {
-  display: block;
-  text-align: center;
-  cursor: pointer;
-  padding: 11px var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-touch);
-  @media (min-width: 641px) { padding: 7px var(--space-2); font-size: var(--text-sm); }
-}
-.bookform .seg label + label span { border-left: 1px solid var(--edge); }
-.bookform .seg input:checked + span { background: var(--hover); color: var(--strong); }
-.bookform .seg input:focus-visible + span,
-.bookform .pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-/* category as tappable chips */
-.bookform .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.bookform .pick span {
-  display: inline-block;
-  cursor: pointer;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  padding: 8px 14px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  @media (min-width: 641px) { padding: 4px 11px; font-size: var(--text-xs); }
-}
-.bookform .pick input:checked + span { border-color: var(--muted); color: var(--strong); background: var(--hover); }
-
-.bookform .love-row input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--love); height: 32px; }
-.bookform .love-out { color: var(--love); font-weight: 600; margin-left: var(--space-1); }
-
-/* book matches under the title */
-.bookform .suggest {
-  list-style: none;
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  background: var(--field);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.bookform .suggest li + li { border-top: 1px solid var(--line); }
-.bookform .suggest button {
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  background: transparent;
-  color: var(--fg);
-  border: none;
-  padding: 11px var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  @media (min-width: 641px) { padding: 7px 10px; }
-}
-.bookform .suggest .s-by { color: var(--muted); font-size: var(--text-xs); }
-@media (hover: hover) {
-  .bookform .suggest button:hover { background: var(--hover); }
-}
-.bookform .suggest button:active { transform: none; background: var(--active); }
-
-.bookform .more summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
-.bookform .more-grid {
-  display: grid;
-  gap: 14px var(--space-5);
-  margin-top: var(--space-3);
-  grid-template-columns: 1fr;
-  @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
-}
-
-/* on phones, save stays reachable while the long form scrolls */
-.bookform .form-actions {
-  margin-top: var(--space-1);
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--surface);
-  padding: var(--space-2) 0 calc(var(--space-2) + var(--safe-bottom));
-  @media (min-width: 641px) { position: static; padding: 0; }
-}
-.bookform .form-actions button.primary {
-  flex: 1;
-  @media (min-width: 641px) { flex: none; }
-}
-
-/* floating add button: phones only (desktop has "+ add" in the bar) */
-.bookshelf-page .fab {
-  position: fixed;
-  z-index: 50;
-  right: max(var(--space-5), var(--safe-right));
-  bottom: calc(var(--space-5) + var(--safe-bottom));
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: inherit;
-  font-size: 30px;
-  line-height: 1;
-  box-shadow: 0 8px 24px var(--shadow);
-  @media (min-width: 641px) { display: none; }
-}

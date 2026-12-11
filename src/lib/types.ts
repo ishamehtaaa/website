@@ -19,12 +19,21 @@ export type Item = {
   mscale: number | null;
 };
 
+// public: anyone can look and add. friends: the friend link can look.
+// private: just me, plus anyone holding the board's share link.
+export const VISIBILITIES = ["public", "friends", "private"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+export const isVisibility = (v: unknown): v is Visibility => VISIBILITIES.includes(v as Visibility);
+
 export type BoardSummary = {
   slug: string;
   title: string;
-  visibility: "public" | "friends" | "private";
+  visibility: Visibility;
   isDefault: boolean;
 };
+
+// What the viewer may do on a board (see accessTo in server/boards.ts).
+export type Access = { view: boolean; edit: boolean; owner: boolean };
 
 export const BOOK_CATEGORIES = ["fiction", "nonfiction", "essay", "advice", "tech", "other"] as const;
 export const BOOK_MEDIA = ["book", "article", "essay", "blog post", "paper", "other"] as const;

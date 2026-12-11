@@ -3,7 +3,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { ScrapItem } from "@/db/schema";
 import { MAX_SCALE, MIN_SCALE, type Item, type ItemType } from "@/lib/types";
-import { HttpError, isHttpUrl, numberIn, optionalText, requiredText } from "./http";
+import { isHttpUrl } from "@/lib/url";
+import { HttpError, numberIn, optionalText, requiredText } from "./http";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
 export function toItem(row: ScrapItem): Item {
@@ -12,14 +13,13 @@ export function toItem(row: ScrapItem): Item {
     type: row.type,
     content: row.type === "image" ? `/api/items/${row.id}/image` : row.content,
     caption: row.caption,
-    // older rows can sit in negative space, out of scrolling reach
-    x: Math.max(0, row.x),
-    y: Math.max(0, row.y),
+    x: row.x,
+    y: row.y,
     rotation: row.rotation,
     scale: row.scale,
     z: row.z,
-    mx: row.mx == null ? null : Math.max(0, row.mx),
-    my: row.my == null ? null : Math.max(0, row.my),
+    mx: row.mx,
+    my: row.my,
     mscale: row.mscale,
   };
 }

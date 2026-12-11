@@ -1,5 +1,5 @@
 import { boardById, visibleBoard } from "@/server/boards";
-import { HttpError, idParam, notFound, readJson, route } from "@/server/http";
+import { idParam, notFound, readJson, route } from "@/server/http";
 import { deleteItem, findItem, updateItem } from "@/server/scrapbook";
 
 type Params = { id: string };
@@ -8,8 +8,7 @@ type Params = { id: string };
 async function editableItem(rawId: string) {
   const item = findItem(idParam(rawId));
   if (!item) throw notFound();
-  const { access } = await visibleBoard(boardById(item.boardId));
-  if (!access.edit) throw new HttpError(403, "this board is view-only");
+  await visibleBoard(boardById(item.boardId), { edit: true });
   return item;
 }
 

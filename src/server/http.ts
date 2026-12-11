@@ -56,6 +56,24 @@ export function clientIp(req: NextRequest): string {
 
 export const isHttps = (req: NextRequest) => req.headers.get("x-forwarded-proto") === "https";
 
+export const YEAR = 365 * 24 * 60 * 60; // seconds
+
+// Log-in, friend link and share link cookies: first-party, unreadable by
+// scripts, kept for a year.
+export const yearCookie = (req: NextRequest) => ({
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: isHttps(req),
+  path: "/",
+  maxAge: YEAR,
+});
+
+// "Go here next" after a log-in or link, from the query string. Only a path on
+// this site: "//x" and "/\x" would leave it.
+export const sitePath = (raw: unknown) => (typeof raw === "string" && /^\/(?![/\\])/.test(raw) ? raw : "/");
+
+export const seeOther = (location: string) => new NextResponse(null, { status: 303, headers: { Location: location } });
+
 // ---- input validation ----
 
 // A trimmed string cut to `max` characters, or null when empty/missing.
@@ -83,5 +101,3 @@ export function idParam(value: string): number {
   if (!Number.isSafeInteger(n) || n <= 0) throw notFound();
   return n;
 }
-
-export const isHttpUrl = (s: string) => /^https?:\/\/\S+$/i.test(s);

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LoginLink } from "./LoginLink";
+import { LoginLink } from "@/components/SideNavDrawer";
 
 export const metadata: Metadata = { title: "not found" };
 
@@ -14,7 +14,7 @@ export default function NotFound() {
           <a className="btn" href="/">
             ← back home
           </a>
-          <LoginLink />
+          <LoginLink className="btn" />
         </nav>
       </div>
     </div>

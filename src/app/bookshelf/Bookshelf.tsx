@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AuthControl } from "@/components/AuthControl";
 import { flash } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
-import { MenuButton } from "@/components/SideNavDrawer";
+import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import { typingIn, useLatest } from "@/lib/hooks";
 import { BOOK_CATEGORIES, type Book, type BookDraft } from "@/lib/types";
+import { isHttpUrl } from "@/lib/url";
 import { BookForm, clearDraft, loadDraft } from "./BookForm";
 
 // null = everything; otherwise favorites, the reading queue, or one category
@@ -129,20 +129,16 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
 
   return (
     <>
-      <header className="topbar">
-        <MenuButton />
-        <span className="spacer" />
+      <TopBar title="bookshelf">
         {owner && (
           <button type="button" className="btn add" onClick={() => startAdd()} title="add (n)">
             + add
           </button>
         )}
-        <AuthControl owner={owner} here="/bookshelf" />
-      </header>
+      </TopBar>
 
       {tabs.length > 0 && (
-      <div className="controls">
-        <nav className="tabs" aria-label="filter">
+        <nav className="tabs filters" aria-label="filter">
           {tabs.map(t => (
             <button
               key={t.key}
@@ -163,7 +159,6 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
             </button>
           )}
         </nav>
-      </div>
       )}
 
       <main className="shelf">
@@ -289,7 +284,7 @@ function Entry({
                 {b.category}
                 {b.medium && ` · ${b.medium}`}
               </span>
-              {b.url && /^https?:\/\//i.test(b.url) && (
+              {b.url && isHttpUrl(b.url) && (
                 <a className="textlink" href={b.url} target="_blank" rel="noopener noreferrer">
                   open ↗
                 </a>

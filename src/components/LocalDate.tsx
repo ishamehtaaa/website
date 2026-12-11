@@ -1,6 +1,8 @@
 "use client";
-import { parseDbDate } from "@/lib/dates";
 import { useHydrated } from "@/lib/hooks";
+
+// SQLite's datetime('now') is UTC without a zone marker: "2026-01-31 18:04:00".
+const parseDbDate = (s: string) => new Date(s.replace(" ", "T") + "Z");
 
 // A stored timestamp shown as a date in the visitor's own time zone and locale.
 // The server can't know those, so it renders the UTC date and the browser

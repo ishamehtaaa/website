@@ -1,7 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { HttpError } from "./http";
+import { redirect } from "next/navigation";
+import { HttpError, YEAR } from "./http";
 
 // One owner, one password (SITE_PASSWORD). Logging in sets a signed session
 // cookie; there's no sessions table. The signing key is derived from the
@@ -13,7 +14,6 @@ import { HttpError } from "./http";
 // can't change anything.
 
 export const SESSION_COOKIE = "session";
-export const SESSION_MAX_AGE = 365 * 24 * 60 * 60; // seconds: log in once a year per device
 
 const password = () => process.env.SITE_PASSWORD || "";
 const signingKey = () => crypto.createHmac("sha256", password()).update("session").digest();
@@ -36,7 +36,8 @@ export function passwordMatches(input: unknown): boolean {
 const hmac = (key: Buffer, payload: string) => b64url(crypto.createHmac("sha256", key).update(payload).digest());
 
 function signedToken(key: Buffer): string {
-  const payload = b64url(JSON.stringify({ exp: Date.now() + SESSION_MAX_AGE * 1000 }));
+  // log in once a year per device
+  const payload = b64url(JSON.stringify({ exp: Date.now() + YEAR * 1000 }));
   return `${payload}.${hmac(key, payload)}`;
 }
 
@@ -79,8 +80,14 @@ export async function viewer(): Promise<Viewer> {
 }
 
 export const isOwner = async () => (await viewer()) === "owner";
-// Owner or friend: for the things friends can use too.
-export const isFriend = async () => (await viewer()) !== null;
+
+// For pages only I (or I and friends) can see: who's asking, or off to log in
+// and back to `here` afterwards.
+export async function requireViewer(need: "owner" | "friend", here: string): Promise<Exclude<Viewer, null>> {
+  const who = await viewer();
+  if (!who || (need === "owner" && who !== "owner")) redirect(`/login?next=${encodeURIComponent(here)}`);
+  return who;
+}
 
 // A random URL-safe secret, used for board share links.
 export const randomToken = () => crypto.randomBytes(18).toString("base64url");

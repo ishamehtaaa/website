@@ -1,15 +1,8 @@
-import { randomToken, requireOwner } from "@/server/auth";
-import { findBoard, updateBoard } from "@/server/boards";
-import { notFound, route } from "@/server/http";
+import { randomToken } from "@/server/auth";
+import { ownedBoard, updateBoard } from "@/server/boards";
+import { route } from "@/server/http";
 
 type Params = { slug: string };
-
-async function ownedBoard(slug: string) {
-  await requireOwner();
-  const board = findBoard(slug);
-  if (!board) throw notFound();
-  return board;
-}
 
 // Make a fresh view-only link (any older link stops working).
 export const POST = route<Params>(async (_req, { slug }) => {

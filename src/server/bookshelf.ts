@@ -1,7 +1,6 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import type { BookEntry } from "@/db/schema";
 import { BOOK_CATEGORIES, BOOK_MEDIA, type Book } from "@/lib/types";
 import { HttpError, optionalText } from "./http";
 
@@ -19,7 +18,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined 
 // The writable fields of a request body, validated. With `partial` (edits),
 // fields the body doesn't mention are left out so they keep their value.
 function bookFields(body: Record<string, unknown>, partial: boolean) {
-  const out: Partial<Omit<BookEntry, "id" | "createdAt">> = {};
+  const out: Partial<Omit<Book, "id" | "createdAt">> = {};
   const wants = (k: string) => !partial || k in body;
 
   if (wants("title")) {
@@ -44,7 +43,7 @@ function bookFields(body: Record<string, unknown>, partial: boolean) {
 }
 
 export function createBook(body: Record<string, unknown>): Book {
-  const fields = bookFields(body, false) as Omit<BookEntry, "id" | "createdAt">;
+  const fields = bookFields(body, false) as Omit<Book, "id" | "createdAt">;
   return getDb().insert(t.bookshelf).values(fields).returning().get();
 }
 

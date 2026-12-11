@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { submitOnModEnter } from "@/lib/hooks";
 
 // A form in a native <dialog>: the browser handles stacking, focus and Escape.
 // A bottom sheet on phones, a centred card on desktop (see globals.css).
@@ -50,13 +51,6 @@ export function Modal({
     onSubmit(new FormData(e.currentTarget));
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      e.currentTarget.requestSubmit();
-    }
-  };
-
   return (
     <dialog
       ref={ref}
@@ -68,7 +62,7 @@ export function Modal({
       // the dialog has no padding, so a press on the dialog itself is on the backdrop
       onMouseDown={e => e.target === ref.current && onCancel()}
     >
-      <form className="modal" autoComplete="off" onSubmit={submit} onKeyDown={onKeyDown}>
+      <form className="modal form" autoComplete="off" onSubmit={submit} onKeyDown={submitOnModEnter}>
         <h2>{title}</h2>
         {children}
         <div className="actions">

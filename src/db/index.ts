@@ -17,36 +17,9 @@ function open(): DB {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("busy_timeout = 5000");
-  upgradeLegacy(sqlite);
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   return db;
-}
-
-// Databases from before migrations existed may predate some columns. Bring them
-// up to the baseline shape so drizzle/0000_baseline.sql applies cleanly. Only
-// runs on a database that has never seen a migration.
-function upgradeLegacy(sqlite: Database.Database) {
-  const exists = (table: string) =>
-    !!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
-  if (exists("__drizzle_migrations")) return;
-  const addMissing = (table: string, columns: Record<string, string>) => {
-    if (!exists(table)) return;
-    const have = new Set(
-      (sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(c => c.name),
-    );
-    for (const [name, type] of Object.entries(columns)) {
-      if (!have.has(name)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
-    }
-  };
-  addMissing("scrapbook", {
-    scale: "REAL NOT NULL DEFAULT 1",
-    mx: "REAL",
-    my: "REAL",
-    mscale: "REAL",
-    board_id: "INTEGER REFERENCES boards(id)",
-  });
-  addMissing("bookshelf", { status: "TEXT NOT NULL DEFAULT 'read'" });
 }
 
 // One connection per process, kept on globalThis so dev hot-reloads reuse it.

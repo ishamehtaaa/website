@@ -1,28 +1,21 @@
 import type { Metadata } from "next";
-import { MenuButton } from "@/components/SideNavDrawer";
+import { TopBar } from "@/components/TopBar";
 import { isOwner, loginEnabled } from "@/server/auth";
+import { sitePath } from "@/server/http";
 import { LoginForm, LogoutButton } from "./LoginForm";
 import "./login.css";
 
 export const metadata: Metadata = { title: "log in", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-// Where to go afterwards: ?next=/bookshelf. Same-site paths only, so this page
-// can't be used to bounce someone to another site.
-const safeNext = (raw: string | string[] | undefined) =>
-  typeof raw === "string" && /^\/(?![/\\])/.test(raw) ? raw : "/";
-
+// Where to go afterwards: ?next=/bookshelf (paths on this site only).
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  const next = safeNext((await searchParams).next);
-  const owner = await isOwner();
-
+  const next = sitePath((await searchParams).next);
   return (
     <div className="login-page shell">
-      <header className="topbar">
-        <MenuButton />
-      </header>
+      <TopBar />
       <main>
-        {owner ? (
+        {(await isOwner()) ? (
           <div className="login-card">
             <h1 className="title">you&apos;re logged in</h1>
             <a className="btn primary" href={next}>

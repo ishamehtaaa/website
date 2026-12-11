@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
+import { submitOnModEnter } from "@/lib/hooks";
 import { BOOK_CATEGORIES, BOOK_MEDIA, type Book, type BookDraft } from "@/lib/types";
+import { isHttpUrl } from "@/lib/url";
 
 // The add/edit form. The essentials sit up top (few taps on a phone); the rest
 // folds into "more details", so adding is: paste or type, then save.
@@ -66,8 +68,6 @@ function saveDraft(v: Values) {
 
 type Match = { title: string; author: string };
 type Preview = { title?: string; author?: string; medium?: string; readingTime?: number };
-
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s);
 
 export function BookForm({
   initial,
@@ -139,7 +139,7 @@ export function BookForm({
 
   function onTitle(value: string) {
     // a pasted link moves to the link field and fills in the rest
-    if (isLink(value.trim())) {
+    if (isHttpUrl(value)) {
       setMatches([]);
       set({ url: value.trim(), title: "" });
       lookUp(value.trim());
@@ -174,16 +174,8 @@ export function BookForm({
     }
   }
 
-  const saveShortcut = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      e.currentTarget.requestSubmit();
-    }
-  };
-
-
   return (
-    <form className="bookform" autoComplete="off" onSubmit={save} onKeyDown={saveShortcut}>
+    <form className="bookform form" autoComplete="off" onSubmit={save} onKeyDown={submitOnModEnter}>
       <div className="frow full seg" role="radiogroup" aria-label="status">
         {(["read", "queue"] as const).map(s => (
           <label key={s}>
@@ -268,11 +260,9 @@ export function BookForm({
         </div>
       )}
 
-      <div className="frow full check">
-        <label>
-          <input type="checkbox" checked={v.favorite} onChange={e => set({ favorite: e.target.checked })} /> favorite ★
-        </label>
-      </div>
+      <label className="frow full check">
+        <input type="checkbox" checked={v.favorite} onChange={e => set({ favorite: e.target.checked })} /> favorite ★
+      </label>
 
       <div className="frow full">
         <label htmlFor={`${id}-writeup`}>writeup</label>

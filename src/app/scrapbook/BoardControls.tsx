@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { flash } from "@/components/Flash";
 import { Field, Modal, type useDialogs } from "@/components/Modal";
 import { api, errorMessage } from "@/lib/api";
-import type { BoardSummary } from "@/lib/types";
+import { VISIBILITIES, type BoardSummary, type Visibility } from "@/lib/types";
 
 type Dialogs = ReturnType<typeof useDialogs>;
-type Visibility = BoardSummary["visibility"];
 
 // "make …" menu labels, one per visibility
 const MAKE: Record<Visibility, string> = {
@@ -171,8 +170,7 @@ export function BoardControls({
         </button>
         {!board.isDefault && (
           <>
-            {(Object.keys(MAKE) as Visibility[])
-              .filter(v => v !== board.visibility)
+            {VISIBILITIES.filter(v => v !== board.visibility)
               .map(v => (
                 <button key={v} type="button" onClick={pick(() => setVisibility(v))}>
                   {MAKE[v]}

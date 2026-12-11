@@ -2,253 +2,256 @@
 
 /* the board can grow past the screen (items sit at fixed coordinates), so the
    page scrolls both ways; no pull-to-refresh hijacking a drag near the top */
+
 html:has(.scrapbook-page),
 body:has(.scrapbook-page) { height: 100%; }
 body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 
-/* ---- toolbar, fixed in the corner; a frosted strip so it reads over items ---- */
-.scrapbook-page .bar {
-  position: fixed;
-  top: max(var(--space-3), var(--safe-top));
-  left: max(var(--space-3), var(--safe-left));
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  max-width: calc(100vw - 24px);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  @media (min-width: 641px) {
-    top: var(--space-4);
-    left: var(--space-4);
-    max-width: calc(100vw - 32px);
-  }
-}
-.scrapbook-page .bar .boards { gap: 0; }
-.scrapbook-page .bar .boards::before { content: ""; width: 1px; height: 14px; background: var(--edge); margin-right: var(--space-2); }
-/* desktop: the menu opens rightward from the toolbar's left side */
-.scrapbook-page .owner-controls .menu-list { left: 0; right: auto; }
-
-/* phone: the add buttons sit in a bar along the bottom, in thumb reach.
-   desktop: back inline in the toolbar. */
-.scrapbook-page .add-controls {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10000;
-  display: flex;
-  gap: 0; /* one joined pill (.seg), full width */
-  padding: var(--space-3)
-           max(var(--space-4), var(--safe-right))
-           calc(var(--space-3) + var(--safe-bottom))
-           max(var(--space-4), var(--safe-left));
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-  @media (min-width: 641px) {
-    position: static;
-    display: inline-flex;
+.scrapbook-page {
+  /* ---- toolbar, fixed in the corner; a frosted strip so it reads over items ---- */
+  .bar {
+    position: fixed;
+    top: max(var(--space-3), var(--safe-top));
+    left: max(var(--space-3), var(--safe-left));
+    z-index: 10000;
+    display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    max-width: calc(100vw - 24px);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    @media (min-width: 641px) {
+      top: var(--space-4);
+      left: var(--space-4);
+      max-width: calc(100vw - 32px);
+    }
+  }
+  .bar .boards { gap: 0; }
+  .bar .boards::before { content: ""; width: 1px; height: 14px; background: var(--edge); margin-right: var(--space-2); }
+  /* desktop: the menu opens rightward from the toolbar's left side */
+  .owner-controls .menu-list { left: 0; right: auto; }
+
+  /* phone: the add buttons sit in a bar along the bottom, in thumb reach.
+     desktop: back inline in the toolbar. */
+  .add-controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10000;
+    display: flex;
+    gap: 0; /* one joined pill (.seg), full width */
+    padding: var(--space-3)
+             max(var(--space-4), var(--safe-right))
+             calc(var(--space-3) + var(--safe-bottom))
+             max(var(--space-4), var(--safe-left));
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    @media (min-width: 641px) {
+      position: static;
+      display: inline-flex;
+      align-items: center;
+      padding: 0;
+      background: transparent;
+      border-top: none;
+    }
+  }
+  .add-controls .btn {
+    flex: 1;
+    @media (min-width: 641px) { flex: none; }
+  }
+
+  /* ---- the board ----
+     at least the screen, grown to take in every item (sized in Scrapbook.tsx);
+     room at the bottom on phones so the add bar never covers the last item */
+  .board {
+    position: relative;
+    min-width: 100%;
+    min-height: 100dvh;
+    padding-bottom: 72px;
+    @media (min-width: 641px) { padding-bottom: 0; }
+  }
+  .board.view-only { padding-bottom: 0; }
+
+  .item {
+    position: absolute;
+    user-select: none;
+    -webkit-user-select: none;
+    /* a long press lifts the item; it mustn't pop iOS's image or link preview */
+    -webkit-touch-callout: none;
+    /* swipes over an item scroll the board; a hold lifts it (ItemView.tsx).
+       No pinch-zoom keyword: pinching an item resizes it, not the page. */
+    touch-action: pan-x pan-y;
+    /* grows toward the bottom right, so resizing never pushes an item into
+       negative (unreachable) space */
+    transform-origin: top left;
+    max-width: 86vw;
+    transition: filter 0.15s ease;
+    @media (min-width: 641px) { max-width: 280px; }
+  }
+  .board:not(.view-only) .item { cursor: grab; }
+  .item.dragging {
+    cursor: grabbing;
+    --lift: 1.04; /* the item's transform ends in scale(var(--lift, 1)) */
+    filter: drop-shadow(0 14px 24px var(--shadow));
+  }
+  /* selected: shows the resize grip and the × */
+  .item.selected {
+    outline: 1.5px dashed var(--accent);
+    outline-offset: 4px;
+  }
+
+  /* resize grip: drag away from the item's centre to grow, toward it to shrink */
+  .item .handle {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    box-shadow: 0 1px 4px var(--shadow);
+    cursor: nwse-resize;
+    touch-action: none;
+    opacity: 0;
+    pointer-events: none; /* hidden must mean untouchable, or it eats swipes */
+    transition: opacity 0.12s;
+  }
+  .item.selected .handle { opacity: 1; pointer-events: auto; }
+  @media (hover: hover) {
+    .item:hover .handle { opacity: 1; pointer-events: auto; }
+  }
+  @media (hover: none) {
+    /* bigger on touch, with a padded ~44px hit area */
+    .item .handle { width: 22px; height: 22px; right: -11px; bottom: -11px; }
+    .item .handle::before { content: ""; position: absolute; inset: -11px; }
+  }
+
+  /* × remove */
+  .item .del {
+    position: absolute;
+    top: -11px;
+    left: -11px;
+    width: 24px;
+    height: 24px;
     padding: 0;
-    background: transparent;
-    border-top: none;
+    border-radius: 50%;
+    font: inherit;
+    font-size: var(--text-md);
+    line-height: 1;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--edge);
+    box-shadow: 0 1px 4px var(--shadow);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s;
   }
-}
-.scrapbook-page .add-controls .btn {
-  flex: 1;
-  @media (min-width: 641px) { flex: none; }
-}
+  .item.selected .del { opacity: 1; pointer-events: auto; }
+  @media (hover: hover) {
+    .item:hover .del { opacity: 1; pointer-events: auto; }
+    .item .del:hover { color: var(--danger); border-color: var(--danger); }
+  }
 
-/* ---- the board ----
-   at least the screen, grown to take in every item (sized in Scrapbook.tsx);
-   room at the bottom on phones so the add bar never covers the last item */
-.scrapbook-page .board {
-  position: relative;
-  min-width: 100%;
-  min-height: 100dvh;
-  padding-bottom: 72px;
-  @media (min-width: 641px) { padding-bottom: 0; }
-}
-.scrapbook-page .board.view-only { padding-bottom: 0; }
+  /* note (paper colours stay literal) */
+  .item.note {
+    background: #fdf8e4;
+    color: #2b2b2b;
+    padding: var(--space-3) 14px;
+    border-radius: 3px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    width: min(72vw, 260px);
+    font-size: var(--text-touch);
+    @media (min-width: 641px) {
+      width: 200px;
+      font-size: var(--text-base);
+    }
+  }
 
-.scrapbook-page .item {
-  position: absolute;
-  user-select: none;
-  -webkit-user-select: none;
-  /* a long press lifts the item; it mustn't pop iOS's image or link preview */
-  -webkit-touch-callout: none;
-  /* swipes over an item scroll the board; a hold lifts it (ItemView.tsx).
-     No pinch-zoom keyword: pinching an item resizes it, not the page. */
-  touch-action: pan-x pan-y;
-  /* grows toward the bottom right, so resizing never pushes an item into
-     negative (unreachable) space */
-  transform-origin: top left;
-  max-width: 86vw;
-  transition: filter 0.15s ease;
-  @media (min-width: 641px) { max-width: 280px; }
-}
-.scrapbook-page .board:not(.view-only) .item { cursor: grab; }
-.scrapbook-page .item.dragging {
-  cursor: grabbing;
-  --lift: 1.04; /* the item's transform ends in scale(var(--lift, 1)) */
-  filter: drop-shadow(0 14px 24px var(--shadow));
-}
-/* selected: shows the resize grip and the × */
-.scrapbook-page .item.selected {
-  outline: 1.5px dashed var(--accent);
-  outline-offset: 4px;
-}
-
-/* resize grip: drag away from the item's centre to grow, toward it to shrink */
-.scrapbook-page .item .handle {
-  position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--bg);
-  box-shadow: 0 1px 4px var(--shadow);
-  cursor: nwse-resize;
-  touch-action: none;
-  opacity: 0;
-  pointer-events: none; /* hidden must mean untouchable, or it eats swipes */
-  transition: opacity 0.12s;
-}
-.scrapbook-page .item.selected .handle { opacity: 1; pointer-events: auto; }
-@media (hover: hover) {
-  .scrapbook-page .item:hover .handle { opacity: 1; pointer-events: auto; }
-}
-@media (hover: none) {
-  /* bigger on touch, with a padded ~44px hit area */
-  .scrapbook-page .item .handle { width: 22px; height: 22px; right: -11px; bottom: -11px; }
-  .scrapbook-page .item .handle::before { content: ""; position: absolute; inset: -11px; }
-}
-
-/* × remove */
-.scrapbook-page .item .del {
-  position: absolute;
-  top: -11px;
-  left: -11px;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border-radius: 50%;
-  font: inherit;
-  font-size: var(--text-md);
-  line-height: 1;
-  background: var(--surface);
-  color: var(--fg);
-  border: 1px solid var(--edge);
-  box-shadow: 0 1px 4px var(--shadow);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-}
-.scrapbook-page .item.selected .del { opacity: 1; pointer-events: auto; }
-@media (hover: hover) {
-  .scrapbook-page .item:hover .del { opacity: 1; pointer-events: auto; }
-  .scrapbook-page .item .del:hover { color: var(--danger); border-color: var(--danger); }
-}
-
-/* note (paper colours stay literal) */
-.scrapbook-page .item.note {
-  background: #fdf8e4;
-  color: #2b2b2b;
-  padding: var(--space-3) 14px;
-  border-radius: 3px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  width: min(72vw, 260px);
-  font-size: var(--text-touch);
-  @media (min-width: 641px) {
-    width: 200px;
+  /* photo, in a polaroid-ish frame */
+  .item.image {
+    background: #fafafa;
+    padding: var(--space-2) var(--space-2) 10px;
+    border-radius: 2px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  }
+  .item.image img {
+    display: block;
+    height: auto;
+    border-radius: 1px;
+    width: min(80vw, 280px);
+    @media (min-width: 641px) { width: 220px; }
+  }
+  .item.image .cap {
+    color: #444;
+    text-align: center;
+    padding-top: 6px;
     font-size: var(--text-base);
+    @media (min-width: 641px) { font-size: var(--text-xs); }
   }
-}
 
-/* photo, in a polaroid-ish frame */
-.scrapbook-page .item.image {
-  background: #fafafa;
-  padding: var(--space-2) var(--space-2) 10px;
-  border-radius: 2px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-}
-.scrapbook-page .item.image img {
-  display: block;
-  height: auto;
-  border-radius: 1px;
-  width: min(80vw, 280px);
-  @media (min-width: 641px) { width: 220px; }
-}
-.scrapbook-page .item.image .cap {
-  color: #444;
-  text-align: center;
-  padding-top: 6px;
-  font-size: var(--text-base);
-  @media (min-width: 641px) { font-size: var(--text-xs); }
-}
-
-/* link card */
-.scrapbook-page .item.link {
-  background: #16202b;
-  border: 1px solid #2a3a4a;
-  color: #cfe3f5;
-  padding: 10px var(--space-3);
-  border-radius: 5px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  width: min(68vw, 240px);
-  font-size: var(--text-md);
-  @media (min-width: 641px) {
-    width: 180px;
-    font-size: var(--text-sm);
+  /* link card */
+  .item.link {
+    background: #16202b;
+    border: 1px solid #2a3a4a;
+    color: #cfe3f5;
+    padding: 10px var(--space-3);
+    border-radius: 5px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    width: min(68vw, 240px);
+    font-size: var(--text-md);
+    @media (min-width: 641px) {
+      width: 180px;
+      font-size: var(--text-sm);
+    }
   }
-}
-.scrapbook-page .item.link a { color: #8fc7ff; text-decoration: none; word-break: break-all; }
-@media (hover: hover) {
-  .scrapbook-page .item.link a:hover { text-decoration: underline; }
-}
-.scrapbook-page .item.link .cap {
-  color: #cfe3f5;
-  margin-bottom: var(--space-1);
-  font-weight: 600;
-  font-size: var(--text-md);
-  @media (min-width: 641px) { font-size: var(--text-sm); }
-}
+  .item.link a { color: #8fc7ff; text-decoration: none; word-break: break-all; }
+  @media (hover: hover) {
+    .item.link a:hover { text-decoration: underline; }
+  }
+  .item.link .cap {
+    color: #cfe3f5;
+    margin-bottom: var(--space-1);
+    font-weight: 600;
+    font-size: var(--text-md);
+    @media (min-width: 641px) { font-size: var(--text-sm); }
+  }
 
-/* empty board: centred on the screen, not the (taller) board */
-.scrapbook-page .empty {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--muted);
-  text-align: center;
-  pointer-events: none;
-  font-size: var(--text-touch);
-  @media (min-width: 641px) { font-size: var(--text-base); }
-}
+  /* empty board: centred on the screen, not the (taller) board */
+  .empty {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+    font-size: var(--text-touch);
+    @media (min-width: 641px) { font-size: var(--text-base); }
+  }
 
-/* shown while something is dragged over the page */
-.scrapbook-page .dropzone {
-  position: fixed;
-  inset: var(--space-3);
-  z-index: 20000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed var(--accent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  color: var(--accent);
-  font-size: var(--text-md);
-  pointer-events: none; /* the drop itself lands on the window */
+  /* shown while something is dragged over the page */
+  .dropzone {
+    position: fixed;
+    inset: var(--space-3);
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    color: var(--accent);
+    font-size: var(--text-md);
+    pointer-events: none; /* the drop itself lands on the window */
+  }
 }

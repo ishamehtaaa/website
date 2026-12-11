@@ -1,17 +1,16 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { AuthControl } from "@/components/AuthControl";
 import { flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { MenuButton } from "@/components/SideNavDrawer";
 import { api, errorMessage } from "@/lib/api";
 import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
-import type { BoardSummary, Item } from "@/lib/types";
+import type { Access, BoardSummary, Item } from "@/lib/types";
+import { isHttpUrl } from "@/lib/url";
 import { BoardControls } from "./BoardControls";
 import { ItemView, type Pos } from "./ItemView";
 import { downscale } from "./photos";
 
-type Access = { view: boolean; edit: boolean; owner: boolean };
 type Point = { x: number; y: number };
 
 // Phones get their own layout: items carry a separate mx/my/mscale, so a phone
@@ -19,7 +18,6 @@ type Point = { x: number; y: number };
 // line as the CSS breakpoint.
 const PHONE = "(max-width: 640px)";
 
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s);
 const boardHref = (b: BoardSummary) => (b.isDefault ? "/scrapbook" : `/scrapbook/${b.slug}`);
 
 export function Scrapbook({
@@ -31,7 +29,7 @@ export function Scrapbook({
 }: {
   board: BoardSummary;
   initialItems: Item[];
-  // every board, for the owner's switcher (empty for visitors)
+  // the boards this viewer can switch between (none for strangers)
   boards: BoardSummary[];
   access: Access;
   shareUrl: string | null;
@@ -178,7 +176,7 @@ export function Scrapbook({
   function addText(raw: string, at?: Point) {
     const text = raw.trim();
     if (!text) return;
-    addItem({ type: isLink(text) ? "link" : "note", content: text.slice(0, 2000), ...freshPlacement(at) });
+    addItem({ type: isHttpUrl(text) ? "link" : "note", content: text.slice(0, 2000), ...freshPlacement(at) });
   }
 
   async function addNote() {
@@ -361,7 +359,6 @@ export function Scrapbook({
           </span>
         )}
         {access.owner && <BoardControls board={board} shareUrl={shareUrl} ask={ask} confirm={confirm} />}
-        <AuthControl owner={access.owner} here={boardHref(board)} afterLogout="/scrapbook" />
       </div>
 
       <div

@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { Board } from "@/db/schema";
-import type { BoardSummary } from "@/lib/types";
-import { safeEqual, viewer } from "./auth";
-import { notFound } from "./http";
+import type { Access, BoardSummary, Visibility } from "@/lib/types";
+import { requireOwner, safeEqual, viewer } from "./auth";
+import { HttpError, notFound } from "./http";
 
 // Who can do what on a board:
 //   owner                          everything
@@ -13,7 +13,6 @@ import { notFound } from "./http";
 //   friend link, friends board     view only
 //   share link, non-public board   view only (that one board)
 //   anyone else                    nothing (looks like the board doesn't exist)
-export type Access = { view: boolean; edit: boolean; owner: boolean };
 
 // Opening a share link stores its token in this cookie (one per board).
 export const shareCookie = (boardId: number) => `sb_share_${boardId}`;
@@ -32,17 +31,32 @@ export function findBoard(slug: string): Board | undefined {
   return getDb().select().from(t.boards).where(eq(t.boards.slug, slug)).get();
 }
 
+// the original scrapbook, at /scrapbook
+export function mainBoard(): Board | undefined {
+  return getDb().select().from(t.boards).where(eq(t.boards.isDefault, true)).get();
+}
+
 export function boardById(id: number | null): Board | undefined {
-  if (id == null) return getDb().select().from(t.boards).where(eq(t.boards.isDefault, true)).get();
+  if (id == null) return undefined;
   return getDb().select().from(t.boards).where(eq(t.boards.id, id)).get();
 }
 
-// The board (and the caller's access to it), or a 404 if they can't see it.
-export async function visibleBoard(board: Board | undefined) {
+// For routes: the board and the caller's access to it, or a 404 if they can't
+// see it (a 403 if `edit` and they can only look).
+export async function visibleBoard(board: Board | undefined, { edit = false } = {}) {
   if (!board) throw notFound();
   const access = await accessTo(board);
   if (!access.view) throw notFound();
+  if (edit && !access.edit) throw new HttpError(403, "this board is view-only");
   return { board, access };
+}
+
+// For the owner's board routes: the board, or 401/404.
+export async function ownedBoard(slug: string): Promise<Board> {
+  await requireOwner();
+  const board = findBoard(slug);
+  if (!board) throw notFound();
+  return board;
 }
 
 // Boards the switcher lists: all of them for the owner, public and friends
@@ -51,12 +65,9 @@ export async function listBoards(): Promise<Board[]> {
   const query = getDb().select().from(t.boards).orderBy(asc(t.boards.id));
   const who = await viewer();
   if (who === "owner") return query.all();
-  const shown: Board["visibility"][] = who === "friend" ? ["public", "friends"] : ["public"];
+  const shown: Visibility[] = who === "friend" ? ["public", "friends"] : ["public"];
   return query.where(inArray(t.boards.visibility, shown)).all();
 }
-
-export const VISIBILITIES: readonly Board["visibility"][] = ["public", "friends", "private"];
-export const isVisibility = (v: unknown): v is Board["visibility"] => VISIBILITIES.includes(v as Board["visibility"]);
 
 // A url-safe slug from a title, unique among boards. "main" stays reserved.
 export function makeSlug(title: string): string {
@@ -78,7 +89,7 @@ export const summary = (b: Board): BoardSummary => ({
   isDefault: b.isDefault,
 });
 
-export function createBoard(title: string, visibility: Board["visibility"]): Board {
+export function createBoard(title: string, visibility: Visibility): Board {
   return getDb().insert(t.boards).values({ slug: makeSlug(title), title, visibility }).returning().get();
 }
 

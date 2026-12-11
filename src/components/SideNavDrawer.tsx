@@ -1,8 +1,11 @@
 "use client";
 import { usePathname } from "next/navigation";
+import { api } from "@/lib/api";
 import type { Viewer } from "@/server/auth";
+import { flash } from "./Flash";
 
-export type NavLink = { key: string; label: string; path: string; href: string };
+// key doubles as the label
+export type NavLink = { key: string; path: string; href: string };
 
 const ID = "sidenav";
 
@@ -19,7 +22,7 @@ export function SideNavDrawer({ main, more, who, sub }: { main: NavLink[]; more:
       {links.map(l => (
         <li key={l.key}>
           <a href={l.href} aria-current={current(l) ? "page" : undefined}>
-            {l.label}
+            {l.key}
           </a>
         </li>
       ))}
@@ -42,13 +45,43 @@ export function SideNavDrawer({ main, more, who, sub }: { main: NavLink[]; more:
             {list(more)}
           </>
         )}
-        {who === "friend" && <span className="sidenav-foot">you&apos;re in as a friend</span>}
+        <div className="sidenav-foot">
+          {who === "friend" && <span>you&apos;re in as a friend</span>}
+          {who === "owner" ? (
+            <button type="button" className="textlink" onClick={logout}>
+              log out
+            </button>
+          ) : (
+            <LoginLink className="textlink" />
+          )}
+        </div>
       </nav>
     </dialog>
   );
 }
 
-// The ☰ button that opens the menu. Sits where each page's nav used to.
+// "log in", coming back to this page afterwards
+export function LoginLink({ className }: { className: string }) {
+  const here = usePathname() || "/";
+  return (
+    <a className={className} href={`/login?next=${encodeURIComponent(here)}`}>
+      log in
+    </a>
+  );
+}
+
+// Reloading shows the page as a visitor sees it (or the log-in form or a 404,
+// for pages visitors can't see).
+export async function logout() {
+  try {
+    await api("/api/session", { method: "DELETE" });
+    window.location.reload();
+  } catch {
+    flash("couldn't log out, try again");
+  }
+}
+
+// The ☰ button that opens the menu.
 export function MenuButton() {
   return (
     <button

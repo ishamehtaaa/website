@@ -1,5 +1,6 @@
+import { isVisibility } from "@/lib/types";
 import { requireOwner } from "@/server/auth";
-import { createBoard, isVisibility, summary } from "@/server/boards";
+import { createBoard, summary } from "@/server/boards";
 import { readJson, requiredText, route } from "@/server/http";
 
 // New board: POST { title, visibility? }. New boards are private unless asked.

@@ -1,155 +1,158 @@
 /* home page: welcome, visitor count, guestbook notepad */
-.home-page main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  /* phone: under a full screen on purpose, so the notepad's yellow header
-     peeks above the fold and tells visitors it's there */
-  min-height: 56svh;
-  gap: var(--space-2);
-  @media (min-width: 641px) { min-height: 70svh; }
-}
-.home-page .count { color: var(--faint); font-size: var(--text-sm); margin-top: var(--space-2); }
 
-/* ---- guestbook notepad (paper colours stay literal) ----
-   phone: flows under the page. desktop: pinned to the corner, tilted. */
-.guestbook {
-  margin: var(--space-4);
-  background: #fdf8e4;
-  color: #2b2b2b;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-  font-size: var(--text-touch);
-  overflow: hidden;
-  @media (min-width: 641px) {
-    position: fixed;
-    bottom: var(--space-6);
-    right: var(--space-6);
-    width: 220px;
+.home-page {
+  & main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    /* phone: under a full screen on purpose, so the notepad's yellow header
+       peeks above the fold and tells visitors it's there */
+    min-height: 56svh;
+    gap: var(--space-2);
+    @media (min-width: 641px) { min-height: 70svh; }
+  }
+  .count { color: var(--faint); font-size: var(--text-sm); margin-top: var(--space-2); }
+
+  /* ---- guestbook notepad (paper colours stay literal) ----
+     phone: flows under the page. desktop: pinned to the corner, tilted. */
+  .guestbook {
+    margin: var(--space-4);
+    background: #fdf8e4;
+    color: #2b2b2b;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    font-size: var(--text-touch);
+    overflow: hidden;
+    @media (min-width: 641px) {
+      position: fixed;
+      bottom: var(--space-6);
+      right: var(--space-6);
+      width: 220px;
+      margin: 0;
+      font-size: var(--text-sm);
+      transform: rotate(1.5deg);
+    }
+  }
+
+  .guestbook h2 {
     margin: 0;
-    font-size: var(--text-sm);
-    transform: rotate(1.5deg);
+    padding: var(--space-3) 14px;
+    font-size: var(--text-touch);
+    font-weight: 600;
+    background: #f4c95d;
+    color: #3a2f0b;
+    @media (min-width: 641px) {
+      padding: var(--space-2) var(--space-3);
+      font-size: var(--text-sm);
+    }
   }
-}
 
-.guestbook h2 {
-  margin: 0;
-  padding: var(--space-3) 14px;
-  font-size: var(--text-touch);
-  font-weight: 600;
-  background: #f4c95d;
-  color: #3a2f0b;
-  @media (min-width: 641px) {
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
+  .gb-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    @media (min-width: 641px) {
+      gap: 6px;
+      padding: 10px var(--space-3);
+    }
   }
-}
 
-.gb-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  @media (min-width: 641px) {
-    gap: 6px;
-    padding: 10px var(--space-3);
+  .gb-form input,
+  .gb-form textarea {
+    font: inherit;
+    font-size: var(--control-font);
+    border: none;
+    border-bottom: 1px solid #d8cfa6;
+    border-radius: 0;
+    background: transparent;
+    color: #2b2b2b;
+    padding: var(--space-2) var(--space-1);
+    resize: none;
+    @media (min-width: 641px) {
+      font-size: inherit;
+      padding: var(--space-1) 2px;
+    }
   }
-}
+  .gb-form input::placeholder,
+  .gb-form textarea::placeholder { color: #a39a78; }
+  .gb-form input:focus,
+  .gb-form textarea:focus { outline: none; border-bottom-color: #f4c95d; }
 
-.gb-form input,
-.gb-form textarea {
-  font: inherit;
-  font-size: var(--control-font);
-  border: none;
-  border-bottom: 1px solid #d8cfa6;
-  border-radius: 0;
-  background: transparent;
-  color: #2b2b2b;
-  padding: var(--space-2) var(--space-1);
-  resize: none;
-  @media (min-width: 641px) {
-    font-size: inherit;
-    padding: var(--space-1) 2px;
+  .gb-form textarea {
+    min-height: 56px;
+    @media (min-width: 641px) { min-height: 40px; }
   }
-}
-.gb-form input::placeholder,
-.gb-form textarea::placeholder { color: #a39a78; }
-.gb-form input:focus,
-.gb-form textarea:focus { outline: none; border-bottom-color: #f4c95d; }
 
-.gb-form textarea {
-  min-height: 56px;
-  @media (min-width: 641px) { min-height: 40px; }
-}
-
-.gb-form button {
-  align-self: flex-end;
-  font: inherit;
-  border: none;
-  background: #3a2f0b;
-  color: #fdf8e4;
-  padding: var(--space-2) 18px;
-  border-radius: 3px;
-  cursor: pointer;
-  @media (min-width: 641px) { padding: 3px var(--space-3); }
-}
-
-.gb-status {
-  font-size: var(--text-base);
-  color: #a08a3a;
-  min-height: 12px;
-  @media (min-width: 641px) { font-size: var(--text-2xs); }
-}
-
-.gb-entries {
-  list-style: none;
-  margin: 0;
-  padding: 6px 14px 14px;
-  /* phone: natural height (a scroll box inside the page is fiddly under a
-     thumb). desktop pins the notepad, so it scrolls inside. */
-  @media (min-width: 641px) {
-    padding: var(--space-1) var(--space-3) var(--space-3);
-    max-height: 40svh;
-    overflow-y: auto;
+  .gb-form button {
+    align-self: flex-end;
+    font: inherit;
+    border: none;
+    background: #3a2f0b;
+    color: #fdf8e4;
+    padding: var(--space-2) 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    @media (min-width: 641px) { padding: 3px var(--space-3); }
   }
-}
 
-.gb-entries li {
-  position: relative;
-  padding: 6px 0;
-  border-top: 1px dashed #d8cfa6;
-}
-/* owner-only spam removal; a second tap confirms */
-.gb-entries .gb-del {
-  position: absolute;
-  top: 4px;
-  right: 0;
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-  background: transparent;
-  color: #a08a3a;
-  border: none;
-  padding: 2px 4px;
-}
-.gb-entries .gb-del.armed { color: #b3412e; font-weight: 600; }
-.gb-entries strong {
-  font-size: var(--text-md);
-  @media (min-width: 641px) { font-size: var(--text-xs); }
-}
-.gb-entries time {
-  color: #a08a3a;
-  font-size: var(--text-base);
-  margin-left: var(--space-1);
-  @media (min-width: 641px) { font-size: var(--text-2xs); }
-}
-.gb-entries p {
-  margin: 2px 0 0;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--text-md);
-  @media (min-width: 641px) { font-size: var(--text-sm); }
+  .gb-status {
+    font-size: var(--text-base);
+    color: #a08a3a;
+    min-height: 12px;
+    @media (min-width: 641px) { font-size: var(--text-2xs); }
+  }
+
+  .gb-entries {
+    list-style: none;
+    margin: 0;
+    padding: 6px 14px 14px;
+    /* phone: natural height (a scroll box inside the page is fiddly under a
+       thumb). desktop pins the notepad, so it scrolls inside. */
+    @media (min-width: 641px) {
+      padding: var(--space-1) var(--space-3) var(--space-3);
+      max-height: 40svh;
+      overflow-y: auto;
+    }
+  }
+
+  .gb-entries li {
+    position: relative;
+    padding: 6px 0;
+    border-top: 1px dashed #d8cfa6;
+  }
+  /* owner-only spam removal; a second tap confirms */
+  .gb-entries .gb-del {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    font: inherit;
+    font-size: var(--text-xs);
+    cursor: pointer;
+    background: transparent;
+    color: #a08a3a;
+    border: none;
+    padding: 2px var(--space-1);
+  }
+  .gb-entries .gb-del.armed { color: #b3412e; font-weight: 600; }
+  .gb-entries strong {
+    font-size: var(--text-md);
+    @media (min-width: 641px) { font-size: var(--text-xs); }
+  }
+  .gb-entries time {
+    color: #a08a3a;
+    font-size: var(--text-base);
+    margin-left: var(--space-1);
+    @media (min-width: 641px) { font-size: var(--text-2xs); }
+  }
+  .gb-entries p {
+    margin: 2px 0 0;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: var(--text-md);
+    @media (min-width: 641px) { font-size: var(--text-sm); }
+  }
 }
