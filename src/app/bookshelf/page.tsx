@@ -43,7 +43,7 @@ export default async function BookshelfPage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div className="bookshelf-page">
+    <div className="bookshelf-page shell">
       <Bookshelf initial={listBooks()} owner={owner} shared={draft} />
     </div>
   );

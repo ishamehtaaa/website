@@ -10,8 +10,12 @@ export default function NotFound() {
     <div className="deadend">
       <div className="deadend-card">
         <p>404 — there&apos;s nothing here</p>
-        <a href="/">← back home</a>
-        <LoginLink />
+        <nav>
+          <a className="btn" href="/">
+            ← back home
+          </a>
+          <LoginLink />
+        </nav>
       </div>
     </div>
   );

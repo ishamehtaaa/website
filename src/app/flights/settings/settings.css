@@ -1,7 +1,8 @@
 /* flights settings: trips, places and limits. Lives inside .flights-page so it
-   shares the Geist type and level colours. */
+   shares the level colours. */
 .flights-page .settings { display: flex; flex-direction: column; gap: var(--space-8); padding-bottom: 80px; }
 .flights-page .settings .shead { align-items: center; }
+.flights-page .settings .shead .btn { font-weight: 400; }
 .flights-page .settings button { font: inherit; cursor: pointer; }
 .flights-page .settings input,
 .flights-page .settings select {
@@ -17,16 +18,7 @@
 }
 .flights-page .settings input:focus,
 .flights-page .settings select:focus { outline: none; border-color: var(--accent); }
-.flights-page .settings .add {
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 500;
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: none;
-  color: var(--fg);
-}
+.flights-page .settings .add { margin-left: auto; }
 .flights-page .settings .x {
   width: 28px;
   height: 28px;
@@ -40,7 +32,6 @@
 }
 @media (hover: hover) {
   .flights-page .settings .x:hover { color: var(--danger); border-color: var(--edge); }
-  .flights-page .settings .add:hover { border-color: var(--muted); }
 }
 
 /* trip editor cards: a one-line summary that opens into the editor */
@@ -267,17 +258,6 @@
 .flights-page .savebar.show { transform: translate(-50%, 0); }
 .flights-page .savebar .msg { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .flights-page .savebar .err { font-size: 13px; color: var(--danger); }
-.flights-page .savebar button {
-  font-size: 13px;
-  font-weight: 500;
-  padding: 6px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: none;
-  color: var(--fg);
-}
-.flights-page .savebar .primary { background: var(--positive); border-color: var(--positive); color: var(--accent-ink); }
-.flights-page .savebar button:disabled { opacity: 0.6; }
 
 /* trip destinations: the chosen places by name, plus a picker */
 .flights-page .dests { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
