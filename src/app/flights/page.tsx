@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { isOwner } from "@/server/auth";
+import { MenuButton } from "@/components/SideNavDrawer";
+import { viewer } from "@/server/auth";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
 import { Ago } from "./Ago";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
-// Owner-only and unlisted: nothing links here. Also served as the root of
+// Unlisted, for me and friends (the friend link; settings stay mine). Also served as the root of
 // deals.ishamehta.ca (see the host rewrite in next.config.ts). Every limit on
 // this page comes from the scanner's config ([dashboard] in airplane's
 // config.toml), delivered as data.settings.
@@ -33,7 +34,8 @@ const wd = (iso: string) => fmt(iso, { weekday: "short" });
 const days = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
 
 export default async function FlightsPage() {
-  if (!(await isOwner())) redirect(`/login?next=${encodeURIComponent("/flights")}`);
+  const who = await viewer();
+  if (!who) redirect(`/login?next=${encodeURIComponent("/flights")}`);
   const loaded = await loadFlights();
 
   if ("error" in loaded) {
@@ -41,7 +43,10 @@ export default async function FlightsPage() {
       <div className="flights-page">
         <main className="shell">
           <header className="mast">
-            <h1 className="title">flights</h1>
+            <span className="mast-l">
+              <MenuButton />
+              <h1 className="title">flights</h1>
+            </span>
           </header>
           <p className="fl-error">{loaded.error}</p>
         </main>
@@ -51,36 +56,45 @@ export default async function FlightsPage() {
 
   const data = loaded.data;
   const { meta, settings, windows, other } = data;
+  // a partial scan is normal (some routes have no fares): only the pip says so
+  const alerts = meta.health.filter((h) => h.level === "bad" || h.kind === "stale");
+  const status = [`from ${meta.origins.join(" · ")}`, `${meta.queries} queries`, ...meta.health.map(healthText)].join(" · ");
   return (
     <div className="flights-page">
       <OpenOnHash />
       <main className="shell">
         <header className="mast">
-          <h1 className="title">
-            flights<span className="count">from {meta.origins.join(" · ")}</span>
-          </h1>
-          <span className="stamp">
-            <span className={`pip ${meta.status}`} aria-hidden="true" title={`${meta.queries} queries · ${meta.currency}`} />
+          <span className="mast-l">
+            <MenuButton />
+            <h1 className="title">flights</h1>
+          </span>
+          <span className="stamp" title={status}>
+            <span className={`pip ${meta.status}`} aria-hidden="true" />
             <Ago iso={meta.scanned_at} fallback={md(meta.scanned_at)} />
-            <Link href="/flights/settings" className="btn">
-              settings
-            </Link>
+            {who === "owner" && (
+              <Link href="/flights/settings" className="btn">
+                settings
+              </Link>
+            )}
           </span>
         </header>
 
-        {meta.health.length > 0 && (
+        {alerts.length > 0 && (
           <div className="health" role="status">
-            {meta.health.map((h, i) => (
-              <HealthChip key={i} h={h} />
+            {alerts.map((h, i) => (
+              <span key={i} className={`hchip ${h.level}`}>
+                {healthText(h)}
+              </span>
             ))}
           </div>
         )}
 
-        <Stats data={data} />
+        <Summary data={data} />
         {windows.length > 0 && <Calendar data={data} />}
 
         {windows.length > 0 && (
           <section className="trips">
+            <PriceKey />
             {windows.map((w) => (
               <TripCard key={w.id} trip={w} open={settings.open_levels.includes(w.level)} today={meta.today} />
             ))}
@@ -106,43 +120,42 @@ export default async function FlightsPage() {
   );
 }
 
-function HealthChip({ h }: { h: Health }) {
-  if (h.kind === "stale") return <span className="hchip warn">last scan {Math.round(h.hours)}h ago</span>;
+function healthText(h: Health): string {
+  if (h.kind === "stale") return `last scan ${Math.round(h.hours)}h ago`;
   const priced = h.planned - h.failed - h.empty;
-  return (
-    <span className={`hchip ${h.level}`}>
-      <b>
-        {priced}/{h.planned}
-      </b>{" "}
-      priced · {h.failed} failed · {h.empty} empty
-      {h.kind === "no_prices" && h.shown_at && <span className="faint"> · showing {md(h.shown_at)}</span>}
-    </span>
-  );
+  const shown = h.kind === "no_prices" && h.shown_at ? ` · showing ${md(h.shown_at)}` : "";
+  return `${priced}/${h.planned} priced · ${h.failed} failed · ${h.empty} empty${shown}`;
 }
 
-function Stats({ data }: { data: FlightsData }) {
+// One line instead of a row of tiles: what needs doing, then the best price.
+// Zero counts are left out.
+function Summary({ data }: { data: FlightsData }) {
   const c = data.meta.counts;
-  const cheapest = data.windows
-    .map((w) => w.cheapest)
-    .filter((f) => !!f)
-    .sort((a, b) => a.price_num - b.price_num)[0];
-  const tiles: [string, React.ReactNode, string][] = [
-    ["book", c.book, LABEL.book],
-    ["soon", c.soon, LABEL.soon],
-    ["watch", c.watch, LABEL.watch],
-    ["closed", c.closed, LABEL.closed],
-  ];
-  if (c.other) tiles.push(["other", c.other_deals, "other deals"]);
-  if (cheapest) tiles.push(["low", cheapest.price, `lowest · ${cheapest.dest}`]);
+  const best = data.windows
+    .filter((w) => w.cheapest)
+    .sort((a, b) => a.cheapest!.price_num - b.cheapest!.price_num)[0];
+  const parts: [string, React.ReactNode][] = [];
+  if (c.book) parts.push(["book", <><b>{c.book}</b> to book</>]);
+  if (c.soon) parts.push(["soon", <><b>{c.soon}</b> to decide soon</>]);
+  if (c.watch) parts.push(["watch", <><b>{c.watch}</b> watching</>]);
+  if (c.other_deals) parts.push(["other", <><b>{c.other_deals}</b> other deals</>]);
+  if (best) {
+    parts.push([
+      "low",
+      <a href={`#${best.id}`}>
+        from <b>{best.cheapest!.price}</b> · {best.name}
+      </a>,
+    ]);
+  }
+  if (!parts.length) return null;
   return (
-    <div className="stats">
-      {tiles.map(([k, n, label]) => (
-        <div key={k} className={`stat ${k}`}>
-          <span className="n">{n}</span>
-          <span className="l">{label}</span>
-        </div>
+    <p className="summary">
+      {parts.map(([k, node]) => (
+        <span key={k} className={k}>
+          {node}
+        </span>
       ))}
-    </div>
+    </p>
   );
 }
 
@@ -185,7 +198,18 @@ function Calendar({ data }: { data: FlightsData }) {
   }
   const dealDays = new Set(other.filter((f) => f.is_deal).map((f) => f.depart));
 
-  const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1)));
+  // months with nothing on them are left out (this month stays, for "today")
+  const busy = new Set([...marks.keys(), ...dealDays].map((iso) => iso.slice(0, 7)));
+  const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1))).filter(
+    (m, i) => i === 0 || busy.has(m.toISOString().slice(0, 7)),
+  );
+  // the legend names only what's on the calendar
+  const levels = (["book", "soon", "watch", "closed"] as Level[]).filter((l) => windows.some((w) => w.level === l));
+  const has = {
+    pto: windows.some((w) => w.pto.length),
+    wfh: windows.some((w) => w.wfh.length),
+    flex: windows.some((w) => w.flex_days > 0),
+  };
 
   return (
     <section className="calendar" aria-label="calendar">
@@ -194,7 +218,7 @@ function Calendar({ data }: { data: FlightsData }) {
           <Month
             key={m.toISOString()}
             month={m}
-            showYear={i === 0 || m.getUTCMonth() === 0}
+            showYear={i === 0 || m.getUTCMonth() === 0 || m.getUTCFullYear() !== months[i - 1].getUTCFullYear()}
             today={today}
             pricedUntil={meta.priced_until}
             marks={marks}
@@ -203,25 +227,31 @@ function Calendar({ data }: { data: FlightsData }) {
         ))}
       </div>
       <div className="legend">
-        {(["book", "soon", "watch", "closed"] as Level[]).map((l) => (
+        {levels.map((l) => (
           <span key={l}>
             <i className={`sw ${l}`} />
             {LABEL[l]}
           </span>
         ))}
-        <span>
-          <i className="sw pto" />
-          pto
-        </span>
-        <span>
-          <i className="sw wfh" />
-          wfh
-        </span>
-        <span>
-          <i className="sw flex" />
-          flex
-        </span>
-        <span>
+        {has.pto && (
+          <span>
+            <i className="sw pto" />
+            pto
+          </span>
+        )}
+        {has.wfh && (
+          <span>
+            <i className="sw wfh" />
+            wfh
+          </span>
+        )}
+        {has.flex && (
+          <span className="wide">
+            <i className="sw flex" />
+            flex
+          </span>
+        )}
+        <span className="wide">
           <i className="sw beyond" />
           not priced yet
         </span>
@@ -320,27 +350,20 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
         </span>
         <span className="tmain">
           <span className="tname">{w.name}</span>
-          <span className="tmeta" title={`in ${w.days_away}d${w.pto.length ? ` · ${w.pto.length} pto` : ""}`}>
-            {wd(w.depart)} {md(w.depart)} → {wd(w.return)} {md(w.return)} · {w.nights}n
-            {w.flex_days > 0 && ` ±${w.flex_days}d`}
+          <span
+            className="tmeta"
+            title={`${wd(w.depart)} ${md(w.depart)} → ${wd(w.return)} ${md(w.return)} · in ${w.days_away}d${w.pto.length ? ` · ${w.pto.length} pto` : ""}${w.flex_days ? ` · ±${w.flex_days}d flex` : ""}`}
+          >
+            → {wd(w.return)} {md(w.return)} · {w.nights}n
           </span>
         </span>
         <span className="tright">
-          <span className="tline">
-            <span className={`chip ${w.level}`}>{LABEL[w.level]}</span>
-            {c && <span className="tprice">{c.price}</span>}
-          </span>
           {c && (
-            <span className="tdest">
-              {c.dest}
-              {c.shift !== 0 && (
-                <em>
-                  {" "}
-                  · {wd(c.depart)} {md(c.depart)}
-                </em>
-              )}
+            <span className="tprice" title={`${c.dest_name} · ${wd(c.depart)} ${md(c.depart)} → ${md(c.return)}`}>
+              {c.price}
             </span>
           )}
+          <span className={`chip ${w.level}`}>{LABEL[w.level]}</span>
         </span>
       </summary>
 
@@ -348,14 +371,7 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
         <BookingLine trip={w} today={today} />
         {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
-          <div className="missing">
-            <span className="ml">no prices</span>
-            {w.missing.map((m) => (
-              <span key={m.dest} className="mchip" title={m.dest_name}>
-                {m.dest_name}
-              </span>
-            ))}
-          </div>
+          <p className="missing">no prices for {w.missing.map((m) => m.dest_name).join(", ")}</p>
         )}
       </div>
     </details>
@@ -363,7 +379,7 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
 }
 
 // When to book, on one line: the best-booking window as a span on a track
-// that runs from today (or the window's start) to departure.
+// that runs from today (or the window's start) to departure (the track's end).
 function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
   const { sweet_from: from, sweet_to: to, opens } = w.booking;
   const start = [today, from].sort()[0];
@@ -391,7 +407,6 @@ function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
         {now > 0 && <span className="past" style={{ width: `${now}%` }} />}
         <span className="now" style={{ left: `${now}%` }} />
       </span>
-      <span className="bk-end">✈ {md(w.depart)}</span>
     </div>
   );
 }
@@ -428,11 +443,10 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
           const low = Math.min(...(f.flex ?? []).map((p) => p.price_num));
           return (
             <div key={`${f.origin}-${f.dest}`} className="prow">
-              <span className="pdest">
+              <span className="pdest" title={`${f.origin}–${f.dest}${f.airline ? ` · ${f.airline}` : ""}`}>
                 <span className="dn">{f.dest_name}</span>
                 <span className="dc">
-                  {f.origin}–{f.dest}
-                  {f.stops !== null && <> · {f.stops === 0 ? "nonstop" : `${f.stops} stop`}</>}
+                  {f.stops !== null && (f.stops === 0 ? "nonstop" : `${f.stops} stop`)}
                   <Moves f={f} />
                 </span>
               </span>
@@ -466,20 +480,26 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
           );
         })}
       </div>
-      <div className="pkey" aria-hidden="true">
-        <span>
-          <i className="k zero" />
-          your dates
-        </span>
-        <span>
-          <i className="k deal" />
-          deal
-        </span>
-        <span>
-          <i className="k low" />
-          cheapest day
-        </span>
-      </div>
+    </div>
+  );
+}
+
+// What the price grids' cells mean, once above all the trips.
+function PriceKey() {
+  return (
+    <div className="pkey" aria-hidden="true">
+      <span>
+        <i className="k zero" />
+        your dates
+      </span>
+      <span>
+        <i className="k deal" />
+        deal
+      </span>
+      <span>
+        <i className="k top" />
+        trip&apos;s cheapest
+      </span>
     </div>
   );
 }
