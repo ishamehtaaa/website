@@ -431,7 +431,9 @@ dialog.sheet {
   max-width: none;
   margin: auto auto 0; /* pinned to the bottom edge */
   @media (min-width: 641px) {
-    width: auto;
+    /* not auto: a modal dialog is pinned to both side edges, so auto would
+       stretch it full width and leave the card sitting at the left */
+    width: fit-content;
     margin: auto;
   }
 }
