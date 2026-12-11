@@ -126,27 +126,28 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
 
   return (
     <>
-      <div className="bar">
+      <header className="topbar">
         <SiteNav current="bookshelf" />
         <span className="spacer" />
         {owner && (
-          <button type="button" onClick={() => startAdd()} title="add (n)">
+          <button type="button" className="btn add" onClick={() => startAdd()} title="add (n)">
             + add
           </button>
         )}
         <AuthControl owner={owner} here="/bookshelf" />
-      </div>
+      </header>
 
-      <header className="masthead">
-        <h1>
-          my notes<sup>({books.length})</sup>
-        </h1>
-        <p className="sub">things i loved.</p>
+      <header className="mast">
+        <div>
+          <h1 className="title">
+            my notes<span className="count">{books.length}</span>
+          </h1>
+          <p className="sub">things i loved.</p>
+        </div>
       </header>
 
       <div className="controls">
-        <span className="filter-label">/ filter</span>
-        <nav className="filters">
+        <nav className="tabs" aria-label="filter">
           {tabs.map(t => (
             <button
               key={t.key}
@@ -162,7 +163,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
             </button>
           ))}
           {filter && (
-            <button type="button" className="clear" onClick={() => setFilter(null)}>
+            <button type="button" className="tab clear" onClick={() => setFilter(null)}>
               clear
             </button>
           )}
@@ -192,12 +193,6 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
           )
         ) : (
           <>
-            <div className="listhead">
-              <span className="lh-date">/ added</span>
-              <span>/ name</span>
-              <span className="lh-type">/ type</span>
-              <span />
-            </div>
             <div className="rows">
               {list.map(b => (
                 <Entry
@@ -273,11 +268,7 @@ function Entry({
   return (
     <article className={open ? "entry open" : "entry"}>
       <button type="button" className="row" onClick={onToggle} aria-expanded={open}>
-        <span className="r-date">
-          <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "2-digit" }} />
-        </span>
         <span className="r-name">
-          <span className="marker" aria-hidden="true" />
           <span className="r-title">{b.title}</span>
           {b.favorite && (
             <span className="r-fav" aria-label="favorite">
@@ -286,7 +277,10 @@ function Entry({
           )}
           {b.author && <span className="r-by">{b.author}</span>}
         </span>
-        {queued ? <span className="r-type todo">to read</span> : <span className="r-type">{b.medium || b.category}</span>}
+        {queued ? <span className="chip accent">to read</span> : <span className="chip">{b.medium || b.category}</span>}
+        <span className="r-date">
+          <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "2-digit" }} />
+        </span>
         <span className="r-x" aria-hidden="true">
           +
         </span>
@@ -301,7 +295,7 @@ function Entry({
                 {b.medium && ` · ${b.medium}`}
               </span>
               {b.url && /^https?:\/\//i.test(b.url) && (
-                <a className="open" href={b.url} target="_blank" rel="noopener noreferrer">
+                <a className="textlink" href={b.url} target="_blank" rel="noopener noreferrer">
                   open ↗
                 </a>
               )}
@@ -323,14 +317,14 @@ function Entry({
             {owner && (
               <div className="panel-actions">
                 {queued && (
-                  <button type="button" className="mark" onClick={onMarkRead}>
+                  <button type="button" className="btn good" onClick={onMarkRead}>
                     ✓ mark as read
                   </button>
                 )}
-                <button type="button" onClick={onEdit}>
+                <button type="button" className="btn" onClick={onEdit}>
                   edit
                 </button>
-                <button type="button" className={armed ? "armed" : undefined} onClick={onDelete}>
+                <button type="button" className={armed ? "btn armed" : "btn"} onClick={onDelete}>
                   {armed ? "remove?" : "delete"}
                 </button>
               </div>
@@ -350,7 +344,7 @@ function Tags({ tags }: { tags: string | null }) {
   return (
     <div className="tags">
       {list.map((t, i) => (
-        <span key={i} className="tag">
+        <span key={i} className="chip">
           {t}
         </span>
       ))}

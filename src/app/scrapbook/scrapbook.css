@@ -6,60 +6,30 @@ html:has(.scrapbook-page),
 body:has(.scrapbook-page) { height: 100%; }
 body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 
-/* ---- toolbar, fixed in the corner ---- */
+/* ---- toolbar, fixed in the corner; a frosted strip so it reads over items ---- */
 .scrapbook-page .bar {
   position: fixed;
-  top: max(var(--space-4), var(--safe-top));
-  left: max(var(--space-4), var(--safe-left));
+  top: max(var(--space-3), var(--safe-top));
+  left: max(var(--space-3), var(--safe-left));
   z-index: 10000;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  max-width: calc(100vw - 32px);
-  font-size: var(--text-lg);
+  gap: var(--space-2) var(--space-3);
+  max-width: calc(100vw - 24px);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   @media (min-width: 641px) {
-    max-width: calc(100vw - 48px);
-    gap: var(--space-2) var(--space-3);
-    font-size: var(--text-base);
+    top: var(--space-4);
+    left: var(--space-4);
+    max-width: calc(100vw - 32px);
   }
 }
-
-.scrapbook-page .bar button {
-  font: inherit;
-  font-size: var(--text-touch);
-  border: 1px solid var(--edge);
-  background: var(--surface);
-  color: var(--fg);
-  padding: var(--space-2) 14px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  @media (min-width: 641px) {
-    font-size: var(--text-sm);
-    padding: var(--space-1) 10px;
-  }
-}
-@media (hover: hover) {
-  .scrapbook-page .bar button:hover { border-color: var(--accent); color: var(--accent); }
-}
-.scrapbook-page .bar .auth-control { background: var(--bg); }
-
-/* board switcher (owner only) */
-.scrapbook-page .boards { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
-.scrapbook-page .boards a {
-  color: var(--muted);
-  text-decoration: none;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  @media (min-width: 641px) { padding: 3px var(--space-2); }
-}
-@media (hover: hover) {
-  .scrapbook-page .boards a:hover { color: var(--fg); }
-}
-.scrapbook-page .boards a:active { color: var(--fg); }
-.scrapbook-page .boards a.active { color: var(--accent); border-color: var(--edge); background: var(--active); }
-
+.scrapbook-page .bar .boards { gap: 0; }
+.scrapbook-page .bar .boards::before { content: ""; width: 1px; height: 14px; background: var(--edge); margin-right: var(--space-2); }
 .scrapbook-page .owner-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 /* phone: the add buttons sit in a bar along the bottom, in thumb reach.
@@ -87,13 +57,9 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     border-top: none;
   }
 }
-.scrapbook-page .add-controls button {
+.scrapbook-page .add-controls .btn {
   flex: 1;
-  padding: 10px 14px;
-  @media (min-width: 641px) {
-    flex: none;
-    padding: var(--space-1) 10px;
-  }
+  @media (min-width: 641px) { flex: none; }
 }
 
 /* ---- the board ----

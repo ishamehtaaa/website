@@ -74,10 +74,10 @@ export function Modal({
         <div className="actions">
           {actions ?? (
             <>
-              <button type="button" className="btn-cancel" onClick={onCancel}>
+              <button type="button" className="btn" onClick={onCancel}>
                 cancel
               </button>
-              <button type="submit" className="btn-ok">
+              <button type="submit" className="btn primary">
                 {okLabel}
               </button>
             </>
