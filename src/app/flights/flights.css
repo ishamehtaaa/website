@@ -37,20 +37,17 @@
   .hchip b { font-weight: 600; }
 
   /* ---- summary: "4 to book · 3 watching · from C$656 · Feb long weekend" ---- */
-  .summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
-    margin-bottom: var(--space-6);
-    color: var(--muted);
-  }
+  .summary { margin-bottom: var(--space-6); color: var(--muted); }
+  .summary > span { display: inline-block; }
+  .summary > span + span::before { content: "·"; margin: 0 var(--space-2); color: var(--faint); }
   .summary b { font-weight: 600; color: var(--strong); }
-  .summary .book b { color: var(--book); }
-  .summary .soon b { color: var(--soon); }
-  .summary .watch b { color: var(--watch); }
+  .summary .sum-book b { color: var(--book); }
+  .summary .sum-soon b { color: var(--soon); }
+  .summary .sum-watch b { color: var(--watch); }
   .summary a { text-decoration: none; }
 
-  /* ---- calendar ---- */
+  /* ---- calendar: short rows, each trip one soft band in its verdict's
+     colour (wfh a little deeper, pto deeper still) ---- */
   .calendar { margin-bottom: var(--space-8); }
   /* phone: one row of months you swipe through, two and a bit on screen (the
      peek says there's more); desktop: a grid, four across */
@@ -68,7 +65,7 @@
     @media (min-width: 641px) {
       grid-auto-flow: row;
       grid-template-columns: repeat(4, 1fr);
-      gap: var(--space-6) var(--space-5);
+      gap: var(--space-5) var(--space-6);
       overflow: visible;
       margin: 0;
       padding: 0;
@@ -76,53 +73,45 @@
   }
   .months::-webkit-scrollbar { display: none; }
   .month { scroll-snap-align: start; }
-  .mhead { font-size: var(--text-sm); font-weight: 600; color: var(--fg); margin-bottom: 6px; }
+  .mhead { font-size: var(--text-sm); font-weight: 600; color: var(--fg); margin-bottom: var(--space-1); }
   .mhead span { color: var(--faint); font-weight: 400; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
-  .grid .wd { font-size: 10px; color: var(--faint); text-align: center; padding-bottom: 2px; }
+  .grid .wd { font-size: 10px; color: var(--faint); text-align: center; }
   .grid .d {
+    --c: var(--faint);
     position: relative;
-    aspect-ratio: 1;
+    height: 26px;
     display: grid;
     place-items: center;
     font-size: var(--text-2xs);
     color: var(--muted);
     text-decoration: none;
+    @media (min-width: 641px) { height: 22px; }
   }
   .grid .d.past { color: var(--edge); }
-  .grid .d.beyond { color: var(--faint); background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line) 3px 4px); }
-  .grid .d.today { color: var(--strong); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--fg); border-radius: 50%; }
-  .grid .d.in {
-    --c: var(--faint);
-    color: var(--strong);
-    font-weight: 500;
-    background: color-mix(in srgb, var(--c) 28%, transparent);
-  }
-  .grid .d.in.book { --c: var(--book); }
-  .grid .d.in.soon { --c: var(--soon); }
-  .grid .d.in.watch { --c: var(--watch); }
-  .grid .d.in.s { border-radius: var(--radius-md) 0 0 var(--radius-md); }
-  .grid .d.in.e { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
-  .grid .d.in.s.e { border-radius: var(--radius-md); }
-  .grid .d.in.pto { background: var(--c); color: var(--accent-ink); }
-  .grid .d.in.wfh {
-    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 60%, transparent) 0 2px, color-mix(in srgb, var(--c) 28%, transparent) 2px 5px);
-  }
-  .grid .d.flex { --c: var(--faint); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c) 55%, transparent); }
-  .grid .d.flex.book { --c: var(--book); }
-  .grid .d.flex.soon { --c: var(--soon); }
-  .grid .d.flex.watch { --c: var(--watch); }
+  .grid .d.beyond { color: var(--edge); }
+  .grid .d.today { color: var(--strong); font-weight: 600; }
+  .grid .d.today::before { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--muted); }
+  .grid .d.in { color: var(--strong); font-weight: 500; background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .grid .d.in.wfh { background: color-mix(in srgb, var(--c) 28%, transparent); }
+  .grid .d.in.pto { background: color-mix(in srgb, var(--c) 42%, transparent); }
+  .grid .d.book { --c: var(--book); }
+  .grid .d.soon { --c: var(--soon); }
+  .grid .d.watch { --c: var(--watch); }
+  /* a band rounds off where the trip starts and ends, and at the week's edges */
+  .grid .d.in:is(.s, :nth-child(7n + 1)) { border-top-left-radius: var(--radius-md); border-bottom-left-radius: var(--radius-md); }
+  .grid .d.in:is(.e, :nth-child(7n)) { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
   .grid .d.dot::after {
     content: "";
     position: absolute;
-    bottom: 2px;
-    width: 4px;
-    height: 4px;
+    bottom: 1px;
+    width: 3px;
+    height: 3px;
     border-radius: 50%;
     background: var(--book);
   }
   @media (hover: hover) {
-    .grid a.d:hover { outline: 1.5px solid var(--c); outline-offset: -1px; }
+    .grid a.d:hover { outline: 1px solid var(--c); outline-offset: -1px; }
   }
   .legend {
     display: flex;
@@ -133,18 +122,13 @@
     color: var(--faint);
   }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  /* the finer marks only get a legend entry where there's room for it */
-  .legend .wide { display: none; @media (min-width: 641px) { display: inline-flex; } }
-  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-  .sw.book { background: color-mix(in srgb, var(--book) 45%, transparent); }
-  .sw.soon { background: color-mix(in srgb, var(--soon) 45%, transparent); }
-  .sw.watch { background: color-mix(in srgb, var(--watch) 45%, transparent); }
-  .sw.closed { background: color-mix(in srgb, var(--faint) 45%, transparent); }
-  .sw.pto { background: var(--muted); }
-  .sw.wfh { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 4px); }
-  .sw.flex { height: 12px; box-shadow: inset 0 -2px 0 var(--muted); border-radius: 0; }
-  .sw.beyond { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px); border: 1px solid var(--line); }
-  .sw.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--book); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; --c: var(--faint); background: color-mix(in srgb, var(--c) 22%, transparent); }
+  .sw.book { --c: var(--book); }
+  .sw.soon { --c: var(--soon); }
+  .sw.watch { --c: var(--watch); }
+  .sw.wfh { --c: var(--muted); background: color-mix(in srgb, var(--c) 28%, transparent); }
+  .sw.pto { --c: var(--muted); background: color-mix(in srgb, var(--c) 42%, transparent); }
+  .sw.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--book); }
 
   /* ---- trip cards ---- */
   .trips { display: flex; flex-direction: column; gap: var(--space-3); }

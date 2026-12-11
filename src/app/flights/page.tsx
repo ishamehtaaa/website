@@ -107,10 +107,10 @@ function Summary({ data }: { data: FlightsData }) {
   if (c.book) parts.push(["book", <><b>{c.book}</b> to book</>]);
   if (c.soon) parts.push(["soon", <><b>{c.soon}</b> to decide soon</>]);
   if (c.watch) parts.push(["watch", <><b>{c.watch}</b> watching</>]);
-  if (c.other_deals) parts.push(["other", <><b>{c.other_deals}</b> other deals</>]);
+  if (c.other_deals) parts.push(["deals", <><b>{c.other_deals}</b> other deals</>]);
   if (best) {
     parts.push([
-      "low",
+      "best",
       <a href={`#${best.id}`}>
         from <b>{best.cheapest!.price}</b> · {best.name}
       </a>,
@@ -120,7 +120,7 @@ function Summary({ data }: { data: FlightsData }) {
   return (
     <p className="summary">
       {parts.map(([k, node]) => (
-        <span key={k} className={k}>
+        <span key={k} className={`sum-${k}`}>
           {node}
         </span>
       ))}
@@ -129,7 +129,7 @@ function Summary({ data }: { data: FlightsData }) {
 }
 
 // ---- calendar: months ahead, trips painted on as coloured spans ----
-type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean; flex: boolean };
+type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean };
 
 function Calendar({ data }: { data: FlightsData }) {
   const { meta, settings, windows, other } = data;
@@ -144,14 +144,6 @@ function Calendar({ data }: { data: FlightsData }) {
   }
 
   const marks = new Map<string, DayMark>();
-  // flex days first (the days a shifted trip could cover), so trips paint over them
-  for (const w of windows) {
-    for (let t = ms(w.depart) - w.flex_days * DAY; t <= ms(w.return) + w.flex_days * DAY; t += DAY) {
-      const iso = isoOf(t);
-      if (iso < w.depart || iso > w.return)
-        marks.set(iso, { trip: w, start: false, end: false, pto: false, wfh: false, flex: true });
-    }
-  }
   for (const w of windows) {
     for (let t = ms(w.depart); t <= ms(w.return); t += DAY) {
       const iso = isoOf(t);
@@ -161,7 +153,6 @@ function Calendar({ data }: { data: FlightsData }) {
         end: iso === w.return,
         pto: w.pto.includes(iso),
         wfh: w.wfh.includes(iso),
-        flex: false,
       });
     }
   }
@@ -174,11 +165,7 @@ function Calendar({ data }: { data: FlightsData }) {
   );
   // the legend names only what's on the calendar
   const levels = (["book", "soon", "watch", "closed"] as Level[]).filter(l => windows.some(w => w.level === l));
-  const has = {
-    pto: windows.some(w => w.pto.length),
-    wfh: windows.some(w => w.wfh.length),
-    flex: windows.some(w => w.flex_days > 0),
-  };
+  const has = { pto: windows.some(w => w.pto.length), wfh: windows.some(w => w.wfh.length) };
 
   return (
     <section className="calendar" aria-label="calendar">
@@ -214,16 +201,6 @@ function Calendar({ data }: { data: FlightsData }) {
             wfh
           </span>
         )}
-        {has.flex && (
-          <span className="wide">
-            <i className="sw flex" />
-            flex
-          </span>
-        )}
-        <span className="wide">
-          <i className="sw beyond" />
-          not priced yet
-        </span>
         {dealDays.size > 0 && (
           <span>
             <i className="sw dot" />
@@ -263,7 +240,7 @@ function Month({
       iso < today && "past",
       iso === today && "today",
       iso > pricedUntil && "beyond",
-      m && (m.flex ? `flex ${m.trip.level}` : `in ${m.trip.level}`),
+      m && `in ${m.trip.level}`,
       m?.start && "s",
       m?.end && "e",
       m?.pto && "pto",
@@ -278,12 +255,12 @@ function Month({
           key={iso}
           href={`#${m.trip.id}`}
           className={cls}
-          title={`${m.trip.name}${m.flex ? " · flex" : m.trip.cheapest ? ` · ${m.trip.cheapest.price}` : ""}${m.pto ? " · pto" : m.wfh ? " · wfh" : ""}`}
+          title={`${m.trip.name}${m.trip.cheapest ? ` · ${m.trip.cheapest.price}` : ""}${m.pto ? " · pto" : m.wfh ? " · wfh" : ""}`}
         >
           {d}
         </a>
       ) : (
-        <span key={iso} className={cls}>
+        <span key={iso} className={cls} title={iso > pricedUntil ? "not priced yet" : undefined}>
           {d}
         </span>
       ),
