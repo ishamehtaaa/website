@@ -347,15 +347,15 @@ export function Scrapbook({
           </nav>
         )}
         {access.edit && (
-          <span className="add-controls">
+          <span className="add-controls seg">
             <button type="button" className="btn" onClick={addNote} title="add a note (n)">
               + note
             </button>
             <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
-              + photo
+              photo
             </button>
             <button type="button" className="btn" onClick={addLink} title="add a link (l)">
-              + link
+              link
             </button>
           </span>
         )}

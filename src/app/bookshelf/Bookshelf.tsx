@@ -120,9 +120,12 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
 
   const tabs: { key: Exclude<Filter, null>; label: string; count: number }[] = [
     { key: "favorites" as const, label: "★ favorites", count: books.filter(b => b.favorite).length },
-    { key: "queue" as const, label: "on my list", count: books.filter(isQueue).length },
+    { key: "queue" as const, label: "to read", count: books.filter(isQueue).length },
     ...BOOK_CATEGORIES.map(c => ({ key: c, label: c, count: books.filter(b => b.category === c).length })),
-  ].filter(t => t.count);
+  ]
+    // a filter that matches everything narrows nothing, so it isn't offered
+    // (unless it's the one that's on)
+    .filter(t => t.count && (t.count < books.length || t.key === filter));
 
   return (
     <>
@@ -137,15 +140,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
         <AuthControl owner={owner} here="/bookshelf" />
       </header>
 
-      <header className="mast">
-        <div>
-          <h1 className="title">
-            my notes<span className="count">{books.length}</span>
-          </h1>
-          <p className="sub">things i loved.</p>
-        </div>
-      </header>
-
+      {tabs.length > 0 && (
       <div className="controls">
         <nav className="tabs" aria-label="filter">
           {tabs.map(t => (
@@ -169,6 +164,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
           )}
         </nav>
       </div>
+      )}
 
       <main className="shelf">
         {adding && (
@@ -188,7 +184,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
         {list.length === 0 ? (
           !adding && (
             <p className="bare">
-              {filter === "queue" ? "nothing on the list yet." : books.length ? "nothing matches." : "no notes yet."}
+              {filter === "queue" ? "nothing to read yet." : books.length ? "nothing matches." : "no notes yet."}
             </p>
           )
         ) : (
@@ -226,9 +222,11 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                 />
               ))}
             </div>
-            <p className="showing">
-              {list.length} of {books.length} shown
-            </p>
+            {filter && (
+              <p className="showing">
+                {list.length} of {books.length} shown
+              </p>
+            )}
           </>
         )}
       </main>
@@ -280,9 +278,6 @@ function Entry({
         {queued ? <span className="chip accent">to read</span> : <span className="chip">{b.medium || b.category}</span>}
         <span className="r-date">
           <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "2-digit" }} />
-        </span>
-        <span className="r-x" aria-hidden="true">
-          +
         </span>
       </button>
 

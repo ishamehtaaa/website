@@ -243,8 +243,8 @@ button:disabled { opacity: 0.6; }
    ============================================================ */
 
 /* a quiet pill; .primary fills it, .armed is a delete waiting for its
-   second tap. .auth-control (log in / out) is the same button. */
-.btn, .auth-control {
+   second tap */
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,7 +264,7 @@ button:disabled { opacity: 0.6; }
   @media (min-width: 641px) { padding: 5px var(--space-3); }
 }
 @media (hover: hover) {
-  .btn:hover, .auth-control:hover { color: var(--strong); border-color: var(--muted); }
+  .btn:hover { color: var(--strong); border-color: var(--muted); }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 @media (hover: hover) {
@@ -272,6 +272,71 @@ button:disabled { opacity: 0.6; }
 }
 .btn.armed { color: var(--danger); border-color: var(--danger); }
 .btn.good { color: var(--positive); border-color: var(--positive); }
+
+/* log in / log out: plain text, so it never competes with a page's actions */
+.auth-control {
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--faint);
+  background: none;
+  border: none;
+  padding: var(--space-2) 0;
+  @media (min-width: 641px) { padding: 0; }
+}
+@media (hover: hover) {
+  .auth-control:hover { color: var(--fg); }
+}
+
+/* a menu behind one button: <details class="menu"><summary class="btn">…
+   then a .menu-list of buttons */
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px var(--shadow);
+  animation: pop 0.12s ease-out;
+}
+.menu-list button {
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  color: var(--fg);
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 10px var(--space-3);
+  @media (min-width: 641px) { padding: 7px 10px; }
+}
+.menu-list button:active { transform: none; background: var(--hover); }
+@media (hover: hover) {
+  .menu-list button:hover { background: var(--hover); }
+}
+.menu-list .danger { color: var(--danger); }
+.menu-list hr { border: none; border-top: 1px solid var(--line); margin: var(--space-1) 0; }
+
+/* buttons joined into one pill: [+ note | photo | link] */
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; margin-left: -1px; }
+.seg .btn:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); margin-left: 0; padding-left: var(--space-4); }
+.seg .btn:last-child { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; padding-right: var(--space-4); }
+@media (hover: hover) {
+  .seg .btn:hover { position: relative; }
+}
 
 /* a small tinted label; set --c for its colour */
 .chip {

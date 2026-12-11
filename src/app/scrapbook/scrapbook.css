@@ -30,7 +30,8 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 }
 .scrapbook-page .bar .boards { gap: 0; }
 .scrapbook-page .bar .boards::before { content: ""; width: 1px; height: 14px; background: var(--edge); margin-right: var(--space-2); }
-.scrapbook-page .owner-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* desktop: the menu opens rightward from the toolbar's left side */
+.scrapbook-page .owner-controls .menu-list { left: 0; right: auto; }
 
 /* phone: the add buttons sit in a bar along the bottom, in thumb reach.
    desktop: back inline in the toolbar. */
@@ -41,7 +42,7 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
   bottom: 0;
   z-index: 10000;
   display: flex;
-  gap: var(--space-2);
+  gap: 0; /* one joined pill (.seg), full width */
   padding: var(--space-3)
            max(var(--space-4), var(--safe-right))
            calc(var(--space-3) + var(--safe-bottom))
