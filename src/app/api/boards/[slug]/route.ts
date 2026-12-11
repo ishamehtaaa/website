@@ -1,6 +1,6 @@
 import type { Board } from "@/db/schema";
 import { requireOwner } from "@/server/auth";
-import { findBoard, summary, updateBoard } from "@/server/boards";
+import { findBoard, isVisibility, summary, updateBoard } from "@/server/boards";
 import { HttpError, notFound, readJson, requiredText, route } from "@/server/http";
 import { deleteBoardAndItems } from "@/server/scrapbook";
 
@@ -19,8 +19,8 @@ export const PATCH = route<Params>(async (req, { slug }) => {
   const body = await readJson(req, 10_000);
   const changes: Partial<Pick<Board, "title" | "visibility">> = {};
   if (body.title != null) changes.title = requiredText(body.title, 60, "a name");
-  if (body.visibility === "public" || body.visibility === "private") {
-    if (board.isDefault && body.visibility === "private") {
+  if (isVisibility(body.visibility)) {
+    if (board.isDefault && body.visibility !== "public") {
       throw new HttpError(400, "the main scrapbook stays public");
     }
     changes.visibility = body.visibility;

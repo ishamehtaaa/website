@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { Flash } from "@/components/Flash";
+import { SideNav } from "@/components/SideNav";
 import "./globals.css";
 
 // Geist everywhere, the same type as the flights pages (airplane's dashboard).
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={geist.variable}>
       <body>
         {children}
+        <SideNav />
         <Flash />
       </body>
     </html>

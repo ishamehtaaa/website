@@ -1,25 +1,28 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { Board } from "@/db/schema";
 import type { BoardSummary } from "@/lib/types";
-import { isOwner, safeEqual } from "./auth";
+import { safeEqual, viewer } from "./auth";
 import { notFound } from "./http";
 
 // Who can do what on a board:
-//   owner                       everything
-//   anyone, public board        view, add, move and remove items
-//   share link, private board   view only
-//   anyone else, private board  nothing (looks like the board doesn't exist)
+//   owner                          everything
+//   anyone, public board           view, add, move and remove items
+//   friend link, friends board     view only
+//   share link, non-public board   view only (that one board)
+//   anyone else                    nothing (looks like the board doesn't exist)
 export type Access = { view: boolean; edit: boolean; owner: boolean };
 
 // Opening a share link stores its token in this cookie (one per board).
 export const shareCookie = (boardId: number) => `sb_share_${boardId}`;
 
 export async function accessTo(board: Board): Promise<Access> {
-  if (await isOwner()) return { view: true, edit: true, owner: true };
+  const who = await viewer();
+  if (who === "owner") return { view: true, edit: true, owner: true };
   if (board.visibility === "public") return { view: true, edit: true, owner: false };
+  if (board.visibility === "friends" && who === "friend") return { view: true, edit: false, owner: false };
   const token = (await cookies()).get(shareCookie(board.id))?.value;
   const shared = !!token && !!board.shareToken && safeEqual(token, board.shareToken);
   return { view: shared, edit: false, owner: false };
@@ -42,12 +45,18 @@ export async function visibleBoard(board: Board | undefined) {
   return { board, access };
 }
 
-// Boards the switcher lists: all of them for the owner, public ones otherwise.
+// Boards the switcher lists: all of them for the owner, public and friends
+// boards for a friend, public ones otherwise.
 export async function listBoards(): Promise<Board[]> {
-  const db = getDb();
-  const query = db.select().from(t.boards).orderBy(asc(t.boards.id));
-  return (await isOwner()) ? query.all() : query.where(eq(t.boards.visibility, "public")).all();
+  const query = getDb().select().from(t.boards).orderBy(asc(t.boards.id));
+  const who = await viewer();
+  if (who === "owner") return query.all();
+  const shown: Board["visibility"][] = who === "friend" ? ["public", "friends"] : ["public"];
+  return query.where(inArray(t.boards.visibility, shown)).all();
 }
+
+export const VISIBILITIES: readonly Board["visibility"][] = ["public", "friends", "private"];
+export const isVisibility = (v: unknown): v is Board["visibility"] => VISIBILITIES.includes(v as Board["visibility"]);
 
 // A url-safe slug from a title, unique among boards. "main" stays reserved.
 export function makeSlug(title: string): string {
