@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { BookDraft } from "@/lib/types";
+import { isHttpUrl } from "@/lib/url";
 import { isOwner } from "@/server/auth";
 import { listBooks } from "@/server/bookshelf";
 import { Bookshelf } from "./Bookshelf";
@@ -26,7 +27,7 @@ function sharedDraft(q: Search): BookDraft | null {
   const title = one(q.title);
   return {
     url,
-    title: /^https?:\/\//i.test(title) ? "" : title,
+    title: isHttpUrl(title) ? "" : title,
     author: one(q.author),
     status: one(q.status) === "queue" ? "queue" : "read",
   };

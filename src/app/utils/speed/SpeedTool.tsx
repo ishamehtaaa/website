@@ -159,7 +159,7 @@ export function SpeedTool() {
   }
 
   if (hydrated && typeof VideoEncoder === "undefined") {
-    return <p className="ut-note">this browser can&apos;t encode video. Try a recent Safari or Chrome.</p>;
+    return <p className="note">this browser can&apos;t encode video. Try a recent Safari or Chrome.</p>;
   }
 
   const outSize = info ? outputSize(info.width, info.height) : null;
@@ -214,7 +214,7 @@ export function SpeedTool() {
             ))}
           </div>
 
-          <label className="ut-check">
+          <label className="check">
             <input
               type="checkbox"
               checked={sound && soundPossible}

@@ -1,55 +1,34 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { MenuButton } from "@/components/SideNavDrawer";
-import { viewer } from "@/server/auth";
+import { TopBar } from "@/components/TopBar";
+import { requireViewer } from "@/server/auth";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
 import { Ago } from "./Ago";
+import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
-// Unlisted, for me and friends (the friend link; settings stay mine). Also served as the root of
-// deals.ishamehta.ca (see the host rewrite in next.config.ts). Every limit on
-// this page comes from the scanner's config ([dashboard] in airplane's
-// config.toml), delivered as data.settings.
+// Unlisted, for me and friends (the friend link; settings stay mine). Also
+// served as the root of deals.ishamehta.ca (see the host rewrite in
+// next.config.ts). Every limit on this page comes from the scanner's config
+// ([dashboard] in airplane's config.toml), delivered as data.settings.
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const LABEL: Record<Level, string> = {
-  book: "book",
-  watch: "watch",
-  soon: "decide soon",
-  closed: "not on sale",
-  none: "no prices",
-};
-
-// ---- dates: everything is a calendar day, kept in UTC so nothing shifts ----
-const DAY = 86_400_000;
-const ms = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-const isoOf = (t: number) => new Date(t).toISOString().slice(0, 10);
-const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
-const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" });
-const wd = (iso: string) => fmt(iso, { weekday: "short" });
-const days = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
-
 export default async function FlightsPage() {
-  const who = await viewer();
-  if (!who) redirect(`/login?next=${encodeURIComponent("/flights")}`);
+  const who = await requireViewer("friend", "/flights");
   const loaded = await loadFlights();
+  const settingsLink = who === "owner" && (
+    <Link href="/flights/settings" className="btn">
+      settings
+    </Link>
+  );
 
   if ("error" in loaded) {
     return (
-      <div className="flights-page">
-        <main className="shell">
-          <header className="mast">
-            <span className="mast-l">
-              <MenuButton />
-              <h1 className="title">flights</h1>
-            </span>
-          </header>
-          <p className="fl-error">{loaded.error}</p>
-        </main>
+      <div className="flights-page shell">
+        <TopBar title="flights">{settingsLink}</TopBar>
+        <p className="note">{loaded.error}</p>
       </div>
     );
   }
@@ -57,65 +36,55 @@ export default async function FlightsPage() {
   const data = loaded.data;
   const { meta, settings, windows, other } = data;
   // a partial scan is normal (some routes have no fares): only the pip says so
-  const alerts = meta.health.filter((h) => h.level === "bad" || h.kind === "stale");
+  const alerts = meta.health.filter(h => h.level === "bad" || h.kind === "stale");
   const status = [`from ${meta.origins.join(" · ")}`, `${meta.queries} queries`, ...meta.health.map(healthText)].join(" · ");
   return (
-    <div className="flights-page">
+    <div className="flights-page shell">
       <OpenOnHash />
-      <main className="shell">
-        <header className="mast">
-          <span className="mast-l">
-            <MenuButton />
-            <h1 className="title">flights</h1>
-          </span>
-          <span className="stamp" title={status}>
-            <span className={`pip ${meta.status}`} aria-hidden="true" />
-            <Ago iso={meta.scanned_at} fallback={md(meta.scanned_at)} />
-            {who === "owner" && (
-              <Link href="/flights/settings" className="btn">
-                settings
-              </Link>
-            )}
-          </span>
-        </header>
+      <TopBar title="flights">
+        <span className="stamp" title={status}>
+          <span className={`pip ${meta.status}`} aria-hidden="true" />
+          <Ago iso={meta.scanned_at} fallback={md(meta.scanned_at)} />
+        </span>
+        {settingsLink}
+      </TopBar>
 
-        {alerts.length > 0 && (
-          <div className="health" role="status">
-            {alerts.map((h, i) => (
-              <span key={i} className={`hchip ${h.level}`}>
-                {healthText(h)}
-              </span>
-            ))}
-          </div>
-        )}
+      {alerts.length > 0 && (
+        <div className="health" role="status">
+          {alerts.map((h, i) => (
+            <span key={i} className={`hchip ${h.level}`}>
+              {healthText(h)}
+            </span>
+          ))}
+        </div>
+      )}
 
-        <Summary data={data} />
-        {windows.length > 0 && <Calendar data={data} />}
+      <Summary data={data} />
+      {windows.length > 0 && <Calendar data={data} />}
 
-        {windows.length > 0 && (
-          <section className="trips">
-            <PriceKey />
-            {windows.map((w) => (
-              <TripCard key={w.id} trip={w} open={settings.open_levels.includes(w.level)} today={meta.today} />
-            ))}
-          </section>
-        )}
+      {windows.length > 0 && (
+        <section className="trips">
+          <PriceKey />
+          {windows.map(w => (
+            <TripCard key={w.id} trip={w} open={settings.open_levels.includes(w.level)} today={meta.today} />
+          ))}
+        </section>
+      )}
 
-        {other.length > 0 && (
-          <section className="other">
-            <h2 className="shead">
-              {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
-            </h2>
-            <OtherList fares={other.slice(0, settings.other_shown)} />
-            {other.length > settings.other_shown && (
-              <details className="more">
-                <summary>+{other.length - settings.other_shown}</summary>
-                <OtherList fares={other.slice(settings.other_shown)} />
-              </details>
-            )}
-          </section>
-        )}
-      </main>
+      {other.length > 0 && (
+        <section className="other">
+          <h2 className="shead">
+            {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
+          </h2>
+          <OtherList fares={other.slice(0, settings.other_shown)} />
+          {other.length > settings.other_shown && (
+            <details className="more">
+              <summary>+{other.length - settings.other_shown}</summary>
+              <OtherList fares={other.slice(settings.other_shown)} />
+            </details>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -132,7 +101,7 @@ function healthText(h: Health): string {
 function Summary({ data }: { data: FlightsData }) {
   const c = data.meta.counts;
   const best = data.windows
-    .filter((w) => w.cheapest)
+    .filter(w => w.cheapest)
     .sort((a, b) => a.cheapest!.price_num - b.cheapest!.price_num)[0];
   const parts: [string, React.ReactNode][] = [];
   if (c.book) parts.push(["book", <><b>{c.book}</b> to book</>]);
@@ -169,7 +138,7 @@ function Calendar({ data }: { data: FlightsData }) {
   first.setUTCDate(1);
   let count = settings.calendar_months;
   if (!count) {
-    const last = [meta.priced_until, ...windows.map((w) => w.return)].sort().at(-1)!;
+    const last = [meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!;
     const l = new Date(ms(last));
     count = (l.getUTCFullYear() - first.getUTCFullYear()) * 12 + l.getUTCMonth() - first.getUTCMonth() + 1;
   }
@@ -196,19 +165,19 @@ function Calendar({ data }: { data: FlightsData }) {
       });
     }
   }
-  const dealDays = new Set(other.filter((f) => f.is_deal).map((f) => f.depart));
+  const dealDays = new Set(other.filter(f => f.is_deal).map(f => f.depart));
 
   // months with nothing on them are left out (this month stays, for "today")
-  const busy = new Set([...marks.keys(), ...dealDays].map((iso) => iso.slice(0, 7)));
+  const busy = new Set([...marks.keys(), ...dealDays].map(iso => iso.slice(0, 7)));
   const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1))).filter(
     (m, i) => i === 0 || busy.has(m.toISOString().slice(0, 7)),
   );
   // the legend names only what's on the calendar
-  const levels = (["book", "soon", "watch", "closed"] as Level[]).filter((l) => windows.some((w) => w.level === l));
+  const levels = (["book", "soon", "watch", "closed"] as Level[]).filter(l => windows.some(w => w.level === l));
   const has = {
-    pto: windows.some((w) => w.pto.length),
-    wfh: windows.some((w) => w.wfh.length),
-    flex: windows.some((w) => w.flex_days > 0),
+    pto: windows.some(w => w.pto.length),
+    wfh: windows.some(w => w.wfh.length),
+    flex: windows.some(w => w.flex_days > 0),
   };
 
   return (
@@ -227,10 +196,10 @@ function Calendar({ data }: { data: FlightsData }) {
         ))}
       </div>
       <div className="legend">
-        {levels.map((l) => (
+        {levels.map(l => (
           <span key={l}>
             <i className={`sw ${l}`} />
-            {LABEL[l]}
+            {LEVEL_LABEL[l]}
           </span>
         ))}
         {has.pto && (
@@ -363,7 +332,7 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
               {c.price}
             </span>
           )}
-          <span className={`chip ${w.level}`}>{LABEL[w.level]}</span>
+          <span className={`chip ${w.level}`}>{LEVEL_LABEL[w.level]}</span>
         </span>
       </summary>
 
@@ -371,7 +340,7 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
         <BookingLine trip={w} today={today} />
         {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
-          <p className="missing">no prices for {w.missing.map((m) => m.dest_name).join(", ")}</p>
+          <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
         )}
       </div>
     </details>
@@ -383,8 +352,8 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
 function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
   const { sweet_from: from, sweet_to: to, opens } = w.booking;
   const start = [today, from].sort()[0];
-  const span = Math.max(days(start, w.depart), 1);
-  const pos = (iso: string) => Math.min(Math.max((days(start, iso) / span) * 100, 0), 100);
+  const span = Math.max(daysBetween(start, w.depart), 1);
+  const pos = (iso: string) => Math.min(Math.max((daysBetween(start, iso) / span) * 100, 0), 100);
   const a = pos(from);
   const b = pos(to);
   const now = pos(today);
@@ -396,7 +365,7 @@ function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
       : today < from
         ? `best from ${md(from)}`
         : inWindow
-          ? `best now · ${days(today, to)}d left`
+          ? `best now · ${daysBetween(today, to)}d left`
           : `best was by ${md(to)}`;
   return (
     <div className="booking" title={`best time to book: ${md(from)} – ${md(to)}`}>
@@ -438,9 +407,9 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
             );
           })}
         </div>
-        {w.fares.map((f) => {
-          const at = new Map((f.flex ?? []).map((p) => [p.shift, p]));
-          const low = Math.min(...(f.flex ?? []).map((p) => p.price_num));
+        {w.fares.map(f => {
+          const at = new Map((f.flex ?? []).map(p => [p.shift, p]));
+          const low = Math.min(...(f.flex ?? []).map(p => p.price_num));
           return (
             <div key={`${f.origin}-${f.dest}`} className="prow">
               <span className="pdest" title={`${f.origin}–${f.dest}${f.airline ? ` · ${f.airline}` : ""}`}>
@@ -450,7 +419,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                   <Moves f={f} />
                 </span>
               </span>
-              {shifts.map((s) => {
+              {shifts.map(s => {
                 const p = at.get(s);
                 const cls = [
                   "pc",
@@ -529,7 +498,7 @@ function Moves({ f }: { f: Fare }) {
 function OtherList({ fares }: { fares: Fare[] }) {
   return (
     <div className="olist">
-      {fares.map((f) => (
+      {fares.map(f => (
         <div key={`${f.origin}-${f.dest}-${f.depart}`} className={`orow${f.is_deal ? " deal" : ""}`}>
           <span className="dest">
             <span className="dn">{f.dest_name}</span>

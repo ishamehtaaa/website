@@ -2,6 +2,7 @@
 import { memo, useRef, useState } from "react";
 import { useDrag, useGesture } from "@use-gesture/react";
 import { MAX_SCALE, MIN_SCALE, type Item } from "@/lib/types";
+import { isHttpUrl } from "@/lib/url";
 
 export type Pos = { x: number; y: number; scale: number };
 
@@ -205,11 +206,10 @@ function ItemBody({ item, onImageLoad }: { item: Item; onImageLoad: () => void }
     );
   }
   if (item.type === "link") {
-    const safe = /^https?:\/\//i.test(item.content);
     return (
       <>
         {item.caption && <div className="cap">{item.caption}</div>}
-        {safe ? (
+        {isHttpUrl(item.content) ? (
           <a href={item.content} target="_blank" rel="noopener noreferrer">
             {item.content}
           </a>

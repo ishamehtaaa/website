@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { MenuButton } from "@/components/SideNavDrawer";
-import { isFriend } from "@/server/auth";
-import { utilsBase } from "../base";
+import { TopBar } from "@/components/TopBar";
+import { requireViewer } from "@/server/auth";
+import { utilsBase } from "@/server/hosts";
 import { SpeedTool } from "./SpeedTool";
 import "../utils.css";
 
@@ -13,24 +11,11 @@ export const dynamic = "force-dynamic";
 
 export default async function SpeedPage() {
   const base = await utilsBase();
-  if (!(await isFriend())) redirect(`/login?next=${encodeURIComponent(`${base}/speed`)}`);
-
+  await requireViewer("friend", `${base}/speed`);
   return (
-    <div className="utils-page">
-      <main className="shell">
-        <header className="mast">
-          <span className="mast-l">
-            <MenuButton />
-            <h1 className="title">
-            <Link href={base || "/"} className="ut-crumb">
-              utils
-            </Link>{" "}
-            / speed
-            </h1>
-          </span>
-        </header>
-        <SpeedTool />
-      </main>
+    <div className="utils-page shell">
+      <TopBar title="speed" parent={{ href: base || "/", label: "utils" }} />
+      <SpeedTool />
     </div>
   );
 }

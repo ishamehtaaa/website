@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { loginEnabled, newSessionToken, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE } from "@/server/auth";
-import { clientIp, HttpError, isHttps, readJson, route } from "@/server/http";
+import { loginEnabled, newSessionToken, passwordMatches, SESSION_COOKIE } from "@/server/auth";
+import { clientIp, HttpError, readJson, route, yearCookie } from "@/server/http";
 import { rateLimit, resetRateLimit } from "@/server/rate-limit";
 
 // Log in: POST { password }. Log out: DELETE.
@@ -13,13 +13,7 @@ export const POST = route(async req => {
   resetRateLimit(key);
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE, newSessionToken(), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: isHttps(req),
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
+  res.cookies.set(SESSION_COOKIE, newSessionToken(), yearCookie(req));
   return res;
 });
 
