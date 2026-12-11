@@ -85,6 +85,15 @@ Pushing to `main` runs `.github/workflows/deploy.yml`, which does the following 
 
 Pull requests run a typecheck and build first (`ci.yml`).
 
+Deploys leave Caddy alone. To change it, edit the live Caddyfile on the VM (it sits beside the production `docker-compose.yml`), keep `Caddyfile` in this repo in step, then on the VM run:
+
+```sh
+docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+`reload` applies the change without dropping connections. A new subdomain needs its DNS record pointing at the VM first, so Caddy can get its certificate.
+
 The production compose file lives on the VM. The service needs:
 - port 3000
 - `DB_PATH=/data/site.db`
