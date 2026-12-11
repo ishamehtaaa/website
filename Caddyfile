@@ -1,12 +1,15 @@
-ishamehta.ca {
-    reverse_proxy app:3000
+# A copy of the VM's Caddy config, for reference. Deploys don't use it: the
+# live file sits beside the production docker-compose.yml, and Caddy runs
+# separately from the website container. After changing the live file, reload
+# Caddy there (see README → Deploying).
+
+# Main site, plus subdomains the same app serves at their own root:
+#   deals.ishamehta.ca → /flights (owner login; reads flight-deals:8080/data.json)
+#   utils.ishamehta.ca → /utils   (owner login)
+ishamehta.ca, deals.ishamehta.ca, utils.ishamehta.ca {
+        reverse_proxy website:3000
 }
 
 wiki.ishamehta.ca {
-    reverse_proxy wiki-app:2000
+        reverse_proxy wiki:2000
 }
-
-closet.ishamehta.ca {
-    reverse_proxy closet-app:4000
-}
-
