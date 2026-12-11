@@ -57,6 +57,12 @@ Paste a link into the title box to fill in the title, author and reading time. T
 
 The bookshelf installs as a home-screen app ("notes"). On Android, sharing a link to it opens a prefilled add.
 
+## Utils
+
+Owner-only tools at `/utils`, also served at the root of `utils.ishamehta.ca`.
+
+- **speed** (`/speed`): speeds a video up (or down) to any speed, or to a target length. It works entirely in the browser, so the video never leaves the device. It makes an MP4 Instagram accepts: H.264 at 30 fps, at most 1920 × 1080, AAC audio, upright, SDR. Sound keeps its pitch and works up to 8×; above that the track is silent. On iPhone, **save or share** opens the share sheet, where you can pick Save Video or Instagram.
+
 ## Layout
 
 ```

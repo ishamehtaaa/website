@@ -1,0 +1,67 @@
+/* utils: small owner-only tools. speed: pick a video, set a speed or a
+   length, preview it, then make an Instagram-ready MP4 and save it. */
+.utils-page { min-height: 100svh; }
+.utils-page .ut-crumb { color: var(--muted); text-decoration: none; font-weight: 400; }
+@media (hover: hover) {
+  .utils-page .ut-crumb:hover { color: var(--strong); }
+}
+
+/* ---- index ---- */
+.utils-page .ut-list { list-style: none; padding: 0; margin: 0; }
+.utils-page .ut-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.utils-page .ut-list a { color: var(--strong); font-weight: 500; text-decoration: none; }
+.utils-page .ut-list span { color: var(--muted); font-size: var(--text-sm); }
+
+/* ---- speed ---- */
+.utils-page .ut-speed { display: grid; gap: var(--space-4); max-width: 560px; }
+.utils-page .ut-panel { padding: var(--space-4); display: grid; gap: var(--space-4); }
+.utils-page .ut-hint { color: var(--faint); font-size: var(--text-sm); }
+.utils-page .ut-note { color: var(--muted); }
+.utils-page .ut-warn { color: var(--danger); font-size: var(--text-sm); }
+.utils-page .ut-summary { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.utils-page .ut-summary b { color: var(--strong); font-weight: 600; }
+
+.utils-page .ut-drop {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.utils-page .ut-drop.over, .utils-page .ut-drop:focus-within { border-color: var(--accent); background: var(--active); }
+.utils-page .ut-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.utils-page .ut-video {
+  display: block;
+  width: 100%;
+  max-height: 60svh;
+  border-radius: var(--radius-md);
+  background: #000;
+  object-fit: contain;
+}
+.utils-page .ut-preview { display: grid; gap: var(--space-2); }
+.utils-page .ut-scrub { display: flex; align-items: center; gap: var(--space-3); }
+.utils-page .ut-scrub input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.utils-page .ut-time { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.utils-page .ut-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.utils-page .ut-presets { margin-top: calc(-1 * var(--space-2)); }
+.utils-page .ut-check { display: flex; gap: var(--space-2); align-items: center; cursor: pointer; }
+.utils-page .ut-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.utils-page .ut-check:has(input:disabled) { color: var(--muted); cursor: default; }
+
+.utils-page .ut-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.utils-page .ut-progress { flex: 1; min-width: 120px; height: 6px; accent-color: var(--accent); }
+.utils-page .ut-pct { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
