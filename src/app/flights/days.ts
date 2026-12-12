@@ -12,7 +12,6 @@ export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
 export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" }); // Mar 14
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 
-// A trip's verdict, in words
 export const LEVEL_LABEL: Record<Level, string> = {
   book: "book",
   soon: "decide soon",

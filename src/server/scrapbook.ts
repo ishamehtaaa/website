@@ -7,21 +7,8 @@ import { isHttpUrl } from "@/lib/url";
 import { HttpError, numberIn, optionalText, requiredText } from "./http";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
-export function toItem(row: ScrapItem): Item {
-  return {
-    id: row.id,
-    type: row.type,
-    content: row.type === "image" ? `/api/items/${row.id}/image` : row.content,
-    caption: row.caption,
-    x: row.x,
-    y: row.y,
-    rotation: row.rotation,
-    scale: row.scale,
-    z: row.z,
-    mx: row.mx,
-    my: row.my,
-    mscale: row.mscale,
-  };
+export function toItem({ boardId, createdAt, ...item }: ScrapItem): Item {
+  return { ...item, content: item.type === "image" ? `/api/items/${item.id}/image` : item.content };
 }
 
 export function listItems(boardId: number): Item[] {

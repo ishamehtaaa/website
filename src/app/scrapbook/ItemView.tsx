@@ -1,5 +1,5 @@
 "use client";
-import { memo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useDrag, useGesture } from "@use-gesture/react";
 import { MAX_SCALE, MIN_SCALE, type Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
@@ -16,10 +16,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 //   touch: hold then drag to move (a plain swipe scrolls the board), pinch or
 //          the grip to resize
 //   tap/click: select, which shows the grip and the × button
-export const ItemView = memo(function ItemView({
+//   (a drag's closing click never reaches onClick: filterTaps swallows it)
+export function ItemView({
   item,
   pos,
-  z,
   editable,
   selected,
   register,
@@ -31,7 +31,6 @@ export const ItemView = memo(function ItemView({
 }: {
   item: Item;
   pos: Pos;
-  z: number;
   editable: boolean;
   selected: boolean;
   register: (id: number, el: HTMLDivElement | null) => void;
@@ -45,8 +44,6 @@ export const ItemView = memo(function ItemView({
   const [dragging, setDragging] = useState(false);
   const shown = live ?? pos;
   const el = useRef<HTMLDivElement | null>(null);
-  // a mouse drag ends in a click; that click mustn't also toggle selection
-  const justMoved = useRef(false);
 
   // Dragging toward a screen edge scrolls the page so an item can travel
   // across a board bigger than the screen (on a phone, it nearly always is).
@@ -73,7 +70,6 @@ export const ItemView = memo(function ItemView({
   };
 
   const finish = (next: Pos) => {
-    justMoved.current = true;
     setDragging(false);
     setLive(null);
     onPlace(item.id, next);
@@ -167,16 +163,12 @@ export const ItemView = memo(function ItemView({
       style={{
         left: shown.x,
         top: shown.y,
-        zIndex: z,
+        zIndex: item.z,
         // the trailing scale(var(--lift)) lets CSS "pick up" a dragging item
         transform: `rotate(${item.rotation}deg) scale(${shown.scale}) scale(var(--lift, 1))`,
       }}
       onClick={e => {
         if (!editable || (e.target as Element).closest("a, .handle, .del")) return;
-        if (justMoved.current) {
-          justMoved.current = false;
-          return;
-        }
         onSelect(selected ? null : item.id);
       }}
       onDoubleClick={e => {
@@ -194,7 +186,7 @@ export const ItemView = memo(function ItemView({
       )}
     </div>
   );
-});
+}
 
 function ItemBody({ item, onImageLoad }: { item: Item; onImageLoad: () => void }) {
   if (item.type === "image") {

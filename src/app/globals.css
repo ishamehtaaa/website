@@ -51,7 +51,7 @@
   --shadow:   rgba(0, 0, 0, 0.45);
   --overlay:  rgba(0, 0, 0, 0.55);
 
-  /* ---- spacing scale (mirrors Tailwind: 1=4px) ---- */
+  /* ---- spacing scale (1 = 4px) ---- */
   --space-1:  4px;
   --space-2:  8px;
   --space-3:  12px;
@@ -61,8 +61,7 @@
   --space-8:  32px;
   --space-12: 48px;
 
-  /* ---- type scale (Geist, compact; sizes are the site's own, not
-     Tailwind's px values — the Tailwind migration remaps the names) ---- */
+  /* ---- type scale (Geist, compact) ---- */
   --text-2xs:  11px;
   --text-xs:   12px;
   --text-sm:   13px;
@@ -70,7 +69,6 @@
   --text-md:   15px;
   --text-lg:   16px;
   --text-xl:   18px;
-  --text-2xl:  24px;
   --text-title: 22px;  /* every page's title, flights included */
 
   /* mobile chrome bumps body type up a touch for finger-readability; this is
@@ -314,9 +312,6 @@ dialog.sidenav::backdrop {
   font-size: var(--text-sm);
   color: var(--faint);
 }
-@media (hover: hover) {
-  .sidenav-foot .textlink:hover { color: var(--strong); }
-}
 
 /* ============================================================
    controls: one button, one chip, one tab, one card, one field
@@ -352,45 +347,6 @@ dialog.sidenav::backdrop {
 }
 .btn.armed { color: var(--danger); border-color: var(--danger); }
 .btn.good { color: var(--positive); border-color: var(--positive); }
-
-/* a menu behind one button: <details class="menu"><summary class="btn">…
-   then a .menu-list of buttons */
-.menu { position: relative; }
-.menu > summary { list-style: none; }
-.menu > summary::-webkit-details-marker { display: none; }
-.menu-list {
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 180px;
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-1);
-  background: var(--surface);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 12px 32px var(--shadow);
-  animation: pop 0.12s ease-out;
-}
-.menu-list button {
-  font: inherit;
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  color: var(--fg);
-  background: none;
-  border: none;
-  border-radius: var(--radius-md);
-  padding: 10px var(--space-3);
-  @media (min-width: 641px) { padding: 7px 10px; }
-}
-.menu-list button:active { transform: none; background: var(--hover); }
-@media (hover: hover) {
-  .menu-list button:hover { background: var(--hover); }
-}
-.menu-list .danger { color: var(--danger); }
-.menu-list hr { border: none; border-top: 1px solid var(--line); margin: var(--space-1) 0; }
 
 /* buttons joined into one pill: [+ note | photo | link] */
 .seg { display: inline-flex; }
@@ -436,7 +392,7 @@ dialog.sidenav::backdrop {
 @media (hover: hover) {
   .tab:hover { color: var(--strong); }
 }
-.tab.active, .tab[aria-current="page"] { color: var(--strong); background: var(--hover); }
+.tab.active { color: var(--strong); background: var(--hover); }
 .tab .cnt { color: var(--faint); font-size: var(--text-xs); margin-left: 2px; }
 
 /* a raised panel */
@@ -463,7 +419,7 @@ dialog.sidenav::backdrop {
   @media (min-width: 641px) { font-size: var(--text-base); padding: 7px 10px; }
 }
 .input:focus, .form :where(input, textarea, select):focus { outline: none; border-color: var(--accent); }
-textarea.input, .form :where(textarea) { resize: vertical; line-height: 1.5; }
+.form :where(textarea) { resize: vertical; line-height: 1.5; }
 .label { display: block; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-1); }
 
 /* a checkbox and its words: <label class="check"><input type="checkbox"> … */

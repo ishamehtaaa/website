@@ -1,12 +1,11 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
-import type { Airport, Destination, FlightSettings, Haul, Level, SettingsPayload, TravelWindow } from "@/server/flights";
-import { addDays, daysBetween, fmt, isoOf, LEVEL_LABEL, ms } from "../days";
+import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, TravelWindow } from "@/server/flights";
+import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
 
 const HAULS: Haul[] = ["short", "medium", "long"];
-const LEVELS = Object.entries(LEVEL_LABEL) as [Level, string][];
 
 const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
 const weeks = (d: number) => (d >= 60 ? `${Math.round(d / 30)} mo` : `${Math.round(d / 7)} wk`);
@@ -17,7 +16,6 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = useMemo(() => JSON.stringify(s) !== JSON.stringify(saved.settings), [s, saved]);
-  const [names, setNames] = useState<Record<string, string | null>>(initial.airports);
 
   useEffect(() => {
     if (!dirty) return;
@@ -33,7 +31,6 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
       const next = await api<SettingsPayload>("/api/flights/settings", { method: "PUT", body: s });
       setSaved(next);
       setS(next.settings);
-      setNames(n => ({ ...n, ...next.airports }));
       flash("saved · scanning soon");
     } catch (e) {
       setError(errorMessage(e, "couldn't save"));
@@ -100,7 +97,6 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                 setTrips(s.travel_windows.filter((_, j) => j !== i));
               }}
               onAddPlace={a => {
-                setNames(n => ({ ...n, [a.iata]: `${a.name}, ${a.country}` }));
                 setS({
                   ...s,
                   destinations: { curated: [...places, { code: a.iata, name: a.city || a.name }] },
@@ -120,15 +116,12 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
         </h2>
         <AddPlace
           known={new Set(places.map(p => p.code))}
-          onAdd={a => {
-            setNames(n => ({ ...n, [a.iata]: `${a.name}, ${a.country}` }));
-            setPlaces([...places, { code: a.iata, name: a.city || a.name }]);
-          }}
+          onAdd={a => setPlaces([...places, { code: a.iata, name: a.city || a.name }])}
         />
         <div className="places">
           {places.map((p, i) => (
             <div key={p.code} className="place">
-              <span className="code" title={names[p.code] ?? undefined}>
+              <span className="code" title={saved.airports[p.code] ?? undefined}>
                 {p.code}
               </span>
               <input
@@ -224,9 +217,6 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
           <Num label="stale after" suffix="h" value={s.dashboard.stale_after_hours} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, stale_after_hours: v ?? 12 } })} />
           <Num label="ignore moves under" suffix={saved.currency} value={s.dashboard.min_change} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, min_change: v ?? 0 } })} />
           <Num label="“low” after" suffix="prices" value={s.dashboard.lowest_after_scans} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, lowest_after_scans: v ?? 3 } })} />
-          <Num label="other fares shown" value={s.dashboard.other_shown} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, other_shown: v ?? 0 } })} />
-          <Num label="other fares max" value={s.dashboard.other_max} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, other_max: v ?? 0 } })} />
-          <Num label="calendar months" suffix="0 = auto" value={s.dashboard.calendar_months} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, calendar_months: v ?? 0 } })} />
         </div>
         <label className="check">
           <input
@@ -236,31 +226,6 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
           />
           a price under the limit isn’t a deal if it’s above its usual price
         </label>
-        <div className="toggles">
-          <span className="tl">trip cards open on load</span>
-          {LEVELS.map(([l, label]) => {
-            const on = s.dashboard.open_levels.includes(l);
-            return (
-              <button
-                key={l}
-                type="button"
-                className={`tog ${l}${on ? " on" : ""}`}
-                aria-pressed={on}
-                onClick={() =>
-                  setS({
-                    ...s,
-                    dashboard: {
-                      ...s.dashboard,
-                      open_levels: on ? s.dashboard.open_levels.filter(x => x !== l) : [...s.dashboard.open_levels, l],
-                    },
-                  })
-                }
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
       </details>
 
       <div className={`savebar${dirty ? " show" : ""}`}>
@@ -517,19 +482,11 @@ function PlacePicker({
   onPick: (code: string) => void;
   onNew: (a: Airport) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const box = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
   const { results, err } = useAirportSearch(q);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
 
   const needle = q.trim().toLowerCase();
   const mine = places
@@ -537,45 +494,40 @@ function PlacePicker({
     .sort((a, b) => a.name.localeCompare(b.name));
   const known = new Set(places.map(p => p.code));
   const others = results.filter(a => !known.has(a.iata));
-  const done = () => {
-    setQ("");
-    setOpen(false);
-  };
+  const done = () => pop.current?.hidePopover();
 
+  // a popover: the browser closes it on Escape or a click elsewhere
   return (
-    <div className="picker" ref={box}>
-      <button type="button" className="dadd" onClick={() => setOpen(!open)}>
+    <div className="picker" style={{ "--a": `--pick${id.replace(/[^\w-]/g, "")}` } as React.CSSProperties}>
+      <button type="button" className="dadd" popoverTarget={id}>
         + add
       </button>
-      {open && (
-        <div className="pop">
-          <input
-            autoFocus
-            type="search"
-            placeholder="city or code"
-            value={q}
-            onChange={e => setQ(e.target.value)}
-            onKeyDown={e => e.key === "Escape" && setOpen(false)}
-          />
-          <div className="plist">
-            {mine.map(p => (
-              <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
-                {p.name} <i>{p.code}</i>
-                <span>{haulOf(p) ?? ""}</span>
-              </button>
-            ))}
-            {others.map(a => (
-              <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
-                {a.city || a.name} <i>{a.iata}</i>
-                <span>new · {a.country}</span>
-              </button>
-            ))}
-            {!mine.length && !others.length && (
-              <p className="none">{err ?? (needle.length < 2 ? "type a city" : "no match")}</p>
-            )}
-          </div>
+      <div
+        id={id}
+        ref={pop}
+        popover="auto"
+        className="pop"
+        onToggle={e => (e.newState === "open" ? input.current?.focus() : setQ(""))}
+      >
+        <input ref={input} type="search" placeholder="city or code" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="plist">
+          {mine.map(p => (
+            <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
+              {p.name} <i>{p.code}</i>
+              <span>{haulOf(p) ?? ""}</span>
+            </button>
+          ))}
+          {others.map(a => (
+            <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
+              {a.city || a.name} <i>{a.iata}</i>
+              <span>new · {a.country}</span>
+            </button>
+          ))}
+          {!mine.length && !others.length && (
+            <p className="none">{err ?? (needle.length < 2 ? "type a city" : "no match")}</p>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

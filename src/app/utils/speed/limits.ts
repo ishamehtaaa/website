@@ -3,7 +3,6 @@
 // loading the video library.
 
 export const FPS = 30;
-export const MAX_SOUND_SPEED = 8; // past this, sped-up sound is just noise
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 10_000;
 export const INSTAGRAM_MIN_SECONDS = 3;

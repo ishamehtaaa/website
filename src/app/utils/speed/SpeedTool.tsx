@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "r
 import { flash } from "@/components/Flash";
 import { useHydrated } from "@/lib/hooks";
 import type { Probe } from "./convert";
-import { FPS, INSTAGRAM_MIN_SECONDS, MAX_SOUND_SPEED, MAX_SPEED, MIN_SPEED, frameCount, outputSize } from "./limits";
+import { FPS, INSTAGRAM_MIN_SECONDS, MAX_SPEED, MIN_SPEED, frameCount, outputSize } from "./limits";
 
 type Job =
   | { state: "idle" }
@@ -45,26 +45,14 @@ export function SpeedTool() {
   const [speed, setSpeed] = useState(4);
   const [speedText, setSpeedText] = useState("4");
   const [lengthText, setLengthText] = useState("");
-  const [sound, setSound] = useState(true);
-  const [job, setJobState] = useState<Job>({ state: "idle" });
+  const [job, setJob] = useState<Job>({ state: "idle" });
   const abort = useRef<AbortController | null>(null);
-  const jobUrl = useRef<string | null>(null);
 
-  // the finished file's URL is freed whenever the job is replaced
-  function setJob(next: Job) {
-    if (jobUrl.current && (next.state !== "done" || next.url !== jobUrl.current)) URL.revokeObjectURL(jobUrl.current);
-    jobUrl.current = next.state === "done" ? next.url : null;
-    setJobState(next);
-  }
-
-  useEffect(
-    () => () => {
-      abort.current?.abort();
-      if (jobUrl.current) URL.revokeObjectURL(jobUrl.current);
-    },
-    [],
-  );
+  useEffect(() => () => abort.current?.abort(), []);
+  // object URLs are freed once replaced
   useEffect(() => (src ? () => URL.revokeObjectURL(src) : undefined), [src]);
+  const doneUrl = job.state === "done" ? job.url : null;
+  useEffect(() => (doneUrl ? () => URL.revokeObjectURL(doneUrl) : undefined), [doneUrl]);
 
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -111,8 +99,6 @@ export function SpeedTool() {
     changeSpeed(s);
   }
 
-  const soundPossible = !!info?.hasAudio && speed <= MAX_SOUND_SPEED;
-
   async function run() {
     if (!file) return;
     const ctrl = new AbortController();
@@ -129,7 +115,6 @@ export function SpeedTool() {
       let shown = -1;
       const blob = await convert(file, {
         speed,
-        sound: sound && soundPossible,
         signal: ctrl.signal,
         onProgress: p => {
           const pct = Math.floor(p * 100);
@@ -214,34 +199,10 @@ export function SpeedTool() {
             ))}
           </div>
 
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={sound && soundPossible}
-              disabled={!soundPossible || working}
-              onChange={e => {
-                setSound(e.target.checked);
-                setJob({ state: "idle" });
-              }}
-            />
-            <span>
-              keep sound
-              <span className="ut-hint">
-                {!info
-                  ? ""
-                  : !info.hasAudio
-                    ? " · this video has none"
-                    : speed > MAX_SOUND_SPEED
-                      ? ` · only up to ${MAX_SOUND_SPEED}×`
-                      : " · same pitch, just faster"}
-              </span>
-            </span>
-          </label>
-
           {info && outSize && (
             <p className="ut-summary">
               {fmtTime(info.duration)} → <b>{fmtTime(outSeconds)}</b> · {outSize.width}×{outSize.height} · {FPS} fps ·
-              H.264 MP4
+              H.264 MP4 · no sound
             </p>
           )}
           {info && outSeconds < INSTAGRAM_MIN_SECONDS && (

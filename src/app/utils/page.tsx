@@ -8,7 +8,6 @@ import "./utils.css";
 // Unlisted, for me and friends (the friend link): small tools. Also the root of
 // utils.ishamehta.ca.
 export const metadata: Metadata = { title: { absolute: "utils" }, robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
 
 const TOOLS = [{ path: "/speed", name: "speed", about: "speed a video up and save it for Instagram" }];
 

@@ -44,8 +44,6 @@ export function Scrapbook({
   const boardRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const els = useRef(new Map<number, HTMLDivElement>());
-  const itemsRef = useLatest(items);
-  const phoneRef = useLatest(phone);
 
   // ---- layout ----
 
@@ -109,36 +107,33 @@ export function Scrapbook({
     };
   }, [fitBoard]);
 
-  // ---- moving things (callbacks are stable, so items only re-render when theirs changes) ----
+  // ---- moving things ----
 
-  const register = useCallback((id: number, el: HTMLDivElement | null) => {
+  function register(id: number, el: HTMLDivElement | null) {
     if (el) els.current.set(id, el);
     else els.current.delete(id);
-  }, []);
+  }
 
-  const lift = useCallback((id: number) => {
+  function lift(id: number) {
     setItems(list => {
       const top = Math.max(0, ...list.map(it => it.z));
       const it = list.find(i => i.id === id);
       if (!it || (it.z === top && list.filter(i => i.z === top).length === 1)) return list;
       return list.map(i => (i.id === id ? { ...i, z: top + 1 } : i));
     });
-  }, []);
+  }
 
   // Phones save to the phone layout only; rotation and stacking are shared.
-  const place = useCallback(
-    (id: number, pos: Pos) => {
-      const coords = phoneRef.current
-        ? { mx: Math.round(pos.x), my: Math.round(pos.y), mscale: pos.scale }
-        : { x: Math.round(pos.x), y: Math.round(pos.y), scale: pos.scale };
-      setItems(list => list.map(it => (it.id === id ? { ...it, ...coords } : it)));
-      const z = itemsRef.current.find(it => it.id === id)?.z;
-      api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(() => flash("couldn't save that move"));
-    },
-    [itemsRef, phoneRef],
-  );
+  function place(id: number, pos: Pos) {
+    const coords = phone
+      ? { mx: Math.round(pos.x), my: Math.round(pos.y), mscale: pos.scale }
+      : { x: Math.round(pos.x), y: Math.round(pos.y), scale: pos.scale };
+    setItems(list => list.map(it => (it.id === id ? { ...it, ...coords } : it)));
+    const z = items.find(it => it.id === id)?.z;
+    api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(() => flash("couldn't save that move"));
+  }
 
-  const remove = useLatest(async (id: number) => {
+  async function remove(id: number) {
     if (!(await confirm("remove this from the board?"))) return;
     try {
       await api(`/api/items/${id}`, { method: "DELETE" });
@@ -146,8 +141,7 @@ export function Scrapbook({
     } catch (err) {
       flash(errorMessage(err, "couldn't remove that"));
     }
-  });
-  const onDelete = useCallback((id: number) => remove.current(id), [remove]);
+  }
 
   // ---- adding things ----
 
@@ -371,14 +365,13 @@ export function Scrapbook({
             key={it.id}
             item={it}
             pos={posOf(it)}
-            z={it.z}
             editable={access.edit}
             selected={selected === it.id}
             register={register}
             onSelect={setSelected}
             onLift={lift}
             onPlace={place}
-            onDelete={onDelete}
+            onDelete={remove}
             onImageLoad={imageLoaded}
           />
         ))}

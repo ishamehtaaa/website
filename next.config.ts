@@ -33,8 +33,6 @@ const config: NextConfig = {
         { source: "/", has: utils, destination: "/utils" },
         { source: "/:tool(speed)", has: utils, destination: "/utils/:tool" },
       ],
-      afterFiles: [],
-      fallback: [],
     };
   },
 };

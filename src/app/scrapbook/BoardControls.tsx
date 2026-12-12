@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { flash } from "@/components/Flash";
 import { Field, Modal, type useDialogs } from "@/components/Modal";
 import { api, errorMessage } from "@/lib/api";
@@ -28,22 +28,7 @@ export function BoardControls({
   confirm: Dialogs["confirm"];
 }) {
   const [share, setShare] = useState(shareUrl);
-  const menu = useRef<HTMLDetailsElement>(null);
-
-  // the menu closes on any press outside it, and on Escape
-  useEffect(() => {
-    const close = (e: Event) => {
-      const el = menu.current;
-      if (!el?.open) return;
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !el.contains(e.target as Node)) el.open = false;
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
+  const menu = useRef<HTMLDivElement>(null);
 
   async function newBoard() {
     const answer = await ask<{ title: string; visibility: string }>(done => (
@@ -152,19 +137,20 @@ export function BoardControls({
     }
   }
 
-  // one "board" button holding everything, so the toolbar stays short; a
-  // choice closes the menu before it runs
-  const pick = (fn: () => unknown) => (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (menu.current) menu.current.open = false;
+  // one "board" button holding everything, so the toolbar stays short. It's a
+  // popover, so the browser closes it on Escape or a press elsewhere; a choice
+  // closes it before it runs.
+  const pick = (fn: () => unknown) => () => {
+    menu.current?.hidePopover();
     fn();
   };
 
   return (
-    <details className="menu owner-controls" ref={menu}>
-      <summary className="btn" aria-label="board options">
+    <>
+      <button type="button" className="btn owner-controls" popoverTarget="board-menu" aria-label="board options">
         board ⋯
-      </summary>
-      <div className="menu-list">
+      </button>
+      <div className="menu-list" id="board-menu" popover="auto" ref={menu}>
         <button type="button" onClick={pick(newBoard)}>
           new board
         </button>
@@ -188,6 +174,6 @@ export function BoardControls({
           </>
         )}
       </div>
-    </details>
+    </>
   );
 }

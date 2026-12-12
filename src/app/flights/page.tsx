@@ -3,17 +3,17 @@ import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
-import { Ago } from "./Ago";
 import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
 // Unlisted, for me and friends (the friend link; settings stay mine). Also
 // served as the root of deals.ishamehta.ca (see the host rewrite in
-// next.config.ts). Every limit on this page comes from the scanner's config
-// ([dashboard] in airplane's config.toml), delivered as data.settings.
+// next.config.ts).
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
+
+const OTHER_SHOWN = 10; // other fares listed before "+N"
+const OPEN: Level[] = ["book", "soon"]; // trip cards open on load
 
 export default async function FlightsPage() {
   const who = await requireViewer("friend", "/flights");
@@ -34,7 +34,7 @@ export default async function FlightsPage() {
   }
 
   const data = loaded.data;
-  const { meta, settings, windows, other } = data;
+  const { meta, windows, other } = data;
   // a partial scan is normal (some routes have no fares): only the pip says so
   const alerts = meta.health.filter(h => h.level === "bad" || h.kind === "stale");
   const status = [`from ${meta.origins.join(" · ")}`, `${meta.queries} queries`, ...meta.health.map(healthText)].join(" · ");
@@ -44,7 +44,9 @@ export default async function FlightsPage() {
       <TopBar title="flights">
         <span className="stamp" title={status}>
           <span className={`pip ${meta.status}`} aria-hidden="true" />
-          <Ago iso={meta.scanned_at} fallback={md(meta.scanned_at)} />
+          <time dateTime={meta.scanned_at} title={md(meta.scanned_at)}>
+            {ago(meta.scanned_at)}
+          </time>
         </span>
         {settingsLink}
       </TopBar>
@@ -66,7 +68,7 @@ export default async function FlightsPage() {
         <section className="trips">
           <PriceKey />
           {windows.map(w => (
-            <TripCard key={w.id} trip={w} open={settings.open_levels.includes(w.level)} today={meta.today} />
+            <TripCard key={w.id} trip={w} open={OPEN.includes(w.level)} today={meta.today} />
           ))}
         </section>
       )}
@@ -76,17 +78,27 @@ export default async function FlightsPage() {
           <h2 className="shead">
             {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
           </h2>
-          <OtherList fares={other.slice(0, settings.other_shown)} />
-          {other.length > settings.other_shown && (
+          <OtherList fares={other.slice(0, OTHER_SHOWN)} />
+          {other.length > OTHER_SHOWN && (
             <details className="more">
-              <summary>+{other.length - settings.other_shown}</summary>
-              <OtherList fares={other.slice(settings.other_shown)} />
+              <summary>+{other.length - OTHER_SHOWN}</summary>
+              <OtherList fares={other.slice(OTHER_SHOWN)} />
             </details>
           )}
         </section>
       )}
     </div>
   );
+}
+
+// "3 hours ago": the page renders per request, so the server's clock is the
+// viewer's moment
+function ago(iso: string): string {
+  const mins = (Date.now() - Date.parse(iso)) / 60000;
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (mins < 60) return rtf.format(-Math.round(mins), "minute");
+  if (mins < 60 * 36) return rtf.format(-Math.round(mins / 60), "hour");
+  return rtf.format(-Math.round(mins / 1440), "day");
 }
 
 function healthText(h: Health): string {
@@ -103,27 +115,36 @@ function Summary({ data }: { data: FlightsData }) {
   const best = data.windows
     .filter(w => w.cheapest)
     .sort((a, b) => a.cheapest!.price_num - b.cheapest!.price_num)[0];
-  const parts: [string, React.ReactNode][] = [];
-  if (c.book) parts.push(["book", <><b>{c.book}</b> to book</>]);
-  if (c.soon) parts.push(["soon", <><b>{c.soon}</b> to decide soon</>]);
-  if (c.watch) parts.push(["watch", <><b>{c.watch}</b> watching</>]);
-  if (c.other_deals) parts.push(["deals", <><b>{c.other_deals}</b> other deals</>]);
-  if (best) {
-    parts.push([
-      "best",
-      <a href={`#${best.id}`}>
-        from <b>{best.cheapest!.price}</b> · {best.name}
-      </a>,
-    ]);
-  }
-  if (!parts.length) return null;
+  if (!c.book && !c.soon && !c.watch && !c.other_deals && !best) return null;
   return (
     <p className="summary">
-      {parts.map(([k, node]) => (
-        <span key={k} className={`sum-${k}`}>
-          {node}
+      {c.book > 0 && (
+        <span className="book">
+          <b>{c.book}</b> to book
         </span>
-      ))}
+      )}
+      {c.soon > 0 && (
+        <span className="soon">
+          <b>{c.soon}</b> to decide soon
+        </span>
+      )}
+      {c.watch > 0 && (
+        <span className="watch">
+          <b>{c.watch}</b> watching
+        </span>
+      )}
+      {c.other_deals > 0 && (
+        <span>
+          <b>{c.other_deals}</b> other deals
+        </span>
+      )}
+      {best && (
+        <span>
+          <a href={`#${best.id}`}>
+            from <b>{best.cheapest!.price}</b> · {best.name}
+          </a>
+        </span>
+      )}
     </p>
   );
 }
@@ -132,16 +153,13 @@ function Summary({ data }: { data: FlightsData }) {
 type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean };
 
 function Calendar({ data }: { data: FlightsData }) {
-  const { meta, settings, windows, other } = data;
+  const { meta, windows, other } = data;
   const today = meta.today;
   const first = new Date(ms(today));
   first.setUTCDate(1);
-  let count = settings.calendar_months;
-  if (!count) {
-    const last = [meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!;
-    const l = new Date(ms(last));
-    count = (l.getUTCFullYear() - first.getUTCFullYear()) * 12 + l.getUTCMonth() - first.getUTCMonth() + 1;
-  }
+  // through the last priced day or the last trip, whichever is later
+  const last = new Date(ms([meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!));
+  const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth() + 1;
 
   const marks = new Map<string, DayMark>();
   for (const w of windows) {
