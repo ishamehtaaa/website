@@ -7,7 +7,6 @@ import "../utils.css";
 
 // For me and friends. The video is processed in the browser; nothing is uploaded.
 export const metadata: Metadata = { title: { absolute: "speed" }, robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
 
 export default async function SpeedPage() {
   const base = await utilsBase();

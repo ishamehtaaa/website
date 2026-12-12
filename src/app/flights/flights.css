@@ -17,12 +17,14 @@
   .pip.warn { background: var(--accent); }
   .pip.bad { background: var(--danger); }
 
-  /* level colours for the shared .chip */
-  .chip.book { --c: var(--book); }
-  .chip.soon { --c: var(--soon); }
-  .chip.watch { --c: var(--watch); }
-  .chip.closed,
-  .chip.none { --c: var(--closed); }
+  /* each verdict's colour, for whatever wears it (chips, calendar days,
+     swatches, trip cards, the settings toggles) */
+  :where(.d, .sw, .trip) { --c: var(--faint); }
+  .book { --c: var(--book); }
+  .soon { --c: var(--soon); }
+  .watch { --c: var(--watch); }
+  .closed,
+  .none { --c: var(--closed); }
 
   /* ---- health ---- */
   .health { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
@@ -34,16 +36,13 @@
     background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
   .hchip.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); }
-  .hchip b { font-weight: 600; }
 
   /* ---- summary: "4 to book · 3 watching · from C$656 · Feb long weekend" ---- */
   .summary { margin-bottom: var(--space-6); color: var(--muted); }
   .summary > span { display: inline-block; }
   .summary > span + span::before { content: "·"; margin: 0 var(--space-2); color: var(--faint); }
   .summary b { font-weight: 600; color: var(--strong); }
-  .summary .sum-book b { color: var(--book); }
-  .summary .sum-soon b { color: var(--soon); }
-  .summary .sum-watch b { color: var(--watch); }
+  .summary :is(.book, .soon, .watch) b { color: var(--c); }
   .summary a { text-decoration: none; }
 
   /* ---- calendar: short rows, each trip one soft band in its verdict's
@@ -71,14 +70,12 @@
       padding: 0;
     }
   }
-  .months::-webkit-scrollbar { display: none; }
   .month { scroll-snap-align: start; }
   .mhead { font-size: var(--text-sm); font-weight: 600; color: var(--fg); margin-bottom: var(--space-1); }
   .mhead span { color: var(--faint); font-weight: 400; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
   .grid .wd { font-size: 10px; color: var(--faint); text-align: center; }
   .grid .d {
-    --c: var(--faint);
     position: relative;
     height: 26px;
     display: grid;
@@ -88,16 +85,12 @@
     text-decoration: none;
     @media (min-width: 641px) { height: 22px; }
   }
-  .grid .d.past { color: var(--edge); }
-  .grid .d.beyond { color: var(--edge); }
+  .grid .d:is(.past, .beyond) { color: var(--edge); }
   .grid .d.today { color: var(--strong); font-weight: 600; }
   .grid .d.today::before { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--muted); }
   .grid .d.in { color: var(--strong); font-weight: 500; background: color-mix(in srgb, var(--c) 16%, transparent); }
   .grid .d.in.wfh { background: color-mix(in srgb, var(--c) 28%, transparent); }
   .grid .d.in.pto { background: color-mix(in srgb, var(--c) 42%, transparent); }
-  .grid .d.book { --c: var(--book); }
-  .grid .d.soon { --c: var(--soon); }
-  .grid .d.watch { --c: var(--watch); }
   /* a band rounds off where the trip starts and ends, and at the week's edges */
   .grid .d.in:is(.s, :nth-child(7n + 1)) { border-top-left-radius: var(--radius-md); border-bottom-left-radius: var(--radius-md); }
   .grid .d.in:is(.e, :nth-child(7n)) { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
@@ -122,10 +115,7 @@
     color: var(--faint);
   }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; --c: var(--faint); background: color-mix(in srgb, var(--c) 22%, transparent); }
-  .sw.book { --c: var(--book); }
-  .sw.soon { --c: var(--soon); }
-  .sw.watch { --c: var(--watch); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--c) 22%, transparent); }
   .sw.wfh { --c: var(--muted); background: color-mix(in srgb, var(--c) 28%, transparent); }
   .sw.pto { --c: var(--muted); background: color-mix(in srgb, var(--c) 42%, transparent); }
   .sw.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--book); }
@@ -133,15 +123,11 @@
   /* ---- trip cards ---- */
   .trips { display: flex; flex-direction: column; gap: var(--space-3); }
   .trip {
-    --c: var(--faint);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--surface);
     scroll-margin-top: 16px;
   }
-  .trip.book { --c: var(--book); }
-  .trip.soon { --c: var(--soon); }
-  .trip.watch { --c: var(--watch); }
   .trip > summary {
     list-style: none;
     cursor: pointer;
@@ -186,9 +172,9 @@
   .booking .closed { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px); }
   .booking .sweet { border-radius: 3px; background: color-mix(in srgb, var(--book) 60%, transparent); }
   .booking .past { left: 0; border-radius: 3px 0 0 3px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
-  .booking .now {
-    top: -4px !important;
-    bottom: -4px !important;
+  .booking .track > .now {
+    top: -4px;
+    bottom: -4px;
     width: 2px;
     margin-left: -1px;
     border-radius: 1px;

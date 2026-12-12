@@ -5,13 +5,12 @@
 // The output matches what Instagram expects from an iPhone:
 //   - MP4 with the index at the front (fast start)
 //   - H.264 video at a constant 30 fps, 8-bit SDR, even dimensions, long side ≤ 1920
-//   - AAC-LC stereo audio, always present (silent when sound is off)
+//   - AAC-LC stereo audio, always present and silent (sped-up sound is noise)
 // Rotation from the phone is baked into the pixels, so the result is upright
 // everywhere. HDR (iPhone HLG) is mapped to SDR by the browser as frames are drawn.
 
 import {
   ALL_FORMATS,
-  AudioBufferSink,
   AudioBufferSource,
   BlobSource,
   BufferTarget,
@@ -24,26 +23,25 @@ import {
   canEncodeAudio,
   canEncodeVideo,
 } from "mediabunny";
-import { FPS, MAX_SOUND_SPEED, frameCount, outputSize } from "./limits";
-import { Stretcher } from "./stretch";
+import { FPS, frameCount, outputSize } from "./limits";
 
-const SILENT_RATE = 48_000;
+const SAMPLE_RATE = 48_000;
+const CHANNELS = 2;
 
-export type Probe = { duration: number; width: number; height: number; hasAudio: boolean };
+export type Probe = { duration: number; width: number; height: number };
 
 export async function probe(file: File): Promise<Probe> {
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   try {
     const video = await input.getPrimaryVideoTrack();
     if (!video) throw new Error("that file has no video in it");
-    const [start, end, width, height, audio] = await Promise.all([
+    const [start, end, width, height] = await Promise.all([
       video.getFirstTimestamp(),
       video.computeDuration(),
       video.getDisplayWidth(),
       video.getDisplayHeight(),
-      input.getPrimaryAudioTrack(),
     ]);
-    return { duration: end - start, width, height, hasAudio: !!audio };
+    return { duration: end - start, width, height };
   } finally {
     input.dispose();
   }
@@ -51,12 +49,11 @@ export async function probe(file: File): Promise<Probe> {
 
 export type ConvertOptions = {
   speed: number;
-  sound: boolean;
   signal: AbortSignal;
   onProgress: (fraction: number) => void;
 };
 
-export async function convert(file: File, { speed, sound, signal, onProgress }: ConvertOptions): Promise<Blob> {
+export async function convert(file: File, { speed, signal, onProgress }: ConvertOptions): Promise<Blob> {
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
   let output: Output | null = null;
   try {
@@ -77,12 +74,8 @@ export async function convert(file: File, { speed, sound, signal, onProgress }: 
       throw new Error("this browser can't make H.264 video; try Safari or Chrome");
     }
 
-    const audio = await input.getPrimaryAudioTrack();
-    const keepSound = sound && speed <= MAX_SOUND_SPEED && !!audio && (await audio.canDecode());
-    const sampleRate = keepSound ? await audio!.getSampleRate() : SILENT_RATE;
-    const channels = keepSound ? Math.min(2, await audio!.getNumberOfChannels()) : 2;
     const audioQuality = new Quality({ bitrate: 128_000 });
-    if (!(await canEncodeAudio("aac", { numberOfChannels: channels, sampleRate, quality: audioQuality }))) {
+    if (!(await canEncodeAudio("aac", { numberOfChannels: CHANNELS, sampleRate: SAMPLE_RATE, quality: audioQuality }))) {
       const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
       registerAacEncoder();
     }
@@ -112,31 +105,13 @@ export async function convert(file: File, { speed, sound, signal, onProgress }: 
       videoOut.close();
     };
 
+    // a second of silence at a time, to the video's length
     const writeAudio = async () => {
-      const total = Math.round(outDuration * sampleRate);
-      let written = 0;
-      const write = async (chans: Float32Array<ArrayBuffer>[]) => {
-        const n = Math.min(chans[0].length, total - written);
-        if (n <= 0) return;
-        const buf = new AudioBuffer({ length: n, numberOfChannels: channels, sampleRate });
-        chans.forEach((ch, c) => buf.copyToChannel(ch.subarray(0, n), c));
-        written += n;
-        await audioOut.add(buf);
-      };
-
-      if (keepSound) {
-        const stretcher = speed === 1 ? null : new Stretcher(channels, sampleRate, speed);
-        for await (const { buffer } of new AudioBufferSink(audio!).buffers(start, start + length)) {
-          signal.throwIfAborted();
-          const chans = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
-          await write(stretcher ? stretcher.push(chans) : chans);
-        }
-        if (stretcher) await write(stretcher.flush());
-      }
-      // pad (or, with sound off, fill) with silence to the video's length
-      while (written < total) {
-        const n = Math.min(sampleRate, total - written);
-        await write(Array.from({ length: channels }, () => new Float32Array(n)));
+      const total = Math.round(outDuration * SAMPLE_RATE);
+      for (let written = 0; written < total; ) {
+        const length = Math.min(SAMPLE_RATE, total - written);
+        await audioOut.add(new AudioBuffer({ length, numberOfChannels: CHANNELS, sampleRate: SAMPLE_RATE }));
+        written += length;
       }
       audioOut.close();
     };

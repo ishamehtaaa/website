@@ -207,21 +207,6 @@
     margin-bottom: var(--space-4);
   }
   .advanced .check { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--muted); }
-  .toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--space-4); }
-  .toggles .tl { font-size: var(--text-xs); color: var(--muted); margin-right: var(--space-1); }
-  .tog {
-    --c: var(--faint);
-    font-size: var(--text-xs);
-    padding: 3px 10px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--edge);
-    background: none;
-    color: var(--muted);
-  }
-  .tog.book { --c: var(--book); }
-  .tog.soon { --c: var(--soon); }
-  .tog.watch { --c: var(--watch); }
-  .tog.on { color: var(--c); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 
   /* sticky save bar */
   .savebar {
@@ -245,7 +230,7 @@
   .savebar .msg.err { color: var(--danger); white-space: normal; }
 
   /* trip destinations: the chosen places by name, plus a picker */
-  .dests { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dests { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
   .dsel {
     display: inline-flex;
     align-items: center;
@@ -273,8 +258,8 @@
   @media (hover: hover) {
     .dsel button:hover { color: var(--danger); background: var(--hover); }
   }
-  .picker { position: relative; }
   .dadd {
+    anchor-name: var(--a);
     font-size: var(--text-sm);
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
@@ -282,17 +267,26 @@
     background: none;
     color: var(--muted);
   }
+  /* a popover, so it sits in the top layer: pinned under its "+ add" where
+     anchor positioning works, centred on screen where it doesn't */
   .pop {
-    position: absolute;
-    z-index: 10;
-    top: calc(100% + 6px);
-    left: 0;
     width: 280px;
+    color: var(--fg);
     padding: var(--space-2);
     border: 1px solid var(--edge);
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: 0 10px 30px var(--shadow);
+  }
+  @supports (anchor-name: --a) {
+    .pop {
+      position-anchor: var(--a);
+      inset: auto;
+      top: anchor(bottom);
+      left: anchor(left);
+      margin: 6px 0 0;
+      position-try-fallbacks: flip-block, flip-inline;
+    }
   }
   .plist { display: flex; flex-direction: column; max-height: 280px; overflow: auto; margin-top: 6px; }
   .plist button {

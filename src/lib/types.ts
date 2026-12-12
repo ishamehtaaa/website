@@ -1,23 +1,13 @@
 // Shapes the server hands to the browser. Shared by routes and components.
 
-export type ItemType = "note" | "image" | "link";
+import type { bookshelf, scrapbook } from "@/db/schema";
 
-export type Item = {
-  id: number;
-  type: ItemType;
-  // note text, link URL, or (for photos) the URL the image is served from
-  content: string;
-  caption: string | null;
-  x: number;
-  y: number;
-  rotation: number;
-  scale: number;
-  z: number;
-  // the phone layout; null until the item is placed on a phone
-  mx: number | null;
-  my: number | null;
-  mscale: number | null;
-};
+// Rows as the browser sees them. Type-only, so no server code ships with them.
+type ScrapRow = typeof scrapbook.$inferSelect;
+export type ItemType = ScrapRow["type"];
+// content is note text, a link URL, or (for photos) the URL the image is
+// served from; mx/my/mscale are the phone layout, null until placed on a phone
+export type Item = Omit<ScrapRow, "boardId" | "createdAt">;
 
 // public: anyone can look and add. friends: the friend link can look.
 // private: just me, plus anyone holding the board's share link.
@@ -38,21 +28,7 @@ export type Access = { view: boolean; edit: boolean; owner: boolean };
 export const BOOK_CATEGORIES = ["fiction", "nonfiction", "essay", "advice", "tech", "other"] as const;
 export const BOOK_MEDIA = ["book", "article", "essay", "blog post", "paper", "other"] as const;
 
-export type Book = {
-  id: number;
-  title: string;
-  author: string | null;
-  url: string | null;
-  category: string;
-  medium: string | null;
-  love: number;
-  favorite: boolean;
-  tags: string | null;
-  readingTime: number | null;
-  writeup: string | null;
-  status: "read" | "queue";
-  createdAt: string;
-};
+export type Book = typeof bookshelf.$inferSelect;
 
 export type GuestbookNote = { id: number; name: string; message: string; createdAt: string };
 

@@ -13,7 +13,7 @@ import { HttpError } from "./http";
 export type Level = "book" | "watch" | "soon" | "closed" | "none";
 export type Haul = "short" | "medium" | "long";
 
-export type Change = { dir: "down" | "up"; amount: string; amount_num: number; since: string };
+export type Change = { dir: "down" | "up"; amount: string; since: string };
 
 /** One departure day in a trip's flex range: same trip length, shifted dates. */
 export type FlexPoint = {
@@ -33,26 +33,14 @@ export type Fare = {
   origin: string;
   depart: string;
   return: string;
-  window: string | null;
-  /** days off the trip's own departure date; 0 = exact, null = not part of a trip */
-  shift: number | null;
   nights: number;
-  haul: Haul;
   stops: number | null;
   airline: string | null;
   price: string;
-  price_num: number;
-  /** your price limit for this haul */
-  cap: number | null;
   /** % under the route's usual price (negative = over); null without history */
   vs_median: number | null;
-  per_day_num: number;
   is_deal: boolean;
-  deal_by: "cap" | "median" | null;
-  tracked: number;
   change: Change | null;
-  lowest: boolean;
-  trend: [string, number][];
   link: string;
   /** trips only: every priced departure for this route within the trip's flex days, by shift */
   flex?: FlexPoint[];
@@ -68,14 +56,8 @@ export type Trip = {
   pto: string[];
   wfh: string[];
   flex_days: number;
-  max_stops: number;
-  haul: Haul;
-  cap: number | null;
   level: Level;
-  phase: "early" | "sweet" | "late";
   booking: { sweet_from: string; sweet_to: string; opens: string };
-  /** cheapest fare on the trip's exact dates */
-  best: Fare | null;
   /** cheapest cell in the whole grid: any destination, any flex day */
   cheapest: (FlexPoint & { dest: string; dest_name: string }) | null;
   fares: Fare[];
@@ -92,26 +74,12 @@ export type FlightsData = {
     schema: number;
     today: string;
     scanned_at: string;
-    latest_at: string;
-    mode: string;
     queries: number;
     health: Health[];
     status: "ok" | "warn" | "bad";
     origins: string[];
-    currency: string;
     priced_until: string;
     counts: Record<Level, number> & { trips: number; other: number; other_deals: number };
-  };
-  /** limits from [dashboard] in airplane's config.toml */
-  settings: {
-    other_shown: number;
-    calendar_months: number;
-    open_levels: Level[];
-    stale_after_hours: number;
-    below_median_pct: number;
-    max_price: Partial<Record<Haul, number>>;
-    sweet_spot: Partial<Record<Haul, [number, number]>>;
-    horizon_days: number;
   };
   windows: Trip[];
   other: Fare[];
@@ -177,10 +145,6 @@ export type FlightSettings = {
     stale_after_hours: number;
     min_change: number;
     lowest_after_scans: number;
-    other_shown: number;
-    other_max: number;
-    calendar_months: number;
-    open_levels: Level[];
   };
 };
 

@@ -23,10 +23,11 @@ type Values = {
   tags: string;
 };
 
-type Initial = Partial<Book> | BookDraft | null;
+// a book being edited, or what an add starts from (BookDraft is a subset)
+type Initial = Partial<Book> | null;
 
 function toValues(b: Initial): Values {
-  const book = (b ?? {}) as Partial<Book>;
+  const book = b ?? {};
   return {
     status: book.status === "queue" ? "queue" : "read",
     title: book.title ?? "",
@@ -88,7 +89,7 @@ export function BookForm({
   const [matches, setMatches] = useState<Match[]>([]);
   const [busy, setBusy] = useState(false);
   // editing an entry that uses the folded-away fields: start with them showing
-  const [showMore] = useState(() => !isAdd && !!(v.medium || v.readingTime || v.tags || v.url));
+  const showMore = !isAdd && !!(initial?.medium || initial?.readingTime || initial?.tags || initial?.url);
   const titleRef = useRef<HTMLInputElement>(null);
   const authorRef = useRef<HTMLInputElement>(null);
   const suggestTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -176,7 +177,7 @@ export function BookForm({
 
   return (
     <form className="bookform form" autoComplete="off" onSubmit={save} onKeyDown={submitOnModEnter}>
-      <div className="frow full seg" role="radiogroup" aria-label="status">
+      <div className="frow full switch" role="radiogroup" aria-label="status">
         {(["read", "queue"] as const).map(s => (
           <label key={s}>
             <input type="radio" name="status" checked={v.status === s} onChange={() => set({ status: s })} />

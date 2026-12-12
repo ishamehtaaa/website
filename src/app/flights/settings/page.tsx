@@ -9,7 +9,6 @@ import "./settings.css";
 // Your places, trips and limits. They're stored by the scanner (its
 // settings.json), not in either repo; saving starts a fresh scan.
 export const metadata: Metadata = { title: { absolute: "flights · settings" }, robots: { index: false, follow: false } };
-export const dynamic = "force-dynamic";
 
 export default async function FlightSettingsPage() {
   await requireViewer("owner", "/flights/settings");

@@ -85,8 +85,7 @@
   .writeup { margin-top: var(--space-3); max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
   .writeup.empty { color: var(--faint); }
   .writeup a { color: var(--link); }
-  .panel-actions,
-  .form-actions { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .panel-actions { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
   /* ---- add / edit form: one column on phones, two on desktop ---- */
   .addslot { margin: var(--space-1) 0 30px; }
@@ -104,8 +103,7 @@
   }
 
   .bookform .frow { display: flex; flex-direction: column; gap: var(--space-1); }
-  .bookform .frow.full,
-  .bookform .form-actions { grid-column: 1 / -1; }
+  .bookform .frow.full { grid-column: 1 / -1; }
   .bookform label,
   .bookform .label { color: var(--muted); font-size: var(--text-sm); }
   .bookform .hint { color: var(--faint); font-size: var(--text-xs); }
@@ -114,15 +112,15 @@
   .bookform .check { flex-direction: row; color: var(--fg); }
 
   /* status as a two-way switch */
-  .bookform .seg {
+  .bookform .switch {
     flex-direction: row;
     gap: 0;
     border: 1px solid var(--edge);
     border-radius: var(--radius-pill);
     overflow: hidden;
   }
-  .bookform .seg label { flex: 1; margin: 0; }
-  .bookform .seg input,
+  .bookform .switch label { flex: 1; margin: 0; }
+  .bookform .switch input,
   .bookform .pick input {
     position: absolute;
     opacity: 0;
@@ -130,7 +128,7 @@
     height: 1px;
     pointer-events: none;
   }
-  .bookform .seg span {
+  .bookform .switch span {
     display: block;
     text-align: center;
     cursor: pointer;
@@ -139,9 +137,9 @@
     font-size: var(--text-touch);
     @media (min-width: 641px) { padding: 7px var(--space-2); font-size: var(--text-sm); }
   }
-  .bookform .seg label + label span { border-left: 1px solid var(--edge); }
-  .bookform .seg input:checked + span { background: var(--hover); color: var(--strong); }
-  .bookform .seg input:focus-visible + span,
+  .bookform .switch label + label span { border-left: 1px solid var(--edge); }
+  .bookform .switch input:checked + span { background: var(--hover); color: var(--strong); }
+  .bookform .switch input:focus-visible + span,
   .bookform .pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   /* category as tappable chips */
@@ -203,6 +201,10 @@
 
   /* on phones, save stays reachable while the long form scrolls */
   .bookform .form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
     margin-top: var(--space-1);
     position: sticky;
     bottom: 0;

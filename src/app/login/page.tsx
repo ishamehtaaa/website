@@ -6,7 +6,6 @@ import { LoginForm, LogoutButton } from "./LoginForm";
 import "./login.css";
 
 export const metadata: Metadata = { title: "log in", robots: { index: false } };
-export const dynamic = "force-dynamic";
 
 // Where to go afterwards: ?next=/bookshelf (paths on this site only).
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {

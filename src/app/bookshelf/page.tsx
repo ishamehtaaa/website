@@ -13,7 +13,6 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/bookshelf-180.png" },
   appleWebApp: { capable: true, title: "notes" },
 };
-export const dynamic = "force-dynamic";
 
 type Search = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");

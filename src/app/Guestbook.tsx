@@ -14,7 +14,6 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<number | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
   // remember who you are from last time
@@ -23,16 +22,6 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   async function sign(e?: FormEvent) {
     e?.preventDefault();
     if (busy) return;
-    if (!name.trim()) {
-      setStatus("add your name");
-      nameRef.current?.focus();
-      return;
-    }
-    if (!message.trim()) {
-      setStatus("write a note");
-      messageRef.current?.focus();
-      return;
-    }
     setBusy(true);
     setStatus("signing...");
     try {
@@ -72,12 +61,12 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
       <h2>guestbook</h2>
       <form className="gb-form" autoComplete="off" onSubmit={sign} onKeyDown={submitOnModEnter}>
         <input
-          ref={nameRef}
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={nameKey}
           placeholder="your name"
           maxLength={50}
+          required
           autoComplete="nickname"
           enterKeyHint="next"
           aria-label="your name"
@@ -88,6 +77,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
           onChange={e => setMessage(e.target.value)}
           placeholder="leave a note..."
           maxLength={500}
+          required
           enterKeyHint="send"
           aria-label="your note"
         />

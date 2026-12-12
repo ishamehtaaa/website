@@ -4,7 +4,7 @@ import { flash } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
 import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
-import { typingIn, useLatest } from "@/lib/hooks";
+import { typingIn } from "@/lib/hooks";
 import { BOOK_CATEGORIES, type Book, type BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { BookForm, clearDraft, loadDraft } from "./BookForm";
@@ -13,7 +13,6 @@ import { BookForm, clearDraft, loadDraft } from "./BookForm";
 type Filter = null | "favorites" | "queue" | (typeof BOOK_CATEGORIES)[number];
 
 const isQueue = (b: Book) => b.status === "queue";
-const byRecent = (a: Book, b: Book) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
 
 function matches(b: Book, f: Filter) {
   if (f === "queue") return isQueue(b);
@@ -21,63 +20,62 @@ function matches(b: Book, f: Filter) {
   return !f || b.category === f;
 }
 
+// What's open, at most one thing: the add form at the top (`key` remounts it
+// fresh for each new add), or one entry, maybe being edited or with its
+// delete armed.
+type Panel =
+  | { kind: "add"; key: number; draft: BookDraft | null }
+  | { kind: "entry"; id: number; editing?: boolean; armed?: boolean }
+  | null;
+
 export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: boolean; shared: BookDraft | null }) {
   const [books, setBooks] = useState(initial);
   const [filter, setFilter] = useState<Filter>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  // the add form at the top; `key` remounts it fresh for each new add
-  const [adding, setAdding] = useState<{ key: number; draft: BookDraft | null } | null>(null);
-  const [armed, setArmed] = useState<number | null>(null);
+  // a share-sheet add arrives in the URL and opens straight away
+  const [panel, setPanel] = useState<Panel>(shared && { kind: "add", key: 0, draft: shared });
   const addSlot = useRef<HTMLDivElement>(null);
+  const adding = panel?.kind === "add" ? panel : null;
+  const entry = panel?.kind === "entry" ? panel : null;
+  const editingId = entry?.editing ? entry.id : null;
 
-  function startAdd(draft?: BookDraft) {
-    setAdding({ key: Date.now(), draft: draft ?? loadDraft() });
-    setOpenId(null);
-    setEditingId(null);
-    setArmed(null);
-  }
+  const startAdd = (draft?: BookDraft) => setPanel({ kind: "add", key: Date.now(), draft: draft ?? loadDraft() });
+  const disarm = () => setPanel(p => (p?.kind === "entry" ? { ...p, armed: false } : p));
 
-  // Close whichever form is open. An add in progress is kept as a draft, so
-  // this is never destructive; the form's cancel button discards it.
-  function closeForm() {
-    setAdding(null);
-    setEditingId(null);
-  }
+  // Close whichever form is open (an entry being edited stays open). An add in
+  // progress is kept as a draft, so this is never destructive; the form's
+  // cancel button discards it.
+  const closeForm = () => setPanel(p => (p?.kind === "entry" ? { kind: "entry", id: p.id } : null));
 
   useEffect(() => {
     addSlot.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [adding?.key]);
 
-  // a share-sheet add arrives in the URL; open it and tidy the address bar
+  // tidy the share-sheet add out of the address bar
   useEffect(() => {
-    if (!shared) return;
-    history.replaceState(null, "", "/bookshelf");
-    startAdd(shared);
+    if (shared) history.replaceState(null, "", "/bookshelf");
   }, [shared]);
 
   // n or a: add. Escape: close the form. (Cmd/Ctrl+Enter saving is the form's.)
-  const keys = useLatest((e: KeyboardEvent) => {
-    if (e.key === "Escape" && (adding || editingId != null)) {
-      e.preventDefault();
-      closeForm();
-    } else if (
-      owner && !adding && !typingIn(e) && !e.metaKey && !e.ctrlKey && !e.altKey &&
-      (e.key === "n" || e.key === "a")
-    ) {
-      e.preventDefault();
-      startAdd();
-    }
-  });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => keys.current(e);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && (adding || editingId != null)) {
+        e.preventDefault();
+        closeForm();
+      } else if (
+        owner && !adding && !typingIn(e) && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        (e.key === "n" || e.key === "a")
+      ) {
+        e.preventDefault();
+        startAdd();
+      }
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [keys]);
+  }, [adding, editingId, owner]);
 
   function added(book: Book) {
     setBooks(list => [book, ...list]);
-    setAdding(null);
+    setPanel(null);
     // make sure the new entry is actually visible
     if (!matches(book, filter)) setFilter(null);
     flash(isQueue(book) ? "added to your list" : "added");
@@ -88,11 +86,11 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   }
 
   async function remove(id: number) {
-    if (armed !== id) return setArmed(id);
+    if (!(entry?.id === id && entry.armed)) return setPanel({ kind: "entry", id, armed: true });
     try {
       await api(`/api/bookshelf/${id}`, { method: "DELETE" });
       setBooks(list => list.filter(b => b.id !== id));
-      setArmed(null);
+      setPanel(null);
     } catch {
       flash("couldn't delete that");
     }
@@ -102,8 +100,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
     try {
       replaced(await api<Book>(`/api/bookshelf/${id}`, { method: "PATCH", body: { status: "read" } }));
       // straight into edit, so the score and notes can go in right away
-      setAdding(null);
-      setEditingId(id);
+      setPanel({ kind: "entry", id, editing: true });
     } catch {
       flash("couldn't update that");
     }
@@ -111,12 +108,11 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
 
   function toggle(id: number) {
     if (editingId === id) return;
-    setOpenId(openId === id ? null : id);
-    setEditingId(null);
-    setArmed(null);
+    setPanel(entry?.id === id ? null : { kind: "entry", id });
   }
 
-  const list = books.filter(b => matches(b, filter)).sort(byRecent);
+  // newest first, as the server sends them and as adds land
+  const list = books.filter(b => matches(b, filter));
 
   const tabs: { key: Exclude<Filter, null>; label: string; count: number }[] = [
     { key: "favorites" as const, label: "★ favorites", count: books.filter(b => b.favorite).length },
@@ -147,7 +143,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
               aria-pressed={t.key === filter}
               onClick={() => {
                 setFilter(t.key === filter ? null : t.key);
-                setArmed(null);
+                disarm();
               }}
             >
               {t.label} <span className="cnt">{t.count}</span>
@@ -189,17 +185,13 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                 <Entry
                   key={b.id}
                   book={b}
-                  open={b.id === openId || b.id === editingId}
+                  open={b.id === entry?.id}
                   owner={owner}
-                  armed={armed === b.id}
+                  armed={b.id === entry?.id && !!entry.armed}
                   onToggle={() => toggle(b.id)}
                   onMarkRead={() => markRead(b.id)}
                   onDelete={() => remove(b.id)}
-                  onEdit={() => {
-                    setAdding(null);
-                    setEditingId(b.id);
-                    setArmed(null);
-                  }}
+                  onEdit={() => setPanel({ kind: "entry", id: b.id, editing: true })}
                   form={
                     b.id === editingId ? (
                       <BookForm
@@ -207,8 +199,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                         editId={b.id}
                         onSaved={book => {
                           replaced(book);
-                          setEditingId(null);
-                          setOpenId(book.id);
+                          setPanel({ kind: "entry", id: book.id });
                         }}
                         onCancel={closeForm}
                       />

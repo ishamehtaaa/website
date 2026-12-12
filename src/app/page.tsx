@@ -5,7 +5,6 @@ import { Guestbook } from "./Guestbook";
 import { VisitCount } from "./VisitCount";
 import "./home.css";
 
-export const dynamic = "force-dynamic";
 
 export default async function Home() {
   return (
