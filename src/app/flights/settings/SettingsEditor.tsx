@@ -25,6 +25,9 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
   }, [dirty]);
 
   async function save() {
+    // the scanner refuses these too, but its message doesn't say which trip
+    const empty = s.travel_windows.find(w => !w.destinations.length);
+    if (empty) return setError(`add a place to “${empty.name || "untitled"}” (or remove it)`);
     setBusy(true);
     setError(null);
     try {
@@ -435,7 +438,8 @@ function TripEditor({
             );
           })}
           <PlacePicker
-            places={places.filter(p => !w.destinations.includes(p.code))}
+            places={places}
+            chosen={w.destinations}
             haulOf={haulOf}
             onPick={code => onChange({ ...w, destinations: [...w.destinations, code] })}
             onNew={onAddPlace}
@@ -473,11 +477,13 @@ function useAirportSearch(q: string) {
 // "+ add" on a trip: your places first (by name), then any airport.
 function PlacePicker({
   places,
+  chosen,
   haulOf,
   onPick,
   onNew,
 }: {
   places: Destination[];
+  chosen: string[];
   haulOf: (p: Destination) => Haul | null;
   onPick: (code: string) => void;
   onNew: (a: Airport) => void;
@@ -490,8 +496,11 @@ function PlacePicker({
 
   const needle = q.trim().toLowerCase();
   const mine = places
+    .filter(p => !chosen.includes(p.code))
     .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name));
+  // every place you have, chosen for this trip or not: only airports that
+  // aren't places yet are "new" (else picking one adds it twice)
   const known = new Set(places.map(p => p.code));
   const others = results.filter(a => !known.has(a.iata));
   const done = () => pop.current?.hidePopover();
@@ -524,7 +533,14 @@ function PlacePicker({
             </button>
           ))}
           {!mine.length && !others.length && (
-            <p className="none">{err ?? (needle.length < 2 ? "type a city" : "no match")}</p>
+            <p className="none">
+              {err ??
+                (needle.length < 2
+                  ? "type a city"
+                  : results.some(a => chosen.includes(a.iata))
+                    ? "already on this trip"
+                    : "no match")}
+            </p>
           )}
         </div>
       </div>
