@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
+import { liftAboveKeyboard } from "@/lib/hooks";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
 
@@ -504,11 +505,28 @@ function PlacePicker({
   const known = new Set(places.map(p => p.code));
   const others = results.filter(a => !known.has(a.iata));
   const done = () => pop.current?.hidePopover();
+  const unlift = useRef<(() => void) | null>(null);
+  useEffect(() => () => unlift.current?.(), []);
 
-  // a popover: the browser closes it on Escape or a click elsewhere
+  // a popover: the browser closes it on Escape or a tap elsewhere. A bottom
+  // sheet on phones, pinned under "+ add" on desktop (settings.css). Its list
+  // has a fixed height, so typing never resizes (and so never moves) it.
   return (
     <div className="picker" style={{ "--a": `--pick${id.replace(/[^\w-]/g, "")}` } as React.CSSProperties}>
-      <button type="button" className="dadd" popoverTarget={id}>
+      <button
+        type="button"
+        className="dadd"
+        popoverTarget={id}
+        onClick={e => {
+          // open and focus inside the tap itself: iOS only raises the
+          // keyboard for a focus during a user gesture, not in onToggle
+          const el = pop.current;
+          if (!el || el.matches(":popover-open")) return; // the default closes it
+          e.preventDefault();
+          el.showPopover();
+          input.current?.focus({ preventScroll: true });
+        }}
+      >
         + add
       </button>
       <div
@@ -516,7 +534,13 @@ function PlacePicker({
         ref={pop}
         popover="auto"
         className="pop"
-        onToggle={e => (e.newState === "open" ? input.current?.focus() : setQ(""))}
+        onToggle={e => {
+          unlift.current?.();
+          unlift.current = null;
+          if (e.newState === "open") {
+            if (window.matchMedia("(max-width: 640px)").matches) unlift.current = liftAboveKeyboard(e.currentTarget);
+          } else setQ("");
+        }}
       >
         <input ref={input} type="search" placeholder="city or code" value={q} onChange={e => setQ(e.target.value)} />
         <div className="plist">

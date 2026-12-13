@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { submitOnModEnter } from "@/lib/hooks";
+import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
 
 // A form in a native <dialog>: the browser handles stacking, focus and Escape.
 // A bottom sheet on phones, a centred card on desktop (see globals.css).
@@ -30,20 +30,7 @@ export function Modal({
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal();
 
-    // The on-screen keyboard shrinks only the visual viewport, so a bottom
-    // sheet would sit under the keys. Lift it by the overlap.
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const lift = () => {
-      const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      dialog.style.transform = gap ? `translateY(${-gap}px)` : "";
-    };
-    vv.addEventListener("resize", lift);
-    vv.addEventListener("scroll", lift);
-    return () => {
-      vv.removeEventListener("resize", lift);
-      vv.removeEventListener("scroll", lift);
-    };
+    return liftAboveKeyboard(dialog);
   }, []);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {

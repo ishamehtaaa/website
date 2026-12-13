@@ -43,3 +43,23 @@ export function submitOnModEnter(e: KeyboardEvent<HTMLFormElement>) {
     e.currentTarget.requestSubmit();
   }
 }
+
+// The on-screen keyboard shrinks only the visual viewport, so anything pinned
+// to the bottom of the screen would sit under the keys. Lift it by the
+// overlap while it's mounted. Returns the cleanup.
+export function liftAboveKeyboard(el: HTMLElement): () => void {
+  const vv = window.visualViewport;
+  if (!vv) return () => {};
+  const lift = () => {
+    const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    el.style.transform = gap ? `translateY(${-gap}px)` : "";
+  };
+  lift();
+  vv.addEventListener("resize", lift);
+  vv.addEventListener("scroll", lift);
+  return () => {
+    vv.removeEventListener("resize", lift);
+    vv.removeEventListener("scroll", lift);
+    el.style.transform = "";
+  };
+}
