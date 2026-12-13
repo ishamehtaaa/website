@@ -267,28 +267,63 @@
     background: none;
     color: var(--muted);
   }
-  /* a popover, so it sits in the top layer: pinned under its "+ add" where
-     anchor positioning works, centred on screen where it doesn't */
+  /* a popover, so it sits in the top layer. Its list has a fixed height, so
+     results coming and going never resize it: a popover that changes size
+     re-runs its flip and jumps. Phones: a bottom sheet, lifted above the
+     keyboard (SettingsEditor.tsx). Desktop: pinned under its "+ add". */
   .pop {
-    width: 280px;
+    flex-direction: column;
     color: var(--fg);
     padding: var(--space-2);
     border: 1px solid var(--edge);
-    border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: 0 10px 30px var(--shadow);
+    overscroll-behavior: contain;
   }
-  @supports (anchor-name: --a) {
+  .pop:popover-open { display: flex; }
+  .plist {
+    display: flex;
+    flex-direction: column;
+    height: 280px;
+    min-height: 0;
+    flex: 0 1 auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin-top: 6px;
+  }
+  @media (max-width: 640px) {
     .pop {
-      position-anchor: var(--a);
-      inset: auto;
-      top: anchor(bottom);
-      left: anchor(left);
-      margin: 6px 0 0;
-      position-try-fallbacks: flip-block, flip-inline;
+      inset: auto 0 0 0;
+      width: auto;
+      max-width: none;
+      margin: 0;
+      /* never taller than what's left above the keyboard (svh ignores it) */
+      max-height: calc(100svh - 120px);
+      padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom));
+      border-width: 1px 0 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      box-shadow: 0 -10px 40px var(--shadow);
+    }
+    .pop::backdrop { background: var(--overlay); }
+    .plist { height: min(40svh, 300px); }
+    .plist button { padding: 10px var(--space-2); }
+  }
+  @media (min-width: 641px) {
+    .pop {
+      width: 280px;
+      border-radius: var(--radius-lg);
+    }
+    @supports (anchor-name: --a) {
+      .pop {
+        position-anchor: var(--a);
+        inset: auto;
+        top: anchor(bottom);
+        left: anchor(left);
+        margin: 6px 0 0;
+        position-try-fallbacks: flip-block, flip-inline;
+      }
     }
   }
-  .plist { display: flex; flex-direction: column; max-height: 280px; overflow: auto; margin-top: 6px; }
   .plist button {
     display: flex;
     align-items: baseline;
