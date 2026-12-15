@@ -88,6 +88,8 @@ export const moneyTransactions = sqliteTable(
     date: text("date").notNull(), // YYYY-MM-DD
     description: text("description").notNull(),
     amount: integer("amount").notNull(),
+    // hidden from my list and totals (still in a friend's report if shared)
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
   },
   t => [index("idx_money_tx_document").on(t.documentId), index("idx_money_tx_date").on(t.date)],
 );
@@ -96,6 +98,8 @@ export const moneyTransactions = sqliteTable(
 export const moneyFriends = sqliteTable("money_friends", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
+  // secret for their read-only report (/owed/<token>); null = no link
+  shareToken: text("share_token").unique(),
   createdAt: createdAt(),
 });
 

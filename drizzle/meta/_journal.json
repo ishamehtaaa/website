@@ -29,6 +29,13 @@
       "when": 1797377133313,
       "tag": "0003_money",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797378818097,
+      "tag": "0004_money_hide_and_reports",
+      "breakpoints": true
     }
   ]
 }

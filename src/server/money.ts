@@ -1,12 +1,15 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import type { MoneyFriend, MoneySplit, MoneyState, StatementRow } from "@/lib/types";
+import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ReportLine, StatementRow } from "@/lib/types";
+import { randomToken } from "./auth";
 import { HttpError, notFound, numberIn, requiredText } from "./http";
 
 // Money is owner-only (the routes check). Statements are parsed in the
 // browser (lib/statements.ts); the server gets their rows, checks them and
 // keeps them. Friends here are just names to split with.
+
+const friendFields = { id: t.moneyFriends.id, name: t.moneyFriends.name, shareToken: t.moneyFriends.shareToken };
 
 export function moneyState(): MoneyState {
   const db = getDb();
@@ -18,7 +21,7 @@ export function moneyState(): MoneyState {
       .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
       .all(),
     friends: db
-      .select({ id: t.moneyFriends.id, name: t.moneyFriends.name })
+      .select(friendFields)
       .from(t.moneyFriends)
       .orderBy(asc(sql`lower(${t.moneyFriends.name})`))
       .all(),
@@ -107,7 +110,7 @@ export function addFriend(body: Record<string, unknown>): MoneyFriend {
     .where(sql`lower(${t.moneyFriends.name}) = lower(${name})`)
     .get();
   if (same) throw new HttpError(409, `${same.name} is already a friend`);
-  return db.insert(t.moneyFriends).values({ name }).returning({ id: t.moneyFriends.id, name: t.moneyFriends.name }).get();
+  return db.insert(t.moneyFriends).values({ name }).returning(friendFields).get();
 }
 
 // A friend and every share of theirs, settled or not.
@@ -168,4 +171,54 @@ export function settleUp(friendId: number): MoneySplit[] {
     .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
     .run();
   return db.select().from(t.moneySplits).all();
+}
+
+// Hide a transaction from my list and totals, or bring it back.
+export function setHidden(id: number, body: Record<string, unknown>): MoneyTransaction {
+  if (typeof body.hidden !== "boolean") throw new HttpError(400, "hidden must be true or false");
+  const tx = getDb()
+    .update(t.moneyTransactions)
+    .set({ hidden: body.hidden })
+    .where(eq(t.moneyTransactions.id, id))
+    .returning()
+    .get();
+  if (!tx) throw notFound();
+  return tx;
+}
+
+// ---- a friend's report: a read-only page at /owed/<token> ----
+
+// A fresh link (any older one stops working), or null to stop sharing.
+export function setReportLink(friendId: number, on: boolean): string | null {
+  const token = on ? randomToken() : null;
+  const done = getDb()
+    .update(t.moneyFriends)
+    .set({ shareToken: token })
+    .where(eq(t.moneyFriends.id, friendId))
+    .returning({ id: t.moneyFriends.id })
+    .get();
+  if (!done) throw notFound();
+  return token;
+}
+
+// What the friend holding this link owes me and for what, newest first.
+// Hidden transactions are in it: hiding only tidies my own list.
+export function friendReport(token: string): FriendReport | null {
+  const db = getDb();
+  const friend = db.select().from(t.moneyFriends).where(eq(t.moneyFriends.shareToken, token)).get();
+  if (!friend) return null;
+  const lines: ReportLine[] = db
+    .select({
+      date: t.moneyTransactions.date,
+      description: t.moneyTransactions.description,
+      total: t.moneyTransactions.amount,
+      share: t.moneySplits.amount,
+      settledAt: t.moneySplits.settledAt,
+    })
+    .from(t.moneySplits)
+    .innerJoin(t.moneyTransactions, eq(t.moneyTransactions.id, t.moneySplits.transactionId))
+    .where(eq(t.moneySplits.friendId, friend.id))
+    .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
+    .all();
+  return { name: friend.name, open: lines.filter(l => !l.settledAt), settled: lines.filter(l => l.settledAt) };
 }
