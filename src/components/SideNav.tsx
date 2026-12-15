@@ -3,7 +3,8 @@ import { DEALS_HOST, requestHost, SITE, UTILS_HOST } from "@/server/hosts";
 import { SideNavDrawer, type NavLink } from "./SideNavDrawer";
 
 // The site menu, in the root layout so every page has it: the public pages
-// for everyone, then deals and utils for me and friends, then log in / out.
+// for everyone, then deals and utils for me and friends (and money, just me),
+// then log in / out.
 // Each page opens it with the ☰ in its <TopBar />.
 //
 // On deals. and utils. that subdomain's own page is its root; every other link
@@ -19,5 +20,6 @@ export async function SideNav() {
 
   const main = [link("home", "/"), link("scrapbook", "/scrapbook"), link("bookshelf", "/bookshelf")];
   const more = who ? [link("deals", "/flights"), link("utils", "/utils")] : [];
+  if (who === "owner") more.push(link("money", "/money"));
   return <SideNavDrawer main={main} more={more} who={who} sub={sub} />;
 }

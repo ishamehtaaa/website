@@ -1,0 +1,200 @@
+"use client";
+import { useState } from "react";
+import { Modal } from "@/components/Modal";
+import { amountText, formatMoney, parseAmount } from "@/lib/statements";
+import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
+
+// even: split equally between me and them. theirs: they owe all of it,
+// equally between them. custom: type each share.
+type Mode = "even" | "theirs" | "custom";
+
+// Equal shares in cents. With me in it, the odd cents are mine; without, they
+// go one each to the first friends so the shares add up exactly.
+function evenShares(amount: number, ids: number[], withMe: boolean): Map<number, number> {
+  const n = ids.length + (withMe ? 1 : 0);
+  const base = Math.trunc(amount / n);
+  let extra = withMe ? 0 : amount - base * n;
+  return new Map(
+    ids.map(id => {
+      const step = Math.sign(extra);
+      extra -= step;
+      return [id, base + step];
+    }),
+  );
+}
+
+const sameShares = (a: Map<number, number>, b: MoneySplit[]) => b.every(s => a.get(s.friendId) === s.amount);
+const toText = (cents: number) => (cents / 100).toFixed(2);
+
+// Who I split one transaction with, and what each of them owes me for it.
+export function ShareDialog({
+  tx,
+  friends,
+  shares,
+  onAddFriend,
+  onSave,
+  onCancel,
+}: {
+  tx: MoneyTransaction;
+  friends: MoneyFriend[];
+  shares: MoneySplit[];
+  onAddFriend: (name: string) => Promise<MoneyFriend | null>;
+  onSave: (shares: ShareInput[]) => void;
+  onCancel: () => void;
+}) {
+  const [picked, setPicked] = useState(() => shares.map(s => s.friendId));
+  const [mode, setMode] = useState<Mode>(() => {
+    const ids = shares.map(s => s.friendId);
+    if (!ids.length || sameShares(evenShares(tx.amount, ids, true), shares)) return "even";
+    return sameShares(evenShares(tx.amount, ids, false), shares) ? "theirs" : "custom";
+  });
+  const [custom, setCustom] = useState<Record<number, string>>(() =>
+    Object.fromEntries(shares.map(s => [s.friendId, toText(s.amount)])),
+  );
+  const [newName, setNewName] = useState("");
+  const [error, setError] = useState("");
+
+  const computed: Map<number, number | null> =
+    mode === "custom"
+      ? new Map(picked.map(id => [id, parseAmount(custom[id] ?? "")]))
+      : picked.length
+        ? evenShares(tx.amount, picked, mode === "even")
+        : new Map();
+  const theirs = [...computed.values()].reduce<number>((n, v) => n + (v ?? 0), 0);
+
+  function toggle(id: number) {
+    setError("");
+    setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+  }
+
+  function switchMode(next: Mode) {
+    // custom starts from whatever the shares were just now
+    if (next === "custom") setCustom(Object.fromEntries([...computed].map(([id, c]) => [id, c === null ? "" : toText(c)])));
+    setMode(next);
+  }
+
+  async function add() {
+    const name = newName.trim();
+    if (!name) return;
+    const friend = await onAddFriend(name);
+    if (!friend) return;
+    setNewName("");
+    setPicked(p => [...p, friend.id]);
+  }
+
+  function save() {
+    const out: ShareInput[] = [];
+    for (const id of picked) {
+      const amount = computed.get(id);
+      if (!amount) return setError(`give ${friends.find(f => f.id === id)?.name ?? "them"} a share, or untick them`);
+      out.push({ friendId: id, amount });
+    }
+    onSave(out);
+  }
+
+  return (
+    <Modal
+      title={tx.description}
+      onSubmit={save}
+      onCancel={onCancel}
+      actions={
+        <>
+          {shares.length > 0 && (
+            <button type="button" className="btn mn-unshare" onClick={() => onSave([])}>
+              not shared
+            </button>
+          )}
+          <button type="button" className="btn" onClick={onCancel}>
+            cancel
+          </button>
+          <button type="submit" className="btn primary">
+            save
+          </button>
+        </>
+      }
+    >
+      <div className="mn-share">
+        <p className="mn-share-sub">
+          {tx.date} · <b>{amountText(tx.amount)}</b>
+        </p>
+
+        {friends.length > 0 && (
+          <ul className="mn-pick">
+            {friends.map(f => {
+              const on = picked.includes(f.id);
+              const share = computed.get(f.id);
+              return (
+                <li key={f.id}>
+                  <label className="check">
+                    <input type="checkbox" checked={on} onChange={() => toggle(f.id)} />
+                    {f.name}
+                  </label>
+                  {on &&
+                    (mode === "custom" ? (
+                      <input
+                        className="input mn-share-amt"
+                        inputMode="decimal"
+                        aria-label={`${f.name}'s share`}
+                        placeholder="0.00"
+                        value={custom[f.id] ?? ""}
+                        onChange={e => setCustom(c => ({ ...c, [f.id]: e.target.value }))}
+                      />
+                    ) : (
+                      <span className="mn-share-amt">{share ? formatMoney(share) : ""}</span>
+                    ))}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div className="mn-newfriend">
+          <input
+            className="input"
+            placeholder={friends.length ? "someone new" : "who did you split it with?"}
+            value={newName}
+            onChange={e => setNewName(e.target.value)}
+            onKeyDown={e => {
+              // Enter here adds the friend; it doesn't save the dialog
+              if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+          <button type="button" className="btn" onClick={add} disabled={!newName.trim()}>
+            add
+          </button>
+        </div>
+
+        {picked.length > 0 && (
+          <>
+            <nav className="tabs" aria-label="how">
+              {(
+                [
+                  ["even", "split with me"],
+                  ["theirs", picked.length > 1 ? "theirs, split" : "all theirs"],
+                  ["custom", "custom"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`tab${mode === k ? " active" : ""}`}
+                  aria-pressed={mode === k}
+                  onClick={() => switchMode(k)}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <p className="note">
+              they owe {formatMoney(theirs)} · your share {formatMoney(tx.amount - theirs)}
+            </p>
+          </>
+        )}
+        {error && <p className="mn-error">{error}</p>}
+      </div>
+    </Modal>
+  );
+}

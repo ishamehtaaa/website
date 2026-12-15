@@ -1,6 +1,6 @@
 # isha's house
 
-ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, and a bookshelf reading log.
+ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, a bookshelf reading log, and a private page for splitting expenses with friends.
 
 Next.js (App Router) + React + TypeScript, with SQLite through Drizzle. One server process, one database file.
 
@@ -74,6 +74,17 @@ The bookshelf installs as a home-screen app ("notes"). On Android, sharing a lin
 Tools for you and friends at `/utils`, also served at the root of `utils.ishamehta.ca`.
 
 - **speed** (`/speed`): speeds a video up (or down) to any speed, or to a target length. It works entirely in the browser, so the video never leaves the device. It makes an MP4 Instagram accepts: H.264 at 30 fps, at most 1920 × 1080, a silent AAC track, upright, SDR. On iPhone, **save or share** opens the share sheet, where you can pick Save Video or Instagram.
+
+## Money
+
+`/money` is just for you (log in; friends never see it or its menu link). Add a bank or credit card statement with **+ statement**:
+- **CSV** exports from any bank. It guesses which column is the date, description and amount (or separate money out / in columns). Open **columns** in the dialog to fix a wrong guess. Check the preview's spent / in totals: if they look swapped, tick or untick **spending is negative in this file**.
+- **OFX / QFX** files need no setup.
+- **PDF** statements can't be read yet.
+
+The file is read in your browser; only its transactions are saved. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe.
+
+Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back. Friends here are only names, separate from the friend link.
 
 ## Layout
 
