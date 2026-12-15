@@ -16,7 +16,8 @@
   .count { color: var(--faint); font-size: var(--text-sm); margin-top: var(--space-2); }
 
   /* ---- guestbook notepad (paper colours stay literal) ----
-     phone: flows under the page. desktop: pinned to the corner, tilted. */
+     phone: flows under the page. desktop: pinned to the corner, tilted,
+     and straightens up while you're using it (tilted text reads blurry). */
   .guestbook {
     margin: var(--space-4);
     background: #fdf8e4;
@@ -27,16 +28,26 @@
     overflow: hidden;
     @media (min-width: 641px) {
       position: fixed;
-      bottom: var(--space-6);
-      right: var(--space-6);
-      width: 220px;
+      bottom: calc(var(--space-6) + var(--safe-bottom));
+      right: calc(var(--space-6) + var(--safe-right));
+      width: 248px;
       margin: 0;
       font-size: var(--text-sm);
       transform: rotate(1.5deg);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      &:focus-within { transform: none; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
+      @media (hover: hover) {
+        &:hover { transform: none; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
+      }
+      @media (prefers-reduced-motion: reduce) { transition: none; }
     }
   }
 
   .guestbook h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
     margin: 0;
     padding: var(--space-3) 14px;
     font-size: var(--text-touch);
@@ -47,6 +58,12 @@
       padding: var(--space-2) var(--space-3);
       font-size: var(--text-sm);
     }
+  }
+  .gb-total {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: #6b5714;
+    @media (min-width: 641px) { font-size: var(--text-2xs); }
   }
 
   .gb-form {
@@ -71,39 +88,60 @@
     color: #2b2b2b;
     padding: var(--space-2) var(--space-1);
     resize: none;
+    transition: border-color 0.15s ease;
     @media (min-width: 641px) {
       font-size: inherit;
       padding: var(--space-1) 2px;
     }
   }
   .gb-form input::placeholder,
-  .gb-form textarea::placeholder { color: #a39a78; }
+  .gb-form textarea::placeholder { color: #978d68; }
   .gb-form input:focus,
-  .gb-form textarea:focus { outline: none; border-bottom-color: #f4c95d; }
+  .gb-form textarea:focus { outline: none; border-bottom: 1px solid #c99a1e; }
 
+  /* grows with the note (where supported), then scrolls */
   .gb-form textarea {
+    field-sizing: content;
+    line-height: 1.4;
     min-height: 56px;
-    @media (min-width: 641px) { min-height: 40px; }
+    max-height: 200px;
+    @media (min-width: 641px) { min-height: 44px; max-height: 140px; }
+  }
+
+  .gb-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .gb-form button {
-    align-self: flex-end;
+    flex: none;
     font: inherit;
+    font-weight: 600;
     border: none;
     background: #3a2f0b;
     color: #fdf8e4;
     padding: var(--space-2) 18px;
     border-radius: 3px;
     cursor: pointer;
-    @media (min-width: 641px) { padding: 3px var(--space-3); }
+    transition: background 0.15s ease, transform 0.1s ease;
+    @media (min-width: 641px) { padding: var(--space-1) var(--space-3); }
+    @media (hover: hover) { &:hover:not(:disabled) { background: #5a4812; } }
+    &:active:not(:disabled) { transform: scale(0.96); }
+    &:focus-visible { outline: 2px solid #c99a1e; outline-offset: 2px; }
+    &:disabled { opacity: 0.6; cursor: default; }
   }
 
   .gb-status {
+    min-width: 0;
     font-size: var(--text-base);
-    color: #a08a3a;
-    min-height: 12px;
+    color: #6b5714;
     @media (min-width: 641px) { font-size: var(--text-2xs); }
+    &[data-tone="error"] { color: #b3412e; }
   }
+  .gb-left { color: #85702a; }
+  .gb-left.full { color: #b3412e; }
 
   .gb-entries {
     list-style: none;
@@ -113,46 +151,81 @@
        thumb). desktop pins the notepad, so it scrolls inside. */
     @media (min-width: 641px) {
       padding: var(--space-1) var(--space-3) var(--space-3);
-      max-height: 40svh;
+      max-height: min(40svh, 360px);
       overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: #d8cfa6 transparent;
     }
   }
 
   .gb-entries li {
-    position: relative;
-    padding: 6px 0;
+    padding: var(--space-2) 0;
     border-top: 1px dashed #d8cfa6;
+    @media (min-width: 641px) { padding: 6px 0; }
   }
-  /* owner-only spam removal; a second tap confirms */
-  .gb-entries .gb-del {
-    position: absolute;
-    top: 4px;
-    right: 0;
-    font: inherit;
-    font-size: var(--text-xs);
-    cursor: pointer;
-    background: transparent;
-    color: #a08a3a;
-    border: none;
-    padding: 2px var(--space-1);
+  .gb-entries li.fresh {
+    animation: gb-fresh 1.6s ease-out;
+    @media (prefers-reduced-motion: reduce) { animation: none; }
   }
-  .gb-entries .gb-del.armed { color: #b3412e; font-weight: 600; }
-  .gb-entries strong {
+  .gb-entries .gb-empty {
+    color: #85702a;
+    font-style: italic;
+    text-align: center;
+    padding: var(--space-3) 0;
+  }
+
+  .gb-meta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .gb-meta strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--text-md);
-    @media (min-width: 641px) { font-size: var(--text-xs); }
+    @media (min-width: 641px) { font-size: var(--text-sm); }
   }
-  .gb-entries time {
-    color: #a08a3a;
-    font-size: var(--text-base);
-    margin-left: var(--space-1);
+  .gb-meta time {
+    flex: none;
+    color: #85702a;
+    font-size: var(--text-sm);
     @media (min-width: 641px) { font-size: var(--text-2xs); }
   }
+  /* owner-only spam removal; a second tap confirms */
+  .gb-meta .gb-del {
+    flex: none;
+    margin-left: auto;
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: 1;
+    cursor: pointer;
+    background: transparent;
+    color: #85702a;
+    border: none;
+    border-radius: 3px;
+    padding: var(--space-1) 6px;
+    @media (min-width: 641px) { font-size: var(--text-xs); padding: 2px var(--space-1); }
+    @media (hover: hover) { &:hover { color: #b3412e; } }
+    &:focus-visible { outline: 2px solid #c99a1e; outline-offset: 1px; }
+  }
+  .gb-meta .gb-del.armed { color: #fdf8e4; background: #b3412e; font-weight: 600; }
+
   .gb-entries p {
     margin: 2px 0 0;
-    line-height: 1.4;
+    line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: var(--text-md);
     @media (min-width: 641px) { font-size: var(--text-sm); }
   }
+}
+
+/* a just-signed note glows highlighter-yellow, then fades back to paper */
+@keyframes gb-fresh {
+  from { background: #f8e3a1; }
+  to   { background: transparent; }
 }
