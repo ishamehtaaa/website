@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ReportLine, StatementRow } from "@/lib/types";
+import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, StatementRow } from "@/lib/types";
+import { friendSafe, type SourceField } from "@/lib/statements";
 import { randomToken } from "./auth";
 import { HttpError, notFound, numberIn, requiredText } from "./http";
 
@@ -42,7 +43,24 @@ function statementRow(v: unknown): StatementRow {
   const r = v as Record<string, unknown>;
   const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
   if (!date || Number.isNaN(Date.parse(date))) throw new HttpError(400, "bad date in a row");
-  return { date, description: requiredText(r.description, 300, "description"), amount: cents(r.amount, "amount") };
+  return {
+    date,
+    description: requiredText(r.description, 300, "description"),
+    amount: cents(r.amount, "amount"),
+    source: sourceFields(r.source),
+  };
+}
+
+// a statement line: at most 50 [field, value] pairs of short text
+function sourceFields(v: unknown): SourceField[] | undefined {
+  if (v == null) return undefined;
+  if (!Array.isArray(v) || v.length > 50) throw new HttpError(400, "bad statement line");
+  return v.map(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(x => typeof x === "string")) {
+      throw new HttpError(400, "bad statement line");
+    }
+    return [pair[0].slice(0, 100), pair[1].slice(0, 500)];
+  });
 }
 
 const rowKey = (r: StatementRow) => `${r.date}|${r.amount}|${r.description}`;
@@ -50,7 +68,8 @@ const rowKey = (r: StatementRow) => `${r.date}|${r.amount}|${r.description}`;
 // Keep a statement's rows. Statements overlap (this month's export repeats
 // last month's tail), so rows already stored are skipped. By count, not by
 // kind: two identical coffees on one day are two rows, and a file that has
-// both still adds the second.
+// both still adds the second. A row already stored without its statement
+// line (from before lines were kept) gets it from the new file.
 export function importStatement(body: Record<string, unknown>) {
   const name = requiredText(body.name, 120, "name");
   if (!Array.isArray(body.rows) || !body.rows.length) throw new HttpError(400, "no transactions in that file");
@@ -59,20 +78,32 @@ export function importStatement(body: Record<string, unknown>) {
 
   const db = getDb();
   return db.transaction(tx => {
-    const have = new Map<string, number>();
+    const have = new Map<string, { id: number; bare: boolean }[]>();
     for (const r of tx
-      .select({ date: t.moneyTransactions.date, description: t.moneyTransactions.description, amount: t.moneyTransactions.amount })
+      .select({
+        id: t.moneyTransactions.id,
+        date: t.moneyTransactions.date,
+        description: t.moneyTransactions.description,
+        amount: t.moneyTransactions.amount,
+        bare: sql<number>`${t.moneyTransactions.source} is null`,
+      })
       .from(t.moneyTransactions)
       .all()) {
-      have.set(rowKey(r), (have.get(rowKey(r)) ?? 0) + 1);
+      const k = rowKey(r);
+      have.set(k, [...(have.get(k) ?? []), { id: r.id, bare: !!r.bare }]);
     }
-    const fresh = rows.filter(r => {
-      const n = have.get(rowKey(r)) ?? 0;
-      if (n) have.set(rowKey(r), n - 1);
-      return !n;
-    });
+    const fresh: StatementRow[] = [];
+    let filled = 0;
+    for (const r of rows) {
+      const match = have.get(rowKey(r))?.shift();
+      if (!match) fresh.push(r);
+      else if (match.bare && r.source?.length) {
+        tx.update(t.moneyTransactions).set({ source: r.source }).where(eq(t.moneyTransactions.id, match.id)).run();
+        filled++;
+      }
+    }
     const skipped = rows.length - fresh.length;
-    if (!fresh.length) return { added: 0, skipped };
+    if (!fresh.length) return { added: 0, skipped, filled };
 
     const doc = tx.insert(t.moneyDocuments).values({ name }).returning().get();
     for (let i = 0; i < fresh.length; i += 500) {
@@ -80,7 +111,7 @@ export function importStatement(body: Record<string, unknown>) {
         .values(fresh.slice(i, i + 500).map(r => ({ ...r, documentId: doc.id })))
         .run();
     }
-    return { added: fresh.length, skipped };
+    return { added: fresh.length, skipped, filled };
   });
 }
 
@@ -207,18 +238,21 @@ export function friendReport(token: string): FriendReport | null {
   const db = getDb();
   const friend = db.select().from(t.moneyFriends).where(eq(t.moneyFriends.shareToken, token)).get();
   if (!friend) return null;
-  const lines: ReportLine[] = db
+  const lines = db
     .select({
       date: t.moneyTransactions.date,
       description: t.moneyTransactions.description,
       total: t.moneyTransactions.amount,
       share: t.moneySplits.amount,
       settledAt: t.moneySplits.settledAt,
+      source: t.moneyTransactions.source,
     })
     .from(t.moneySplits)
     .innerJoin(t.moneyTransactions, eq(t.moneyTransactions.id, t.moneySplits.transactionId))
     .where(eq(t.moneySplits.friendId, friend.id))
     .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
     .all();
-  return { name: friend.name, open: lines.filter(l => !l.settledAt), settled: lines.filter(l => l.settledAt) };
+  // only what a friend may see of each statement line leaves the server
+  const safe = lines.map(({ source, ...l }) => ({ ...l, record: friendSafe(source) }));
+  return { name: friend.name, open: safe.filter(l => !l.settledAt), settled: safe.filter(l => l.settledAt) };
 }

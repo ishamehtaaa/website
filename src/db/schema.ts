@@ -88,6 +88,8 @@ export const moneyTransactions = sqliteTable(
     date: text("date").notNull(), // YYYY-MM-DD
     description: text("description").notNull(),
     amount: integer("amount").notNull(),
+    // the statement's own line for it: [field, value] pairs, as the bank wrote them
+    source: text("source", { mode: "json" }).$type<[string, string][]>(),
     // hidden from my list and totals (still in a friend's report if shared)
     hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
   },

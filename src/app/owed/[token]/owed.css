@@ -5,29 +5,31 @@
   .ow-head b { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
   .ow-section { margin-top: var(--space-6); }
 
-  .ow-lines { width: 100%; border-collapse: collapse; }
-  .ow-lines th {
-    text-align: left;
-    font-weight: 400;
+  .ow-lines { list-style: none; margin: 0; padding: 0; }
+  .ow-lines > li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+  .ow-lines > li.ow-legend {
+    padding: 0 0 var(--space-2);
+    border: none;
+    text-align: right;
     font-size: var(--text-xs);
     color: var(--faint);
-    padding: 0 var(--space-3) var(--space-2) 0;
   }
-  .ow-lines td {
-    padding: var(--space-3) var(--space-3) var(--space-3) 0;
-    border-top: 1px solid var(--line);
-    vertical-align: baseline;
-    overflow-wrap: anywhere;
-    @media (min-width: 641px) { padding-block: var(--space-2); }
+  .ow-line {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: baseline;
+    gap: var(--space-3);
   }
-  .ow-lines :is(th, td):last-child { padding-right: 0; }
-  .ow-lines .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .ow-lines td.num:last-child { color: var(--strong); font-weight: 500; }
-  .ow-date { color: var(--faint); white-space: nowrap; font-size: var(--text-sm); }
-  .ow-total { color: var(--muted); }
-  /* phones: the date sits small, and the total column goes */
+  .ow-date { color: var(--faint); white-space: nowrap; font-size: var(--text-sm); min-width: 6.5em; }
+  .ow-what { min-width: 0; overflow-wrap: anywhere; }
+  .ow-of { display: block; color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .ow-share { color: var(--strong); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* the record lines up under the description */
+  .ow-lines .stmt-record { margin: var(--space-2) 0 0 calc(6.5em + var(--space-3)); }
   @media (max-width: 640px) {
-    .ow-lines :is(th, td):nth-child(3) { display: none; }
+    .ow-line { grid-template-columns: 1fr auto; }
+    .ow-date { grid-column: 1 / -1; min-width: 0; }
+    .ow-lines .stmt-record { margin-left: 0; }
   }
 
   .ow-settled summary { cursor: pointer; list-style-position: inside; }

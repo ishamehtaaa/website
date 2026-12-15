@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { amountText, formatMoney, parseAmount } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
+import { StatementRecord } from "./StatementRecord";
 
 // even: split equally between me and them. theirs: they owe all of it,
 // equally between them. custom: type each share.
@@ -202,6 +203,7 @@ export function ShareDialog({
           </>
         )}
         {error && <p className="mn-error">{error}</p>}
+        <StatementRecord fields={tx.source} />
       </div>
     </Modal>
   );

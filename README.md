@@ -82,11 +82,11 @@ Tools for you and friends at `/utils`, also served at the root of `utils.ishameh
 - **OFX / QFX** files need no setup.
 - **PDF** statements can't be read yet.
 
-The file is read in your browser; only its transactions are saved. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe.
+The file is read in your browser; only its transactions are saved, each with its line from the statement (tap a transaction to see it). Adding a file again fills in that line for transactions added before lines were kept, splits and all. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe.
 
 Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back. Friends here are only names, separate from the friend link.
 
-**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. It keeps itself up to date, so send it once. **new link** turns the old one off; **stop sharing** turns it off entirely.
+**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off; **stop sharing** turns it off entirely.
 
 **hide** (in a transaction) takes it out of your list and monthly totals, e.g. transfers between your own accounts. Hidden things live under the **hidden** tab, where you can unhide them. A hidden charge you split still shows in that friend's report and still counts toward what they owe.
 

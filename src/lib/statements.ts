@@ -6,7 +6,15 @@
 // Amounts are integer cents, positive = money spent, negative = money in
 // (refunds, payments, pay).
 
-export type StatementRow = { date: string; description: string; amount: number };
+// source: the statement's own line for it, field by field, as the bank wrote it
+export type SourceField = [field: string, value: string];
+export type StatementRow = { date: string; description: string; amount: number; source?: SourceField[] };
+
+// The parts of a statement line a friend may see in their report: not account
+// numbers, emails, ids, running balances, or my own notes and tags.
+const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|fitid|balance|notes?$|tags?$/i;
+export const friendSafe = (source: SourceField[] | null | undefined): SourceField[] =>
+  (source ?? []).filter(([k]) => !PRIVATE_FIELD.test(k));
 
 // ---- money as text ----
 
@@ -208,7 +216,11 @@ export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[
       .join(" · ")
       .replace(/\s+/g, " ") || (m.fallback === null ? "" : (r[m.fallback]?.trim() ?? ""));
     if (!date || amount === null || amount === 0) skipped++;
-    else rows.push({ date, description: description || "(no description)", amount });
+    else {
+      const names = columnNames(table, m);
+      const source = r.map((v, i): SourceField => [names[i] ?? `column ${i + 1}`, v.trim()]).filter(([, v]) => v);
+      rows.push({ date, description: description || "(no description)", amount, source });
+    }
   }
   return { rows, skipped };
 }
@@ -232,7 +244,12 @@ export function parseOfx(text: string): { rows: StatementRow[]; skipped: number 
     const memo = entities(tag("MEMO"));
     const description = [name, memo && memo !== name ? memo : ""].filter(Boolean).join(" · ");
     if (!date || amount === null || amount === 0) skipped++;
-    else rows.push({ date, description: description || "(no description)", amount: -amount });
+    else {
+      const source = [...block.matchAll(/<([A-Z0-9.]+)>\s*([^<\r\n]+)/gi)]
+        .filter(x => !/^(STMTTRN|\/)/i.test(x[1]))
+        .map((x): SourceField => [x[1].toUpperCase(), entities(x[2].trim())]);
+      rows.push({ date, description: description || "(no description)", amount: -amount, source });
+    }
   }
   return { rows, skipped };
 }

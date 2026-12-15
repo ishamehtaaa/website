@@ -1,0 +1,22 @@
+/* a statement line, field by field (StatementRecord.tsx): on /money and in a
+   friend's report (/owed/…) */
+
+.stmt-record {
+  font-size: var(--text-sm);
+  summary { cursor: pointer; color: var(--muted); width: fit-content; }
+  @media (hover: hover) {
+    summary:hover { color: var(--strong); }
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3);
+    background: var(--hover);
+    border-radius: var(--radius-md);
+  }
+  dl > div { display: contents; }
+  dt { color: var(--faint); white-space: nowrap; }
+  dd { margin: 0; color: var(--fg); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+}
