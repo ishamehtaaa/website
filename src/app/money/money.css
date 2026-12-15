@@ -86,6 +86,7 @@
   .mn-who { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
   .mn-amt { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--strong); }
   .mn-amt.in { color: var(--positive); }
+  .mn-hidden { margin-left: var(--space-2); }
   .mn-more { margin-bottom: var(--space-6); }
 
   /* ---- statements ---- */
@@ -113,7 +114,9 @@
   .mn-share-amt { font-variant-numeric: tabular-nums; color: var(--accent); }
   input.mn-share-amt { width: 7.5em; text-align: right; color: var(--fg); }
   .mn-newfriend { display: flex; gap: var(--space-2); }
-  .mn-unshare { margin-right: auto; }
+  /* hide / not shared sit apart from cancel and save */
+  .mn-dialog-start { display: flex; gap: var(--space-2); margin-right: auto; }
+  .mn-report-open { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--muted); }
 
   /* the upload dialog is wider on desktop, for the preview */
   .modal:has(.mn-upload) {

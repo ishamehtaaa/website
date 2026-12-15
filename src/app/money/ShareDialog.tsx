@@ -33,6 +33,7 @@ export function ShareDialog({
   shares,
   onAddFriend,
   onSave,
+  onHide,
   onCancel,
 }: {
   tx: MoneyTransaction;
@@ -40,6 +41,8 @@ export function ShareDialog({
   shares: MoneySplit[];
   onAddFriend: (name: string) => Promise<MoneyFriend | null>;
   onSave: (shares: ShareInput[]) => void;
+  // hide it from my list and totals, or bring it back
+  onHide: (hidden: boolean) => void;
   onCancel: () => void;
 }) {
   const [picked, setPicked] = useState(() => shares.map(s => s.friendId));
@@ -99,11 +102,16 @@ export function ShareDialog({
       onCancel={onCancel}
       actions={
         <>
-          {shares.length > 0 && (
-            <button type="button" className="btn mn-unshare" onClick={() => onSave([])}>
-              not shared
+          <span className="mn-dialog-start">
+            <button type="button" className="btn" onClick={() => onHide(!tx.hidden)}>
+              {tx.hidden ? "unhide" : "hide"}
             </button>
-          )}
+            {shares.length > 0 && (
+              <button type="button" className="btn" onClick={() => onSave([])}>
+                not shared
+              </button>
+            )}
+          </span>
           <button type="button" className="btn" onClick={onCancel}>
             cancel
           </button>

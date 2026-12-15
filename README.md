@@ -86,6 +86,10 @@ The file is read in your browser; only its transactions are saved. Statements ca
 
 Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back. Friends here are only names, separate from the friend link.
 
+**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. It keeps itself up to date, so send it once. **new link** turns the old one off; **stop sharing** turns it off entirely.
+
+**hide** (in a transaction) takes it out of your list and monthly totals, e.g. transfers between your own accounts. Hidden things live under the **hidden** tab, where you can unhide them. A hidden charge you split still shows in that friend's report and still counts toward what they owe.
+
 ## Layout
 
 ```

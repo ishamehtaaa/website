@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { flash } from "@/components/Flash";
-import { useDialogs } from "@/components/Modal";
+import { Field, Modal, useDialogs } from "@/components/Modal";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
 import { amountText, formatMoney } from "@/lib/statements";
@@ -9,7 +9,9 @@ import type { MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ShareInput,
 import { ShareDialog } from "./ShareDialog";
 import { UploadDialog } from "./UploadDialog";
 
-type Show = "all" | "shared" | "unshared";
+// hidden: only what I've hidden. The others leave hidden things out, except
+// in one friend's view, which shows everything split with them.
+type Show = "all" | "shared" | "unshared" | "hidden";
 type Open = { kind: "upload" } | { kind: "share"; id: number } | null;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -25,7 +27,7 @@ export function Money({ initial }: { initial: MoneyState }) {
   const [friendId, setFriendId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const { dialog, confirm } = useDialogs();
+  const { dialog, ask, confirm } = useDialogs();
 
   const { transactions, friends, documents, splits } = state;
 
@@ -50,6 +52,7 @@ export function Money({ initial }: { initial: MoneyState }) {
   const q = query.trim().toLowerCase();
   const list = transactions.filter(tx => {
     const shares = sharesOf.get(tx.id);
+    if (show === "hidden" ? !tx.hidden : tx.hidden && friendId === null) return false;
     if (show === "shared" && !shares) return false;
     if (show === "unshared" && shares) return false;
     if (friendId !== null && !shares?.some(s => s.friendId === friendId)) return false;
@@ -66,18 +69,21 @@ export function Money({ initial }: { initial: MoneyState }) {
   // totals over the whole filtered month, not just the rows drawn so far
   const monthTotals = new Map<string, { spent: number; mine: number }>();
   for (const tx of list) {
-    if (tx.amount <= 0) continue;
+    if (tx.amount <= 0 || (tx.hidden && show !== "hidden")) continue;
     const ym = tx.date.slice(0, 7);
     const theirs = (sharesOf.get(tx.id) ?? []).reduce((n, s) => n + s.amount, 0);
     const o = monthTotals.get(ym) ?? { spent: 0, mine: 0 };
     monthTotals.set(ym, { spent: o.spent + tx.amount, mine: o.mine + tx.amount - theirs });
   }
 
+  const visible = transactions.filter(tx => !tx.hidden);
   const counts = {
-    all: transactions.length,
-    shared: transactions.filter(tx => sharesOf.has(tx.id)).length,
-    unshared: transactions.filter(tx => !sharesOf.has(tx.id)).length,
+    all: visible.length,
+    shared: visible.filter(tx => sharesOf.has(tx.id)).length,
+    unshared: visible.filter(tx => !sharesOf.has(tx.id)).length,
+    hidden: transactions.length - visible.length,
   };
+  const tabs = (["all", "shared", "unshared", "hidden"] as const).filter(k => k !== "hidden" || counts.hidden || show === "hidden");
 
   // ---- changes ----
 
@@ -119,6 +125,79 @@ export function Money({ initial }: { initial: MoneyState }) {
       setOpen(null);
     } catch (err) {
       flash(errorMessage(err, "couldn't save that"));
+    }
+  }
+
+  async function setHidden(tx: MoneyTransaction, hidden: boolean) {
+    try {
+      const fresh = await api<MoneyTransaction>(`/api/money/transactions/${tx.id}/hidden`, { method: "PUT", body: { hidden } });
+      setState(s => ({ ...s, transactions: s.transactions.map(x => (x.id === tx.id ? fresh : x)) }));
+      setOpen(null);
+      flash(hidden ? "hidden: it's under the hidden tab now" : "it's back");
+    } catch (err) {
+      flash(errorMessage(err, "couldn't change that"));
+    }
+  }
+
+  const setToken = (id: number, shareToken: string | null) =>
+    setState(s => ({ ...s, friends: s.friends.map(f => (f.id === id ? { ...f, shareToken } : f)) }));
+
+  // A friend's read-only report: what they owe and for what, always current.
+  // Showing the link again doesn't change it; "new link" turns the old one off.
+  async function showReport(f: MoneyFriend, fresh = false) {
+    let token = fresh ? null : f.shareToken;
+    try {
+      if (!token) {
+        token = (await api<{ shareToken: string }>(`/api/money/friends/${f.id}/report`, { method: "POST" })).shareToken;
+        setToken(f.id, token);
+      }
+    } catch (err) {
+      return flash(errorMessage(err, "couldn't make a link"));
+    }
+    const url = `${window.location.origin}/owed/${token}`;
+    navigator.clipboard?.writeText(url).then(
+      () => flash("link copied"),
+      () => {},
+    );
+
+    const choice = await ask<"done" | "rotate" | "stop">(done => (
+      <Modal
+        title={`${f.name}'s report`}
+        onCancel={() => done(null)}
+        onSubmit={() => done("done")}
+        actions={
+          <>
+            <button type="button" className="btn" onClick={() => done("stop")}>
+              stop sharing
+            </button>
+            <button type="button" className="btn" onClick={() => done("rotate")}>
+              new link
+            </button>
+            <button type="submit" className="btn primary">
+              done
+            </button>
+          </>
+        }
+      >
+        <Field label={`send this to ${f.name}: what they owe you and for what (and what they've paid back)`}>
+          <input readOnly value={url} onFocus={e => e.currentTarget.select()} />
+        </Field>
+        <p className="mn-report-open">
+          <a className="textlink" href={url} target="_blank" rel="noreferrer">
+            see what they'll see
+          </a>
+        </p>
+      </Modal>
+    ));
+
+    try {
+      if (choice === "rotate") showReport(f, true);
+      else if (choice === "stop") {
+        setToken(f.id, (await api<{ shareToken: null }>(`/api/money/friends/${f.id}/report`, { method: "DELETE" })).shareToken);
+        flash("that link is off");
+      }
+    } catch (err) {
+      flash(errorMessage(err, "couldn't change the link"));
     }
   }
 
@@ -212,6 +291,9 @@ export function Money({ initial }: { initial: MoneyState }) {
                     settle up
                   </button>
                 )}
+                <button type="button" className="btn" onClick={() => showReport(picked)}>
+                  report
+                </button>
                 <button type="button" className="btn" onClick={() => removeFriend(picked)}>
                   remove
                 </button>
@@ -221,7 +303,7 @@ export function Money({ initial }: { initial: MoneyState }) {
 
           <div className="mn-controls">
             <nav className="tabs" aria-label="show">
-              {(["all", "shared", "unshared"] as const).map(k => (
+              {tabs.map(k => (
                 <button
                   key={k}
                   type="button"
@@ -267,6 +349,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                         <span className="mn-date">{dayLabel(tx.date)}</span>
                         <span className="mn-desc">
                           {tx.description}
+                          {tx.hidden && show !== "hidden" && <span className="chip mn-hidden">hidden</span>}
                           {sharesOf.has(tx.id) && (
                             <span className="mn-who">
                               {sharesOf.get(tx.id)!.map(s => (
@@ -319,6 +402,7 @@ export function Money({ initial }: { initial: MoneyState }) {
           shares={sharesOf.get(sharing.id) ?? []}
           onAddFriend={addFriend}
           onSave={shares => saveShares(sharing.id, shares)}
+          onHide={hidden => setHidden(sharing, hidden)}
           onCancel={() => setOpen(null)}
         />
       )}

@@ -1,0 +1,35 @@
+/* a friend's report (from /money): what they owe and for what */
+
+.owed-page {
+  .ow-head { font-size: var(--text-xl); color: var(--fg); margin-bottom: var(--space-1); }
+  .ow-head b { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ow-section { margin-top: var(--space-6); }
+
+  .ow-lines { width: 100%; border-collapse: collapse; }
+  .ow-lines th {
+    text-align: left;
+    font-weight: 400;
+    font-size: var(--text-xs);
+    color: var(--faint);
+    padding: 0 var(--space-3) var(--space-2) 0;
+  }
+  .ow-lines td {
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+    border-top: 1px solid var(--line);
+    vertical-align: baseline;
+    overflow-wrap: anywhere;
+    @media (min-width: 641px) { padding-block: var(--space-2); }
+  }
+  .ow-lines :is(th, td):last-child { padding-right: 0; }
+  .ow-lines .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ow-lines td.num:last-child { color: var(--strong); font-weight: 500; }
+  .ow-date { color: var(--faint); white-space: nowrap; font-size: var(--text-sm); }
+  .ow-total { color: var(--muted); }
+  /* phones: the date sits small, and the total column goes */
+  @media (max-width: 640px) {
+    .ow-lines :is(th, td):nth-child(3) { display: none; }
+  }
+
+  .ow-settled summary { cursor: pointer; list-style-position: inside; }
+  .ow-settled .ow-lines { opacity: 0.75; }
+}

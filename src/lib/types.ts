@@ -53,3 +53,7 @@ export type MoneyState = {
 };
 // a share as the split dialog sends it
 export type ShareInput = { friendId: number; amount: number };
+
+// a friend's read-only report: what they owe me, and for what
+export type ReportLine = { date: string; description: string; total: number; share: number; settledAt: string | null };
+export type FriendReport = { name: string; open: ReportLine[]; settled: ReportLine[] };
