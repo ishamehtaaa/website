@@ -109,11 +109,13 @@ export function parseCsv(text: string): string[][] {
 // Which column is which. amount is one signed column; debit/credit are a
 // pair (money out / money in) instead. chargesNegative: in the amount column,
 // spending is written negative (bank accounts) rather than positive (most
-// credit cards).
+// credit cards). fallback: what a row is called when its description
+// columns are empty (interest, fees and payments often have no merchant).
 export type CsvMapping = {
   header: boolean;
   date: number;
   description: number[];
+  fallback: number | null;
   amount: number | null;
   debit: number | null;
   credit: number | null;
@@ -162,19 +164,26 @@ export function guessMapping(table: string[][]): CsvMapping {
   }
   if (amount !== null) debit = credit = null;
 
-  const text = cols.filter(i => !isDate(i) && !isMoney(i) && i !== date);
-  let description = text.filter(i => /desc|merchant|payee|memo|details|narrative|name|transaction$/.test(names[i] ?? ""));
+  // never the description: which account, its number, emails, ids, currency
+  // codes, times, categories (the account is already the statement's name)
+  const ACCOUNTISH = /account|email|number|\bid\b|_id$|currency|time|categor|tags?$|status/;
+  const codes = (i: number) => share(values[i], v => /^[A-Z]{3}$|^\d{1,2}:\d{2}/.test(v.trim())) > 0.8;
+  const text = cols.filter(i => !isDate(i) && !isMoney(i) && i !== date && !codes(i) && !ACCOUNTISH.test(names[i] ?? ""));
+  // who was paid first; a looser "name" only if nothing says merchant or payee
+  let description = text.filter(i => /merchant|payee|desc|narrative|details|memo/.test(names[i] ?? ""));
+  if (!description.length) description = text.filter(i => /name|transaction$/.test(names[i] ?? ""));
+  const fallback = text.find(i => /type/.test(names[i] ?? "") && !/sub/.test(names[i] ?? "")) ?? null;
   if (!description.length) {
     // the wordiest column left over
     const avg = (i: number) => values[i].reduce((n, v) => n + v.length, 0) / Math.max(1, values[i].length);
-    const best = text.sort((x, y) => avg(y) - avg(x))[0];
+    const best = text.filter(i => i !== fallback).sort((x, y) => avg(y) - avg(x))[0];
     description = best === undefined ? [] : [best];
   }
 
   const amounts = amount === null ? [] : values[amount].map(parseAmount).filter((n): n is number => n !== null);
   const chargesNegative = amounts.filter(n => n < 0).length >= amounts.filter(n => n > 0).length;
   const { dayFirst } = slashDates(values[date] ?? []);
-  return { header, date, description, amount, debit, credit, chargesNegative, dayFirst };
+  return { header, date, description, fallback, amount, debit, credit, chargesNegative, dayFirst };
 }
 
 // The statement's transactions under a mapping. Rows that aren't one (totals,
@@ -197,7 +206,7 @@ export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[
       .map(i => r[i]?.trim() ?? "")
       .filter(Boolean)
       .join(" · ")
-      .replace(/\s+/g, " ");
+      .replace(/\s+/g, " ") || (m.fallback === null ? "" : (r[m.fallback]?.trim() ?? ""));
     if (!date || amount === null || amount === 0) skipped++;
     else rows.push({ date, description: description || "(no description)", amount });
   }
