@@ -55,5 +55,13 @@ export type MoneyState = {
 export type ShareInput = { friendId: number; amount: number };
 
 // a friend's read-only report: what they owe me, and for what
-export type ReportLine = { date: string; description: string; total: number; share: number; settledAt: string | null };
+// record: the statement's line for it, minus anything private (see friendSafe)
+export type ReportLine = {
+  date: string;
+  description: string;
+  total: number;
+  share: number;
+  settledAt: string | null;
+  record: [string, string][];
+};
 export type FriendReport = { name: string; open: ReportLine[]; settled: ReportLine[] };

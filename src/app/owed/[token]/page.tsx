@@ -4,6 +4,7 @@ import { TopBar } from "@/components/TopBar";
 import { amountText, formatMoney } from "@/lib/statements";
 import type { ReportLine } from "@/lib/types";
 import { friendReport } from "@/server/money";
+import { StatementRecord } from "../../money/StatementRecord";
 import "./owed.css";
 
 // A friend's report, from the link I send them (made on /money): what they
@@ -19,28 +20,28 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const day = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
 const sum = (lines: ReportLine[]) => lines.reduce((n, l) => n + l.share, 0);
 
+// each thing: when, what and its total, their share on the right, and the
+// statement's own line for it underneath (folded)
 function Lines({ lines }: { lines: ReportLine[] }) {
   return (
-    <table className="ow-lines">
-      <thead>
-        <tr>
-          <th>date</th>
-          <th>what</th>
-          <th className="num">total</th>
-          <th className="num">your share</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((l, i) => (
-          <tr key={i}>
-            <td className="ow-date">{day(l.date)}</td>
-            <td>{l.description}</td>
-            <td className="num ow-total">{amountText(l.total)}</td>
-            <td className="num">{formatMoney(l.share)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="ow-lines">
+      <li className="ow-legend" aria-hidden>
+        your share
+      </li>
+      {lines.map((l, i) => (
+        <li key={i}>
+          <div className="ow-line">
+            <span className="ow-date">{day(l.date)}</span>
+            <span className="ow-what">
+              {l.description}
+              <span className="ow-of">of {amountText(l.total)}</span>
+            </span>
+            <span className="ow-share">{formatMoney(l.share)}</span>
+          </div>
+          <StatementRecord fields={l.record} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

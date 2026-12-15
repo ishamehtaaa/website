@@ -89,15 +89,16 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   async function imported(name: string, rows: StatementRow[]) {
     try {
-      const res = await api<{ added: number; skipped: number; state: MoneyState }>("/api/money/documents", {
+      const res = await api<{ added: number; skipped: number; filled: number; state: MoneyState }>("/api/money/documents", {
         body: { name, rows },
       });
       setState(res.state);
       setOpen(null);
+      const filled = res.filled ? `, filled in ${res.filled} statement record${res.filled === 1 ? "" : "s"}` : "";
       flash(
         res.added
-          ? `added ${res.added} transaction${res.added === 1 ? "" : "s"}${res.skipped ? ` (${res.skipped} already here)` : ""}`
-          : "everything in that file is already here",
+          ? `added ${res.added} transaction${res.added === 1 ? "" : "s"}${res.skipped ? ` (${res.skipped} already here)` : ""}${filled}`
+          : `everything in that file is already here${filled}`,
       );
     } catch (err) {
       flash(errorMessage(err, "couldn't import that"));
