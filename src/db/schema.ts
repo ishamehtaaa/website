@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
@@ -68,6 +68,53 @@ export const bookshelf = sqliteTable("bookshelf", {
   status: text("status", { enum: ["read", "queue"] }).notNull().default("read"),
   createdAt: createdAt(),
 });
+
+// ---- money (owner only): statements I upload, and which charges I split with
+// friends. Amounts are integer cents, positive = spent, negative = money in.
+
+export const moneyDocuments = sqliteTable("money_documents", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+export const moneyTransactions = sqliteTable(
+  "money_transactions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    documentId: integer("document_id")
+      .notNull()
+      .references(() => moneyDocuments.id),
+    date: text("date").notNull(), // YYYY-MM-DD
+    description: text("description").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  t => [index("idx_money_tx_document").on(t.documentId), index("idx_money_tx_date").on(t.date)],
+);
+
+// people I split with: just names, nothing to do with the friend link
+export const moneyFriends = sqliteTable("money_friends", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  createdAt: createdAt(),
+});
+
+// a friend's share of a transaction: what they owe me for it, until settled
+export const moneySplits = sqliteTable(
+  "money_splits",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => moneyTransactions.id),
+    friendId: integer("friend_id")
+      .notNull()
+      .references(() => moneyFriends.id),
+    amount: integer("amount").notNull(),
+    settledAt: text("settled_at"),
+  },
+  t => [uniqueIndex("idx_money_split_tx_friend").on(t.transactionId, t.friendId), index("idx_money_split_friend").on(t.friendId)],
+);
 
 export type Board = typeof boards.$inferSelect;
 export type ScrapItem = typeof scrapbook.$inferSelect;

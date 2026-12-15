@@ -1,6 +1,6 @@
 // Shapes the server hands to the browser. Shared by routes and components.
 
-import type { bookshelf, scrapbook } from "@/db/schema";
+import type { bookshelf, moneyDocuments, moneyFriends, moneySplits, moneyTransactions, scrapbook } from "@/db/schema";
 
 // Rows as the browser sees them. Type-only, so no server code ships with them.
 type ScrapRow = typeof scrapbook.$inferSelect;
@@ -37,3 +37,19 @@ export type BookDraft = Partial<Pick<Book, "title" | "author" | "url" | "medium"
 
 export const MIN_SCALE = 0.3;
 export const MAX_SCALE = 4;
+
+export type { StatementRow } from "./statements";
+
+// money: everything the /money page shows. Amounts are cents, positive = spent.
+export type MoneyDocument = typeof moneyDocuments.$inferSelect;
+export type MoneyTransaction = typeof moneyTransactions.$inferSelect;
+export type MoneyFriend = Omit<typeof moneyFriends.$inferSelect, "createdAt">;
+export type MoneySplit = typeof moneySplits.$inferSelect;
+export type MoneyState = {
+  documents: MoneyDocument[];
+  transactions: MoneyTransaction[];
+  friends: MoneyFriend[];
+  splits: MoneySplit[];
+};
+// a share as the split dialog sends it
+export type ShareInput = { friendId: number; amount: number };

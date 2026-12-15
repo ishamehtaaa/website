@@ -1,0 +1,171 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { getDb, t } from "@/db";
+import type { MoneyFriend, MoneySplit, MoneyState, StatementRow } from "@/lib/types";
+import { HttpError, notFound, numberIn, requiredText } from "./http";
+
+// Money is owner-only (the routes check). Statements are parsed in the
+// browser (lib/statements.ts); the server gets their rows, checks them and
+// keeps them. Friends here are just names to split with.
+
+export function moneyState(): MoneyState {
+  const db = getDb();
+  return {
+    documents: db.select().from(t.moneyDocuments).orderBy(desc(t.moneyDocuments.id)).all(),
+    transactions: db
+      .select()
+      .from(t.moneyTransactions)
+      .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
+      .all(),
+    friends: db
+      .select({ id: t.moneyFriends.id, name: t.moneyFriends.name })
+      .from(t.moneyFriends)
+      .orderBy(asc(sql`lower(${t.moneyFriends.name})`))
+      .all(),
+    splits: db.select().from(t.moneySplits).all(),
+  };
+}
+
+const MAX_ROWS = 20_000;
+const MAX_CENTS = 100_000_000_00; // a hundred million dollars
+
+const cents = (v: unknown, what: string) => {
+  if (typeof v !== "number" || !Number.isSafeInteger(v)) throw new HttpError(400, `${what} must be whole cents`);
+  return numberIn(v, -MAX_CENTS, MAX_CENTS, what);
+};
+
+function statementRow(v: unknown): StatementRow {
+  if (!v || typeof v !== "object") throw new HttpError(400, "bad row");
+  const r = v as Record<string, unknown>;
+  const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
+  if (!date || Number.isNaN(Date.parse(date))) throw new HttpError(400, "bad date in a row");
+  return { date, description: requiredText(r.description, 300, "description"), amount: cents(r.amount, "amount") };
+}
+
+const rowKey = (r: StatementRow) => `${r.date}|${r.amount}|${r.description}`;
+
+// Keep a statement's rows. Statements overlap (this month's export repeats
+// last month's tail), so rows already stored are skipped. By count, not by
+// kind: two identical coffees on one day are two rows, and a file that has
+// both still adds the second.
+export function importStatement(body: Record<string, unknown>) {
+  const name = requiredText(body.name, 120, "name");
+  if (!Array.isArray(body.rows) || !body.rows.length) throw new HttpError(400, "no transactions in that file");
+  if (body.rows.length > MAX_ROWS) throw new HttpError(413, `that's more than ${MAX_ROWS} transactions`);
+  const rows = body.rows.map(statementRow);
+
+  const db = getDb();
+  return db.transaction(tx => {
+    const have = new Map<string, number>();
+    for (const r of tx
+      .select({ date: t.moneyTransactions.date, description: t.moneyTransactions.description, amount: t.moneyTransactions.amount })
+      .from(t.moneyTransactions)
+      .all()) {
+      have.set(rowKey(r), (have.get(rowKey(r)) ?? 0) + 1);
+    }
+    const fresh = rows.filter(r => {
+      const n = have.get(rowKey(r)) ?? 0;
+      if (n) have.set(rowKey(r), n - 1);
+      return !n;
+    });
+    const skipped = rows.length - fresh.length;
+    if (!fresh.length) return { added: 0, skipped };
+
+    const doc = tx.insert(t.moneyDocuments).values({ name }).returning().get();
+    for (let i = 0; i < fresh.length; i += 500) {
+      tx.insert(t.moneyTransactions)
+        .values(fresh.slice(i, i + 500).map(r => ({ ...r, documentId: doc.id })))
+        .run();
+    }
+    return { added: fresh.length, skipped };
+  });
+}
+
+// A statement, its transactions and their splits.
+export function deleteDocument(id: number) {
+  getDb().transaction(tx => {
+    const ids = tx
+      .select({ id: t.moneyTransactions.id })
+      .from(t.moneyTransactions)
+      .where(eq(t.moneyTransactions.documentId, id))
+      .all()
+      .map(r => r.id);
+    for (let i = 0; i < ids.length; i += 500) {
+      tx.delete(t.moneySplits).where(inArray(t.moneySplits.transactionId, ids.slice(i, i + 500))).run();
+    }
+    tx.delete(t.moneyTransactions).where(eq(t.moneyTransactions.documentId, id)).run();
+    tx.delete(t.moneyDocuments).where(eq(t.moneyDocuments.id, id)).run();
+  });
+}
+
+export function addFriend(body: Record<string, unknown>): MoneyFriend {
+  const name = requiredText(body.name, 60, "name");
+  const db = getDb();
+  const same = db
+    .select({ id: t.moneyFriends.id, name: t.moneyFriends.name })
+    .from(t.moneyFriends)
+    .where(sql`lower(${t.moneyFriends.name}) = lower(${name})`)
+    .get();
+  if (same) throw new HttpError(409, `${same.name} is already a friend`);
+  return db.insert(t.moneyFriends).values({ name }).returning({ id: t.moneyFriends.id, name: t.moneyFriends.name }).get();
+}
+
+// A friend and every share of theirs, settled or not.
+export function deleteFriend(id: number) {
+  getDb().transaction(tx => {
+    tx.delete(t.moneySplits).where(eq(t.moneySplits.friendId, id)).run();
+    tx.delete(t.moneyFriends).where(eq(t.moneyFriends.id, id)).run();
+  });
+}
+
+// Who owes what for one transaction, replacing whatever was there; no shares
+// = not shared. A share that comes back unchanged stays settled if it was.
+export function setShares(transactionId: number, body: Record<string, unknown>): MoneySplit[] {
+  if (!Array.isArray(body.shares)) throw new HttpError(400, "shares must be a list");
+  const shares = body.shares.map(v => {
+    const s = (v ?? {}) as Record<string, unknown>;
+    if (typeof s.friendId !== "number" || !Number.isSafeInteger(s.friendId)) throw new HttpError(400, "bad friend");
+    const amount = cents(s.amount, "share");
+    if (!amount) throw new HttpError(400, "a share can't be $0");
+    return { friendId: s.friendId, amount };
+  });
+  if (new Set(shares.map(s => s.friendId)).size !== shares.length) throw new HttpError(400, "a friend is in there twice");
+
+  const db = getDb();
+  return db.transaction(tx => {
+    if (!tx.select({ id: t.moneyTransactions.id }).from(t.moneyTransactions).where(eq(t.moneyTransactions.id, transactionId)).get()) {
+      throw notFound();
+    }
+    const ids = shares.map(s => s.friendId);
+    if (ids.length) {
+      const known = tx.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(inArray(t.moneyFriends.id, ids)).all();
+      if (known.length !== ids.length) throw new HttpError(400, "unknown friend");
+    }
+    const before = new Map(
+      tx.select().from(t.moneySplits).where(eq(t.moneySplits.transactionId, transactionId)).all().map(s => [s.friendId, s]),
+    );
+    tx.delete(t.moneySplits).where(eq(t.moneySplits.transactionId, transactionId)).run();
+    if (shares.length) {
+      tx.insert(t.moneySplits)
+        .values(
+          shares.map(s => {
+            const old = before.get(s.friendId);
+            return { transactionId, ...s, settledAt: old?.amount === s.amount ? old.settledAt : null };
+          }),
+        )
+        .run();
+    }
+    return tx.select().from(t.moneySplits).where(eq(t.moneySplits.transactionId, transactionId)).all();
+  });
+}
+
+// They paid me back: everything of theirs still open is settled now.
+export function settleUp(friendId: number): MoneySplit[] {
+  const db = getDb();
+  if (!db.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(eq(t.moneyFriends.id, friendId)).get()) throw notFound();
+  db.update(t.moneySplits)
+    .set({ settledAt: sql`(datetime('now'))` })
+    .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
+    .run();
+  return db.select().from(t.moneySplits).all();
+}
