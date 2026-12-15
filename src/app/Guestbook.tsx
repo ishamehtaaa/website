@@ -6,32 +6,48 @@ import { submitOnModEnter } from "@/lib/hooks";
 import type { GuestbookNote } from "@/lib/types";
 
 const NAME_KEY = "guestbook:name";
+const MAX_NOTE = 500;
+// the "n left" counter appears once a note gets this close to the limit
+const WARN_AT = 100;
+
+type Status = { text: string; tone: "ok" | "error" } | null;
 
 export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner: boolean }) {
   const [notes, setNotes] = useState(initial);
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<number | null>(null);
+  const [fresh, setFresh] = useState<number | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   // remember who you are from last time
   useEffect(() => setName(localStorage.getItem(NAME_KEY) || ""), []);
+
+  // an armed delete that isn't confirmed quietly disarms
+  useEffect(() => {
+    if (armed === null) return;
+    const t = setTimeout(() => setArmed(null), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
 
   async function sign(e?: FormEvent) {
     e?.preventDefault();
     if (busy) return;
     setBusy(true);
-    setStatus("signing...");
+    setStatus(null);
     try {
       const note = await api<GuestbookNote>("/api/guestbook", { body: { name, message } });
       localStorage.setItem(NAME_KEY, name.trim());
       setNotes(list => [note, ...list]);
+      setFresh(note.id);
       setMessage("");
-      setStatus("thanks for signing!");
+      setStatus({ text: "thanks for signing!", tone: "ok" });
+      listRef.current?.scrollTo({ top: 0 });
     } catch (err) {
-      setStatus(errorMessage(err, "couldn't sign, try again"));
+      setStatus({ text: errorMessage(err, "couldn't sign, try again"), tone: "error" });
     }
     setBusy(false);
   }
@@ -43,7 +59,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
       await api(`/api/guestbook/${id}`, { method: "DELETE" });
       setNotes(list => list.filter(n => n.id !== id));
     } catch {
-      setStatus("couldn't delete that");
+      setStatus({ text: "couldn't delete that", tone: "error" });
     }
     setArmed(null);
   }
@@ -56,9 +72,18 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
     }
   };
 
+  const left = MAX_NOTE - message.length;
+
   return (
-    <aside className="guestbook">
-      <h2>guestbook</h2>
+    <aside className="guestbook" aria-labelledby="gb-title">
+      <h2 id="gb-title">
+        guestbook
+        {notes.length > 0 && (
+          <span className="gb-total">
+            {notes.length} {notes.length === 1 ? "note" : "notes"}
+          </span>
+        )}
+      </h2>
       <form className="gb-form" autoComplete="off" onSubmit={sign} onKeyDown={submitOnModEnter}>
         <input
           value={name}
@@ -74,34 +99,46 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
         <textarea
           ref={messageRef}
           value={message}
-          onChange={e => setMessage(e.target.value)}
+          onChange={e => {
+            setMessage(e.target.value);
+            if (status?.tone === "ok") setStatus(null);
+          }}
           placeholder="leave a note..."
-          maxLength={500}
+          maxLength={MAX_NOTE}
           required
           enterKeyHint="send"
           aria-label="your note"
         />
-        <button type="submit" disabled={busy}>
-          sign
-        </button>
-        <span className="gb-status" aria-live="polite">
-          {status}
-        </span>
+        <div className="gb-actions">
+          <span className="gb-status" data-tone={status?.tone} aria-live="polite">
+            {status?.text ??
+              (left <= WARN_AT && (
+                <span className={left === 0 ? "gb-left full" : "gb-left"}>{left} left</span>
+              ))}
+          </span>
+          <button type="submit" disabled={busy}>
+            {busy ? "signing…" : "sign"}
+          </button>
+        </div>
       </form>
-      <ul className="gb-entries">
+      <ul className="gb-entries" ref={listRef}>
+        {notes.length === 0 && <li className="gb-empty">no notes yet. be the first to sign!</li>}
         {notes.map(n => (
-          <li key={n.id}>
-            <strong>{n.name}</strong> <LocalDate value={n.createdAt} />
-            {owner && (
-              <button
-                type="button"
-                className={armed === n.id ? "gb-del armed" : "gb-del"}
-                onClick={() => remove(n.id)}
-                aria-label="delete this entry"
-              >
-                {armed === n.id ? "delete?" : "×"}
-              </button>
-            )}
+          <li key={n.id} className={n.id === fresh ? "fresh" : undefined}>
+            <div className="gb-meta">
+              <strong title={n.name}>{n.name}</strong>
+              <LocalDate value={n.createdAt} options={{ month: "short", day: "numeric", year: "numeric" }} />
+              {owner && (
+                <button
+                  type="button"
+                  className={armed === n.id ? "gb-del armed" : "gb-del"}
+                  onClick={() => remove(n.id)}
+                  aria-label={armed === n.id ? `confirm deleting ${n.name}'s note` : `delete ${n.name}'s note`}
+                >
+                  {armed === n.id ? "delete?" : "×"}
+                </button>
+              )}
+            </div>
             <p>{n.message}</p>
           </li>
         ))}
