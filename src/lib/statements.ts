@@ -87,13 +87,16 @@ export function slashDates(values: string[]): { slash: boolean; ambiguous: boole
 // ---- CSV ----
 
 // RFC 4180: quoted fields may hold commas, newlines and doubled quotes. Blank
-// lines are dropped.
+// lines are dropped. Tab-separated files (and spreadsheet copies) work too:
+// whichever of tab or comma the first line has more of separates fields.
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
   const src = text.replace(/^﻿/, "");
+  const first = src.slice(0, src.search(/\r|\n|$/));
+  const sep = first.split("\t").length > first.split(",").length ? "\t" : ",";
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (quoted) {
@@ -101,7 +104,7 @@ export function parseCsv(text: string): string[][] {
       else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ",") row.push(field), (field = "");
+    else if (c === sep) row.push(field), (field = "");
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && src[i + 1] === "\n") i++;
       row.push(field);
@@ -179,6 +182,8 @@ export function guessMapping(table: string[][]): CsvMapping {
   const text = cols.filter(i => !isDate(i) && !isMoney(i) && i !== date && !codes(i) && !ACCOUNTISH.test(names[i] ?? ""));
   // who was paid first; a looser "name" only if nothing says merchant or payee
   let description = text.filter(i => /merchant|payee|desc|narrative|details|memo/.test(names[i] ?? ""));
+  // "description" over "sub-description" (usually a phone number or city)
+  if (description.some(i => !/sub/.test(names[i]))) description = description.filter(i => !/sub/.test(names[i]));
   if (!description.length) description = text.filter(i => /name|transaction$/.test(names[i] ?? ""));
   const fallback = text.find(i => /type/.test(names[i] ?? "") && !/sub/.test(names[i] ?? "")) ?? null;
   if (!description.length) {
