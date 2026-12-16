@@ -69,7 +69,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
       </p>
       {report.open.length > 0 && (
         <p className="note">
-          for {report.open.length} thing{report.open.length === 1 ? "" : "s"} you split. This page keeps itself up to date.
+          for {report.open.length} thing{report.open.length === 1 ? "" : "s"} you split
         </p>
       )}
 
