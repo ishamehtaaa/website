@@ -126,3 +126,39 @@ export const moneySplits = sqliteTable(
 
 export type Board = typeof boards.$inferSelect;
 export type ScrapItem = typeof scrapbook.$inferSelect;
+
+export type RecipeLine = { position: number; kind: "heading" | "subheading" | "step"; text: string };
+
+export const recipes = sqliteTable("recipes", {
+  id: text("id").primaryKey().notNull(), // Instagram post ID
+  title: text("title").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  lines: text("lines", { mode: "json" }).$type<RecipeLine[]>().notNull(),
+  hasMethod: integer("has_method", { mode: "boolean" }).notNull(),
+  servings: integer("servings"),
+  revision: integer("revision").notNull().default(0),
+});
+
+export const ingredients = sqliteTable("ingredients", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
+export const ingredientAliases = sqliteTable("ingredient_aliases", {
+  name: text("name").primaryKey().notNull(),
+  ingredientId: integer("ingredient_id").notNull().references(() => ingredients.id),
+}, t => [index("idx_ingredient_alias_target").on(t.ingredientId)]);
+
+export const recipeIngredients = sqliteTable("recipe_ingredients", {
+  recipeId: text("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  ingredientId: integer("ingredient_id").references(() => ingredients.id),
+  position: integer("position").notNull(),
+  line: text("line").notNull(),
+  amount: real("amount"),
+  amountMax: real("amount_max"),
+  unit: text("unit"),
+  description: text("description"),
+}, t => [
+  uniqueIndex("idx_recipe_ingredient_position").on(t.recipeId, t.position),
+  index("idx_recipe_ingredient_lookup").on(t.ingredientId, t.recipeId),
+]);

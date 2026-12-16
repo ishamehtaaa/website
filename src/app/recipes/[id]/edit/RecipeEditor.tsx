@@ -1,0 +1,180 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { api, errorMessage } from "@/lib/api";
+import type { getRecipe } from "@/server/recipes";
+import { formatAmount, inferServings, recipeUnits } from "../../../../../scripts/recipe-measurements.mjs";
+
+type Recipe = NonNullable<ReturnType<typeof getRecipe>>;
+type Row = { id: number } & (
+  | { kind: "ingredient"; name: string; quantity: string; unit: string; description: string }
+  | { kind: "heading" | "subheading" | "step"; text: string }
+);
+
+function toRow(line: Recipe["lines"][number]): Row {
+  if (line.kind !== "ingredient") return { id: line.position, kind: line.kind, text: line.text };
+  return {
+    id: line.position,
+    kind: "ingredient",
+    name: line.name ?? "",
+    quantity: formatAmount(line.amount, line.amountMax),
+    unit: line.unit ?? "",
+    description: line.description ?? line.text,
+  };
+}
+
+const rowLabels = { heading: "Heading", subheading: "Subheading", step: "Step", ingredient: "Ingredient" };
+const unitLabels: Record<string, string> = { g: "g · grams", kg: "kg · kilograms", ml: "mL · milliliters", l: "L · liters", tsp: "tsp · teaspoons", tbsp: "tbsp · tablespoons", oz: "oz · ounces", lb: "lb · pounds" };
+
+function sectionLabel(row: Row | undefined) {
+  if (row?.kind !== "heading") return null;
+  switch (row.text.trim().toLowerCase()) {
+    case "ingredients": return "Ingredients";
+    case "method": return "Method";
+    default: return null;
+  }
+}
+
+export function RecipeEditor({ recipe, ingredientNames }: { recipe: Recipe; ingredientNames: string[] }) {
+  const router = useRouter();
+  const [title, setTitle] = useState(recipe.title);
+  const [servings, setServings] = useState(recipe.servings?.toString() ?? "");
+  const [rows, setRows] = useState(() => recipe.lines
+    .filter(line => recipe.servings === null || (line.kind !== "heading" && line.kind !== "subheading")
+      || inferServings([line]) !== recipe.servings)
+    .map(toRow));
+  const nextId = useRef(Math.max(-1, ...recipe.lines.map(line => line.position)) + 1);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const recipePath = `/recipes/${recipe.id}`;
+
+  function updateRow(row: Row) {
+    setRows(previous => previous.map(item => item.id === row.id ? row : item));
+  }
+
+  function move(index: number, offset: number) {
+    setRows(previous => {
+      const next = [...previous];
+      [next[index], next[index + offset]] = [next[index + offset], next[index]];
+      return next;
+    });
+  }
+
+  function add(kind: Row["kind"]) {
+    const rowId = nextId.current++;
+    const headingId = nextId.current++;
+    const row: Row = kind === "ingredient"
+      ? { id: rowId, kind, name: "", quantity: "", unit: "", description: "" }
+      : { id: rowId, kind, text: "" };
+    setRows(previous => {
+      if (kind === "heading" || kind === "subheading") return [...previous, row];
+      const label = kind === "ingredient" ? "Ingredients" : "Method";
+      const last = previous.findLastIndex(item => item.kind === kind || sectionLabel(item) === label);
+      if (last >= 0) return [...previous.slice(0, last + 1), row, ...previous.slice(last + 1)];
+      const methodStart = previous.findIndex(item => item.kind === "step" || sectionLabel(item) === "Method");
+      const at = kind === "ingredient" && methodStart >= 0 ? methodStart : previous.length;
+      return [...previous.slice(0, at), { id: headingId, kind: "heading", text: label }, row, ...previous.slice(at)];
+    });
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`#recipe-row-${rowId} input, #recipe-row-${rowId} textarea`)?.focus());
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    setError("");
+    setSaving(true);
+    try {
+      await api(`/api/recipes/${recipe.id}`, {
+        method: "PUT",
+        body: { title, servings, revision: recipe.revision, lines: rows },
+      });
+      router.replace(recipePath);
+      router.refresh();
+    } catch (err) {
+      setSaving(false);
+      setError(errorMessage(err, "Couldn’t save the recipe."));
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="recipe-edit-form">
+      <fieldset disabled={saving}>
+        <div className="recipe-edit-summary">
+          <label>Recipe name
+            <input value={title} onChange={event => setTitle(event.target.value)} required maxLength={180} />
+          </label>
+          <label>Base servings
+            <input type="number" min={1} max={999} step={1} value={servings} placeholder="Unknown"
+              onChange={event => setServings(event.target.value)} />
+          </label>
+        </div>
+        <datalist id="canonical-ingredients">
+          {ingredientNames.map(name => <option key={name} value={name} />)}
+        </datalist>
+        <ol className="recipe-edit-rows">
+          {rows.map((row, index) => {
+            const section = sectionLabel(row);
+            if (section) return <li className="recipe-edit-section" key={row.id}><h2>{section}</h2></li>;
+            return (
+              <li key={row.id} id={`recipe-row-${row.id}`}>
+                <div className="recipe-edit-row-header">
+                  <span>{rowLabels[row.kind]}</span>
+                  <div className="recipe-edit-actions">
+                    <button type="button" className="btn" aria-label={`Move row ${index + 1} up`} disabled={index === 0 || !!sectionLabel(rows[index - 1])}
+                      onClick={() => move(index, -1)}>↑</button>
+                    <button type="button" className="btn" aria-label={`Move row ${index + 1} down`} disabled={index === rows.length - 1 || !!sectionLabel(rows[index + 1])}
+                      onClick={() => move(index, 1)}>↓</button>
+                    <button type="button" className="btn" aria-label={`Remove row ${index + 1}`}
+                      onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}>Remove</button>
+                  </div>
+                </div>
+                {row.kind === "ingredient" ? (
+                  <div className="recipe-edit-ingredient">
+                    <label>Ingredient name
+                      <input list="canonical-ingredients" value={row.name} placeholder="e.g. olive oil" maxLength={120}
+                        onChange={event => updateRow({ ...row, name: event.target.value })} />
+                    </label>
+                    <label>Amount
+                      <input value={row.quantity} placeholder="e.g. 1½ or 2–3" maxLength={60}
+                        onChange={event => updateRow({ ...row, quantity: event.target.value })} />
+                    </label>
+                    <label>Unit
+                      <select value={row.unit} onChange={event => updateRow({ ...row, unit: event.target.value })}>
+                        <option value="">None</option>
+                        {recipeUnits.map(unit => <option key={unit} value={unit}>{unitLabels[unit] ?? unit}</option>)}
+                      </select>
+                    </label>
+                    <label className="recipe-edit-description">Cooking description
+                      <input value={row.description} placeholder="e.g. olive oil, for roasting" maxLength={600}
+                        onChange={event => updateRow({ ...row, description: event.target.value })} />
+                    </label>
+                  </div>
+                ) : (
+                  <label>{row.kind === "step" ? "Directions" : "Heading text"}
+                    {row.kind === "step"
+                      ? <textarea value={row.text} required maxLength={2000} rows={2}
+                          onChange={event => updateRow({ ...row, text: event.target.value })} />
+                      : <input value={row.text} required maxLength={200}
+                          onChange={event => updateRow({ ...row, text: event.target.value })} />}
+                  </label>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="recipe-edit-actions">
+          <button type="button" className="btn" onClick={() => add("ingredient")}>Add ingredient</button>
+          <button type="button" className="btn" onClick={() => add("step")}>Add step</button>
+          <button type="button" className="btn" onClick={() => add("subheading")}>Add heading</button>
+        </div>
+        <div className="recipe-edit-footer">
+          {error && <p role="alert" className="recipe-error">{error}</p>}
+          <button type="submit" className="btn primary">{saving ? "Saving…" : "Save recipe"}</button>
+          <Link className="btn" href={recipePath}>Cancel</Link>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
