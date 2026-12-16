@@ -4,14 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { recipeTimeFields, type RecipeDraft, type RecipeDraftRow } from "@/lib/recipe-draft";
 import type { getRecipe } from "@/server/recipes";
-import { formatAmount, inferServings, recipeUnits } from "../../../../../scripts/recipe-measurements.mjs";
+import { formatAmount, inferServings, recipeUnits } from "../../../scripts/recipe-measurements.mjs";
 
 type Recipe = NonNullable<ReturnType<typeof getRecipe>>;
-type Row = { id: number } & (
-  | { kind: "ingredient"; name: string; quantity: string; unit: string; description: string }
-  | { kind: "heading" | "subheading" | "step"; text: string }
-);
+type Row = { id: number } & RecipeDraftRow;
 
 function toRow(line: Recipe["lines"][number]): Row {
   if (line.kind !== "ingredient") return { id: line.position, kind: line.kind, text: line.text };
@@ -37,18 +35,31 @@ function sectionLabel(row: Row | undefined) {
   }
 }
 
-export function RecipeEditor({ recipe, ingredientNames }: { recipe: Recipe; ingredientNames: string[] }) {
+type EditorProps = { ingredientNames: string[] } & (
+  | { recipe: Recipe; draft?: never }
+  | { draft: RecipeDraft; recipe?: never }
+);
+
+export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
   const router = useRouter();
-  const [title, setTitle] = useState(recipe.title);
-  const [servings, setServings] = useState(recipe.servings?.toString() ?? "");
-  const [rows, setRows] = useState(() => recipe.lines
+  const initial = recipe ?? draft;
+  const [title, setTitle] = useState(initial.title);
+  const [servings, setServings] = useState(initial.servings?.toString() ?? "");
+  const [sourceUrl, setSourceUrl] = useState(initial.sourceUrl);
+  const [author, setAuthor] = useState(initial.details?.author ?? "");
+  const [notes, setNotes] = useState(initial.details?.notes ?? "");
+  const [times, setTimes] = useState(() => Object.fromEntries(recipeTimeFields.map(({ key }) =>
+    [key, initial.details?.[key]?.toString() ?? ""])));
+  const [rows, setRows] = useState(() => recipe ? recipe.lines
     .filter(line => recipe.servings === null || (line.kind !== "heading" && line.kind !== "subheading")
       || inferServings([line]) !== recipe.servings)
-    .map(toRow));
-  const nextId = useRef(Math.max(-1, ...recipe.lines.map(line => line.position)) + 1);
+    .map(toRow) : draft?.lines.map((line, id) => ({ ...line, id })) ?? []);
+  const nextId = useRef(Math.max(-1, ...rows.map(row => row.id)) + 1);
+  const requestId = useRef<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const recipePath = `/recipes/${recipe.id}`;
+  const recipePath = recipe ? `/recipes/${recipe.id}` : "/recipes";
+  const showDetails = !recipe || recipe.id.startsWith("paste-");
 
   function updateRow(row: Row) {
     setRows(previous => previous.map(item => item.id === row.id ? row : item));
@@ -86,11 +97,18 @@ export function RecipeEditor({ recipe, ingredientNames }: { recipe: Recipe; ingr
     setError("");
     setSaving(true);
     try {
-      await api(`/api/recipes/${recipe.id}`, {
-        method: "PUT",
-        body: { title, servings, revision: recipe.revision, lines: rows },
-      });
-      router.replace(recipePath);
+      const body = {
+        title, servings, lines: rows,
+        ...(showDetails && { sourceUrl, details: { author, notes, ...times } }),
+      };
+      if (recipe) {
+        await api(`/api/recipes/${recipe.id}`, { method: "PUT", body: { ...body, revision: recipe.revision } });
+        router.replace(recipePath);
+      } else {
+        requestId.current ??= crypto.randomUUID();
+        const { id } = await api<{ id: string }>("/api/recipes", { body: { ...body, requestId: requestId.current } });
+        router.replace(`/recipes/${id}`);
+      }
       router.refresh();
     } catch (err) {
       setSaving(false);
@@ -110,6 +128,25 @@ export function RecipeEditor({ recipe, ingredientNames }: { recipe: Recipe; ingr
               onChange={event => setServings(event.target.value)} />
           </label>
         </div>
+        {showDetails && (
+          <div className="recipe-edit-details">
+            <label>Source URL
+              <input type="url" value={sourceUrl} maxLength={2048} placeholder="https://"
+                onChange={event => setSourceUrl(event.target.value)} />
+            </label>
+            <label>Author
+              <input value={author} maxLength={160} onChange={event => setAuthor(event.target.value)} />
+            </label>
+            <div className="recipe-edit-times">
+              {recipeTimeFields.map(({ key, label }) => (
+                <label key={key}>{label} (min)
+                  <input type="number" min={1} max={10_080} step={1} value={times[key]}
+                    onChange={event => setTimes(previous => ({ ...previous, [key]: event.target.value }))} />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         <datalist id="canonical-ingredients">
           {ingredientNames.map(name => <option key={name} value={name} />)}
         </datalist>
@@ -169,6 +206,11 @@ export function RecipeEditor({ recipe, ingredientNames }: { recipe: Recipe; ingr
           <button type="button" className="btn" onClick={() => add("step")}>Add step</button>
           <button type="button" className="btn" onClick={() => add("subheading")}>Add heading</button>
         </div>
+        {showDetails && (
+          <label className="recipe-edit-notes">Notes
+            <textarea value={notes} maxLength={4000} rows={3} onChange={event => setNotes(event.target.value)} />
+          </label>
+        )}
         <div className="recipe-edit-footer">
           {error && <p role="alert" className="recipe-error">{error}</p>}
           <button type="submit" className="btn primary">{saving ? "Saving…" : "Save recipe"}</button>

@@ -7,3 +7,4 @@ export function parseIngredientLine(line: string): Measurement | null;
 export function inferServings(lines: { kind: string; text: string }[]): number | null;
 export function formatAmount(amount: number | null, amountMax: number | null, ratio?: number): string;
 export function formatIngredient(value: Measurement, ratio?: number): string;
+export function ingredientName(line: string): string | null;

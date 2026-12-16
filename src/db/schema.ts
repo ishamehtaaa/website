@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { RecipeDetails } from "../lib/recipe-draft";
 import { VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
@@ -135,9 +136,10 @@ export type ScrapItem = typeof scrapbook.$inferSelect;
 export type RecipeLine = { position: number; kind: "heading" | "subheading" | "step"; text: string };
 
 export const recipes = sqliteTable("recipes", {
-  id: text("id").primaryKey().notNull(), // Instagram post ID
+  id: text("id").primaryKey().notNull(), // Instagram post ID or paste-UUID
   title: text("title").notNull(),
   sourceUrl: text("source_url").notNull(),
+  details: text("details", { mode: "json" }).$type<RecipeDetails>(),
   lines: text("lines", { mode: "json" }).$type<RecipeLine[]>().notNull(),
   hasMethod: integer("has_method", { mode: "boolean" }).notNull(),
   servings: integer("servings"),

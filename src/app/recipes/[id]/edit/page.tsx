@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { getRecipe, listIngredientNames } from "@/server/recipes";
-import { RecipeEditor } from "./RecipeEditor";
+import { RecipeEditor } from "../../RecipeEditor";
 import "../../recipes.css";
 
 export default async function EditRecipePage({ params }: { params: Promise<{ id: string }> }) {
