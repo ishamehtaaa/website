@@ -34,7 +34,7 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
             <span className="ow-date">{dayText(l.date, true)}</span>
             <span className="ow-what">
               {l.description}
-              <span className="ow-of">of {amountText(l.total)}</span>
+              <span className="ow-of">{l.theyPaid ? "you paid · isha's share" : `of ${amountText(l.total)}`}</span>
             </span>
             <span className="ow-share">{formatMoney(l.share)}</span>
           </div>
@@ -51,7 +51,7 @@ function PaidBackList({ groups }: { groups: PaidBack[] }) {
     <div key={i} className="ow-paid">
       {transfer ? (
         <p className="ow-paid-head">
-          {dayText(transfer.date, true)} · you sent <b>{formatMoney(transfer.amount)}</b>
+          {dayText(transfer.date, true)} · {transfer.fromThem ? "you sent" : "isha sent you"} <b>{formatMoney(transfer.amount)}</b>
         </p>
       ) : (
         groups.length > 1 && <p className="ow-paid-head">also paid back</p>

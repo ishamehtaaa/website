@@ -69,8 +69,9 @@ export const bookshelf = sqliteTable("bookshelf", {
   createdAt: createdAt(),
 });
 
-// ---- money (owner only): statements I upload, and which charges I split with
-// friends. Amounts are integer cents, positive = spent, negative = money in.
+// ---- money (owner only): statements I upload, expenses I add by hand, and
+// which ones I split with friends. Amounts are integer cents, positive =
+// spent, negative = money in.
 
 export const moneyDocuments = sqliteTable("money_documents", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -82,9 +83,8 @@ export const moneyTransactions = sqliteTable(
   "money_transactions",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    documentId: integer("document_id")
-      .notNull()
-      .references(() => moneyDocuments.id),
+    // the statement it came from; null = added by hand
+    documentId: integer("document_id").references(() => moneyDocuments.id),
     date: text("date").notNull(), // YYYY-MM-DD
     description: text("description").notNull(),
     amount: integer("amount").notNull(),
@@ -92,6 +92,9 @@ export const moneyTransactions = sqliteTable(
     source: text("source", { mode: "json" }).$type<[string, string][]>(),
     // hidden from my list and totals (still in a friend's report if shared)
     hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    // added by hand, a friend paid it: amount is my share, which I owe them
+    // (a split of -amount). null = I paid.
+    paidBy: integer("paid_by").references(() => moneyFriends.id),
   },
   t => [index("idx_money_tx_document").on(t.documentId), index("idx_money_tx_date").on(t.date)],
 );
@@ -105,7 +108,8 @@ export const moneyFriends = sqliteTable("money_friends", {
   createdAt: createdAt(),
 });
 
-// a friend's share of a transaction: what they owe me for it, until settled
+// a friend's share of a transaction: what they owe me for it (negative: what
+// I owe them), until settled
 export const moneySplits = sqliteTable(
   "money_splits",
   {
@@ -118,7 +122,8 @@ export const moneySplits = sqliteTable(
       .references(() => moneyFriends.id),
     amount: integer("amount").notNull(),
     settledAt: text("settled_at"),
-    // the money-in transaction (their transfer) that paid this back, if linked
+    // the transfer that settled this, if linked: theirs to me (money in), or
+    // mine to them (money out)
     paidWith: integer("paid_with").references(() => moneyTransactions.id),
   },
   t => [uniqueIndex("idx_money_split_tx_friend").on(t.transactionId, t.friendId), index("idx_money_split_friend").on(t.friendId)],

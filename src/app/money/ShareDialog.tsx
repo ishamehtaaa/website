@@ -35,6 +35,7 @@ export function ShareDialog({
   onAddFriend,
   onSave,
   onHide,
+  onEdit,
   paidBack,
   onCancel,
 }: {
@@ -45,8 +46,11 @@ export function ShareDialog({
   onSave: (shares: ShareInput[]) => void;
   // hide it from my list and totals, or bring it back
   onHide: (hidden: boolean) => void;
-  // when this is a friend's transfer that paid me back (linked at settle up)
-  paidBack?: { name: string; count: number; total: number; onUnlink: () => void };
+  // change it, when it was added by hand
+  onEdit?: () => void;
+  // when this is a transfer that settled up with a friend (linked at settle
+  // up): theirs to me, or mine to them (toThem)
+  paidBack?: { name: string; count: number; total: number; toThem: boolean; onUnlink: () => void };
   onCancel: () => void;
 }) {
   const [picked, setPicked] = useState(() => shares.map(s => s.friendId));
@@ -107,6 +111,11 @@ export function ShareDialog({
       actions={
         <>
           <span className="mn-dialog-start">
+            {onEdit && (
+              <button type="button" className="btn" onClick={onEdit}>
+                change
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => onHide(!tx.hidden)}>
               {tx.hidden ? "unhide" : "hide"}
             </button>
@@ -131,7 +140,8 @@ export function ShareDialog({
         </p>
         {paidBack && (
           <p className="mn-paidback">
-            {paidBack.name} paid you back with this, for {plural(paidBack.count, "thing")} (
+            {paidBack.toThem ? `You paid ${paidBack.name} back with this` : `${paidBack.name} paid you back with this`}, for{" "}
+            {plural(paidBack.count, "thing")} (
             {formatMoney(paidBack.total)}).{" "}
             <button type="button" className="textlink" onClick={paidBack.onUnlink}>
               unlink

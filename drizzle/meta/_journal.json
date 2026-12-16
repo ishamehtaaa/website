@@ -71,6 +71,13 @@
       "when": 1797386180502,
       "tag": "0009_recipe_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797386716158,
+      "tag": "0010_money_manual_expenses",
+      "breakpoints": true
     }
   ]
 }
