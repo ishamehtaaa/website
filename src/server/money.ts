@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import { alias } from "drizzle-orm/sqlite-core";
 import { getDb, t } from "@/db";
 import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, PaidBack, ReportLine, StatementRow } from "@/lib/types";
-import { describe, friendSafe, type SourceField } from "@/lib/statements";
+import { describe, friendSafe, parseDate, type SourceField } from "@/lib/statements";
 import { randomToken } from "./auth";
 import { HttpError, notFound, numberIn, requiredText } from "./http";
 
@@ -48,7 +48,7 @@ const cents = (v: unknown, what: string) => {
 
 // "YYYY-MM-DD", a real day
 function day(v: unknown, what: string): string {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new HttpError(400, `bad ${what}`);
+  if (typeof v !== "string" || parseDate(v) !== v) throw new HttpError(400, `bad ${what}`);
   return v;
 }
 
@@ -63,9 +63,9 @@ function statementRow(v: unknown): StatementRow {
   };
 }
 
-// a statement line: 1 to 50 [field, value] pairs of short text
+// a statement line: [field, value] pairs of short text
 function sourceFields(v: unknown): SourceField[] {
-  if (!Array.isArray(v) || !v.length || v.length > 50) throw new HttpError(400, "bad statement line");
+  if (!Array.isArray(v) || !v.length) throw new HttpError(400, "bad statement line");
   return v.map(pair => {
     if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(x => typeof x === "string")) {
       throw new HttpError(400, "bad statement line");
@@ -129,7 +129,7 @@ export function importStatement(body: Record<string, unknown>) {
 // transaction's record. Ones imported before records were kept stay as they are.
 export function redescribe(documentId: number, body: Record<string, unknown>) {
   const { columns } = body;
-  if (!Array.isArray(columns) || columns.length > 50 || !columns.every(c => typeof c === "string" && c.length <= 100)) {
+  if (!Array.isArray(columns) || !columns.every(c => typeof c === "string" && c.length <= 100)) {
     throw new HttpError(400, "bad columns");
   }
   const db = getDb();
