@@ -34,4 +34,7 @@
 
   .ow-settled summary { cursor: pointer; list-style-position: inside; }
   .ow-settled .ow-lines { opacity: 0.75; }
+  .ow-paid { margin-top: var(--space-4); }
+  .ow-paid-head { font-size: var(--text-sm); color: var(--muted); margin-bottom: var(--space-2); }
+  .ow-paid-head b { color: var(--positive); font-weight: 600; font-variant-numeric: tabular-nums; }
 }

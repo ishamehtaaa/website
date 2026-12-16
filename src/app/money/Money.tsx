@@ -7,13 +7,14 @@ import { api, errorMessage } from "@/lib/api";
 import { amountText, formatMoney } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ShareInput, StatementRow } from "@/lib/types";
 import { DescribeDialog } from "./DescribeDialog";
+import { SettleDialog } from "./SettleDialog";
 import { ShareDialog } from "./ShareDialog";
 import { UploadDialog } from "./UploadDialog";
 
 // hidden: only what I've hidden. The others leave hidden things out, except
 // in one friend's view, which shows everything split with them.
 type Show = "all" | "shared" | "unshared" | "hidden";
-type Open = { kind: "upload" } | { kind: "docs" } | { kind: "describe"; id: number } | { kind: "share"; id: number } | null;
+type Open = { kind: "upload" } | { kind: "docs" } | { kind: "describe"; id: number } | { kind: "settle"; id: number } | { kind: "share"; id: number } | null;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthLabel = (ym: string) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
@@ -37,6 +38,8 @@ export function Money({ initial }: { initial: MoneyState }) {
     for (const s of splits) m.set(s.transactionId, [...(m.get(s.transactionId) ?? []), s]);
     return m;
   }, [splits]);
+  // transfer -> the friend it paid back for
+  const paidBy = useMemo(() => new Map(splits.flatMap(s => (s.paidWith ? [[s.paidWith, s.friendId] as const] : []))), [splits]);
   const nameOf = useMemo(() => new Map(friends.map(f => [f.id, f.name])), [friends]);
 
   // what each friend still owes, and for how many things
@@ -56,7 +59,8 @@ export function Money({ initial }: { initial: MoneyState }) {
     if (show === "hidden" ? !tx.hidden : tx.hidden && friendId === null) return false;
     if (show === "shared" && !shares) return false;
     if (show === "unshared" && shares) return false;
-    if (friendId !== null && !shares?.some(s => s.friendId === friendId)) return false;
+    // one friend: what's split with them, and the transfers they paid back with
+    if (friendId !== null && !shares?.some(s => s.friendId === friendId) && paidBy.get(tx.id) !== friendId) return false;
     return !q || tx.description.toLowerCase().includes(q);
   });
 
@@ -203,15 +207,25 @@ export function Money({ initial }: { initial: MoneyState }) {
     }
   }
 
-  async function settle(f: MoneyFriend) {
-    const o = owed.get(f.id);
-    if (!o || !(await confirm(`${f.name} paid you back ${formatMoney(o.cents)}?`, "settle up"))) return;
+  async function settle(f: MoneyFriend, splitIds: number[], paidWith: number | null) {
     try {
-      const all = await api<MoneySplit[]>(`/api/money/friends/${f.id}/settle`, { method: "POST" });
+      const all = await api<MoneySplit[]>(`/api/money/friends/${f.id}/settle`, { body: { splitIds, paidWith } });
       setState(s => ({ ...s, splits: all }));
-      flash(`all square with ${f.name}`);
+      setOpen(null);
+      flash(owed.get(f.id)?.count === splitIds.length ? `all square with ${f.name}` : `settled ${splitIds.length} with ${f.name}`);
     } catch (err) {
       flash(errorMessage(err, "couldn't settle up"));
+    }
+  }
+
+  async function unlink(tx: MoneyTransaction) {
+    try {
+      const all = await api<MoneySplit[]>(`/api/money/transactions/${tx.id}/payment`, { method: "DELETE" });
+      setState(s => ({ ...s, splits: all }));
+      setOpen(null);
+      flash("unlinked: those are open again");
+    } catch (err) {
+      flash(errorMessage(err, "couldn't unlink it"));
     }
   }
 
@@ -251,6 +265,7 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   const picked = friendId === null ? null : (friends.find(f => f.id === friendId) ?? null);
   const describing = open?.kind === "describe" ? documents.find(d => d.id === open.id) : undefined;
+  const settling = open?.kind === "settle" ? friends.find(f => f.id === open.id) : undefined;
   const sharing = open?.kind === "share" ? transactions.find(tx => tx.id === open.id) : undefined;
 
   return (
@@ -305,7 +320,7 @@ export function Money({ initial }: { initial: MoneyState }) {
               </span>
               <span className="mn-friendbar-end">
                 {owed.get(picked.id) && (
-                  <button type="button" className="btn good" onClick={() => settle(picked)}>
+                  <button type="button" className="btn good" onClick={() => setOpen({ kind: "settle", id: picked.id })}>
                     settle up
                   </button>
                 )}
@@ -367,6 +382,13 @@ export function Money({ initial }: { initial: MoneyState }) {
                         <span className="mn-date">{dayLabel(tx.date)}</span>
                         <span className="mn-desc">
                           {tx.description}
+                          {paidBy.has(tx.id) && (
+                            <span className="mn-who">
+                              <span className="chip" title="paid you back">
+                                from {nameOf.get(paidBy.get(tx.id)!)} ✓
+                              </span>
+                            </span>
+                          )}
                           {tx.hidden && show !== "hidden" && <span className="chip mn-hidden">hidden</span>}
                           {sharesOf.has(tx.id) && (
                             <span className="mn-who">
@@ -437,6 +459,16 @@ export function Money({ initial }: { initial: MoneyState }) {
           )}
         </Modal>
       )}
+      {settling && (
+        <SettleDialog
+          friend={settling}
+          open={splits.filter(s => s.friendId === settling.id && !s.settledAt)}
+          transactions={transactions}
+          takenBy={paidBy}
+          onSettle={(ids, paidWith) => settle(settling, ids, paidWith)}
+          onCancel={() => setOpen(null)}
+        />
+      )}
       {describing && (
         <DescribeDialog
           name={describing.name}
@@ -454,6 +486,20 @@ export function Money({ initial }: { initial: MoneyState }) {
           onAddFriend={addFriend}
           onSave={shares => saveShares(sharing.id, shares)}
           onHide={hidden => setHidden(sharing, hidden)}
+          paidBack={(() => {
+            const paid = splits.filter(s => s.paidWith === sharing.id);
+            if (!paid.length) return undefined;
+            return {
+              name: nameOf.get(paid[0].friendId) ?? "",
+              count: paid.length,
+              total: paid.reduce((n, s) => n + s.amount, 0),
+              onUnlink: async () => {
+                if (await confirm(`Unlink this transfer? The ${paid.length === 1 ? "thing" : "things"} it paid back will be open again.`, "unlink")) {
+                  unlink(sharing);
+                }
+              },
+            };
+          })()}
           onCancel={() => setOpen(null)}
         />
       )}
