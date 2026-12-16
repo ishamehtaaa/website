@@ -90,18 +90,19 @@
   .mn-more { margin-bottom: var(--space-6); }
 
   /* ---- statements ---- */
-  .mn-docs { margin-top: var(--space-8); }
-  .mn-docs ul { list-style: none; margin: 0; padding: 0; }
+  .mn-docs { list-style: none; margin: 0; padding: 0; }
   .mn-docs li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0 var(--space-3);
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--line);
   }
-  .mn-docs li .note { font-size: var(--text-sm); }
-  .mn-docs li .textlink { margin-left: auto; color: var(--muted); font-size: var(--text-sm); }
+  .mn-docs li:last-child { border-bottom: 0; }
+  .mn-doc-name { overflow-wrap: anywhere; }
+  .mn-docs li .note { grid-column: 1; font-size: var(--text-sm); }
+  .mn-docs li .btn { grid-column: 2; grid-row: 1 / span 2; }
 
   /* ---- dialogs (rendered inside the page, so they're in scope here) ---- */
   .mn-error { color: var(--danger); font-size: var(--text-sm); margin-top: var(--space-3); }
