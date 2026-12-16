@@ -12,7 +12,7 @@ import { UploadDialog } from "./UploadDialog";
 // hidden: only what I've hidden. The others leave hidden things out, except
 // in one friend's view, which shows everything split with them.
 type Show = "all" | "shared" | "unshared" | "hidden";
-type Open = { kind: "upload" } | { kind: "share"; id: number } | null;
+type Open = { kind: "upload" } | { kind: "docs" } | { kind: "share"; id: number } | null;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthLabel = (ym: string) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
@@ -244,6 +244,11 @@ export function Money({ initial }: { initial: MoneyState }) {
   return (
     <>
       <TopBar title="money">
+        {documents.length > 0 && (
+          <button type="button" className="btn" onClick={() => setOpen({ kind: "docs" })}>
+            statements
+          </button>
+        )}
         <button type="button" className="btn primary" onClick={() => setOpen({ kind: "upload" })}>
           + statement
         </button>
@@ -375,26 +380,46 @@ export function Money({ initial }: { initial: MoneyState }) {
               show more ({list.length - limit} left)
             </button>
           )}
-
-          <section className="mn-docs">
-            <h2 className="shead">
-              statements <span>{documents.length}</span>
-            </h2>
-            <ul>
-              {documents.map(d => (
-                <li key={d.id}>
-                  <span>{d.name}</span>
-                  <span className="note">{transactions.filter(tx => tx.documentId === d.id).length} transactions</span>
-                  <button type="button" className="textlink" onClick={() => removeDocument(d.id, d.name)}>
-                    remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
         </>
       )}
 
+      {open?.kind === "docs" && (
+        <Modal
+          title="statements"
+          onSubmit={() => setOpen(null)}
+          onCancel={() => setOpen(null)}
+          actions={
+            <button type="submit" className="btn primary">
+              done
+            </button>
+          }
+        >
+          {documents.length ? (
+            <ul className="mn-docs">
+              {documents.map(d => {
+                const dates = transactions.filter(tx => tx.documentId === d.id).map(tx => tx.date).sort();
+                const span = dates.length
+                  ? `${dayLabel(dates[0])} ${dates[0].slice(0, 4)} to ${dayLabel(dates.at(-1)!)} ${dates.at(-1)!.slice(0, 4)}`
+                  : "";
+                return (
+                  <li key={d.id}>
+                    <span className="mn-doc-name">{d.name}</span>
+                    <span className="note">
+                      {dates.length} transaction{dates.length === 1 ? "" : "s"}
+                      {span && ` · ${span}`}
+                    </span>
+                    <button type="button" className="btn" onClick={() => removeDocument(d.id, d.name)}>
+                      remove
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="note">No statements left.</p>
+          )}
+        </Modal>
+      )}
       {open?.kind === "upload" && <UploadDialog onImport={imported} onCancel={() => setOpen(null)} />}
       {sharing && (
         <ShareDialog
