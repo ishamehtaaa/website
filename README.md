@@ -71,7 +71,9 @@ The bookshelf installs as a home-screen app ("notes"). On Android, sharing a lin
 
 ## Recipes
 
-The site owner can open `/recipes` from the menu after logging in. Search by recipe name, ingredient, or both. Each recipe has its ingredient lines, any extracted directions, and a link to the source post.
+The owner and anyone signed in through the friend link can open `/recipes` from the menu. Search by recipe name or add multiple ingredients to find recipes that contain every selected ingredient. **Share** copies the recipe's URL. Friends still need to have used the friend link before opening it.
+
+The owner can use **Archive recipe** to hide a recipe from the collection and its search results. Open **View archive** to search archived recipes or restore one. Drive imports preserve the archive status of recipes already on the site. Archived recipes are visible only to the owner.
 
 **Edit recipe** lets you correct the title, base servings, ingredient rows, and directions. Enter an amount as a decimal, fraction, mixed number, or range. Choose a standard unit and use the ingredient name field for filtering. The cooking description can retain details such as “finely chopped” or a particular type of olive oil. When base servings are set, the recipe page can scale measured ingredients. Amounts without a numeric value, oven settings, and amounts written in the directions are left as written.
 
@@ -88,7 +90,15 @@ python3 scripts/import-instagram-drive.py meta-2026-Dec-15-16-02-46
 
 The Drive command uses the local `instagram:` rclone remote and runs on the Mac that has authorized it. It downloads the single saved-post JSON to a temporary directory, generates Markdown there, and imports that batch into the local website database. The same import can run again safely. Run `node scripts/import-recipes.mjs --backfill` to populate measurements on previously imported recipes without reimporting them.
 
-The production website has a separate SQLite database. After deploying the website code, run the Node importer inside the website container with the extractor output mounted or copied in privately. The website container does not need Drive credentials. To automate live updates later, schedule the Mac to fetch and process new Drive folders and transfer the resulting batches to the server for import. The local website database is ignored by git.
+The production website has a separate SQLite database. To sync from the Mac now, run:
+
+```sh
+python3 scripts/import-instagram-drive.py --sync
+```
+
+The full sync finds new or changed saved-post exports on the `instagram:` Drive remote, processes them locally, and sends the resulting recipe records to the `website` container over the `server` SSH alias. Existing website recipes and edits are preserved. Drive credentials, raw captions, the local database, and posts awaiting review stay on the Mac.
+
+The Mac's `ca.ishamehta.instagram-recipes-sync` LaunchAgent calls the same command with `--weekly`. It checks the schedule each hour and syncs once per Tuesday at 7 p.m. in Vancouver. If the Mac is unavailable or the run fails, the next hourly check after it is available retries the missed run. The activity log is `data/instagram-sync.log` and posts that need review are in `data/instagram-reviews/`.
 
 ## Utils
 

@@ -136,6 +136,7 @@ export const recipes = sqliteTable("recipes", {
   lines: text("lines", { mode: "json" }).$type<RecipeLine[]>().notNull(),
   hasMethod: integer("has_method", { mode: "boolean" }).notNull(),
   servings: integer("servings"),
+  archivedAt: text("archived_at"),
   revision: integer("revision").notNull().default(0),
 });
 

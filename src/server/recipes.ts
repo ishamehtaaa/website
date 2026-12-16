@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, exists, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { getDb, t, type DB } from "@/db";
 import type { RecipeLine } from "@/db/schema";
 import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
@@ -13,17 +13,19 @@ function findIngredient(db: Pick<DB, "select">, name: string) {
 
 export type RecipeWorkFilter = "needs-work" | "no-ingredients" | "no-directions";
 
-export function listRecipes(query: string, ingredient: string, work?: RecipeWorkFilter) {
+export function listRecipes(query: string, terms: readonly string[], work?: RecipeWorkFilter, archived = false) {
   const db = getDb();
-  const term = ingredientKey(ingredient);
-  const exact = term ? findIngredient(db, term) : undefined;
-  const matchesIngredient = db.select({ id: t.recipeIngredients.recipeId })
-    .from(t.recipeIngredients)
-    .innerJoin(t.ingredients, eq(t.ingredients.id, t.recipeIngredients.ingredientId))
-    .where(and(
-      eq(t.recipeIngredients.recipeId, t.recipes.id),
-      exact ? eq(t.ingredients.id, exact.id) : sql`instr(${t.ingredients.name}, ${term}) > 0`,
-    ));
+  const ingredientConditions = terms.map(ingredient => {
+    const term = ingredientKey(ingredient);
+    const exact = findIngredient(db, term);
+    return exists(db.select({ id: t.recipeIngredients.recipeId })
+      .from(t.recipeIngredients)
+      .innerJoin(t.ingredients, eq(t.ingredients.id, t.recipeIngredients.ingredientId))
+      .where(and(
+        eq(t.recipeIngredients.recipeId, t.recipes.id),
+        exact ? eq(t.ingredients.id, exact.id) : sql`instr(${t.ingredients.name}, ${term}) > 0`,
+      )));
+  });
   const missingIngredients = notExists(db.select({ id: t.recipeIngredients.recipeId })
     .from(t.recipeIngredients).where(eq(t.recipeIngredients.recipeId, t.recipes.id)));
   const missingDirections = eq(t.recipes.hasMethod, false);
@@ -38,11 +40,19 @@ export function listRecipes(query: string, ingredient: string, work?: RecipeWork
       .where(eq(t.recipeIngredients.recipeId, t.recipes.id))})`,
   }).from(t.recipes)
     .where(and(
+      archived ? isNotNull(t.recipes.archivedAt) : isNull(t.recipes.archivedAt),
       query ? sql`instr(lower(${t.recipes.title}), ${query.toLowerCase()}) > 0` : undefined,
-      term ? exists(matchesIngredient) : undefined,
+      ...ingredientConditions,
       workCondition,
     ))
     .orderBy(asc(sql`lower(${t.recipes.title})`), asc(t.recipes.id)).all();
+}
+
+export function setRecipeArchived(id: string, archived: boolean) {
+  const result = getDb().update(t.recipes)
+    .set({ archivedAt: archived ? sql`coalesce(${t.recipes.archivedAt}, datetime('now'))` : null })
+    .where(eq(t.recipes.id, id)).run();
+  if (!result.changes) throw notFound();
 }
 
 export function listIngredientNames() {

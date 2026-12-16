@@ -7,7 +7,7 @@ import { formatIngredient, inferServings } from "../../../../scripts/recipe-meas
 
 type Line = NonNullable<ReturnType<typeof getRecipe>>["lines"][number];
 
-export function RecipeBody({ lines, baseServings }: { lines: Line[]; baseServings: number | null }) {
+export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; baseServings: number | null; archived: boolean }) {
   const [servings, setServings] = useState(baseServings?.toString() ?? "");
   const target = Number(servings);
   const ratio = baseServings && Number.isInteger(target) && target >= 1 && target <= 999 ? target / baseServings : 1;
@@ -28,7 +28,7 @@ export function RecipeBody({ lines, baseServings }: { lines: Line[]; baseServing
       ? formatIngredient({ ...line, description: line.description }, ratio)
       : line.text;
     return line.name ? (
-      <Link href={`/recipes?ingredient=${encodeURIComponent(line.name)}`} className="recipe-ingredient-link"
+      <Link href={`/recipes?ingredient=${encodeURIComponent(line.name)}${archived ? "&view=archived" : ""}`} className="recipe-ingredient-link"
         title={`Find recipes with ${line.name}`}>{text}</Link>
     ) : text;
   }
