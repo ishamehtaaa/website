@@ -118,6 +118,8 @@ export const moneySplits = sqliteTable(
       .references(() => moneyFriends.id),
     amount: integer("amount").notNull(),
     settledAt: text("settled_at"),
+    // the money-in transaction (their transfer) that paid this back, if linked
+    paidWith: integer("paid_with").references(() => moneyTransactions.id),
   },
   t => [uniqueIndex("idx_money_split_tx_friend").on(t.transactionId, t.friendId), index("idx_money_split_friend").on(t.friendId)],
 );

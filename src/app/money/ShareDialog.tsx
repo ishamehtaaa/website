@@ -35,6 +35,7 @@ export function ShareDialog({
   onAddFriend,
   onSave,
   onHide,
+  paidBack,
   onCancel,
 }: {
   tx: MoneyTransaction;
@@ -44,6 +45,8 @@ export function ShareDialog({
   onSave: (shares: ShareInput[]) => void;
   // hide it from my list and totals, or bring it back
   onHide: (hidden: boolean) => void;
+  // when this is a friend's transfer that paid me back (linked at settle up)
+  paidBack?: { name: string; count: number; total: number; onUnlink: () => void };
   onCancel: () => void;
 }) {
   const [picked, setPicked] = useState(() => shares.map(s => s.friendId));
@@ -126,6 +129,15 @@ export function ShareDialog({
         <p className="mn-share-sub">
           {tx.date} · <b>{amountText(tx.amount)}</b>
         </p>
+        {paidBack && (
+          <p className="mn-paidback">
+            {paidBack.name} paid you back with this, for {paidBack.count} thing{paidBack.count === 1 ? "" : "s"} (
+            {formatMoney(paidBack.total)}).{" "}
+            <button type="button" className="textlink" onClick={paidBack.onUnlink}>
+              unlink
+            </button>
+          </p>
+        )}
 
         {friends.length > 0 && (
           <ul className="mn-pick">

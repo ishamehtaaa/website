@@ -1,0 +1,1 @@
+ALTER TABLE `money_splits` ADD `paid_with` integer REFERENCES money_transactions(id);

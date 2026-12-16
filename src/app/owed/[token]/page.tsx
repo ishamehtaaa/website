@@ -22,12 +22,14 @@ const sum = (lines: ReportLine[]) => lines.reduce((n, l) => n + l.share, 0);
 
 // each thing: when, what and its total, their share on the right, and the
 // statement's own line for it underneath (folded)
-function Lines({ lines }: { lines: ReportLine[] }) {
+function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean }) {
   return (
     <ul className="ow-lines">
-      <li className="ow-legend" aria-hidden>
-        your share
-      </li>
+      {legend && (
+        <li className="ow-legend" aria-hidden>
+          your share
+        </li>
+      )}
       {lines.map((l, i) => (
         <li key={i}>
           <div className="ow-line">
@@ -43,6 +45,31 @@ function Lines({ lines }: { lines: ReportLine[] }) {
       ))}
     </ul>
   );
+}
+
+// what they paid back, under the transfer that paid it (when I linked one)
+function PaidBack({ lines }: { lines: ReportLine[] }) {
+  const groups = new Map<string, ReportLine[]>();
+  for (const l of lines) {
+    const k = l.paidWith ? `${l.paidWith.date}|${l.paidWith.amount}` : "";
+    groups.set(k, [...(groups.get(k) ?? []), l]);
+  }
+  const sorted = [...groups].sort(([a], [b]) => (b || "0").localeCompare(a || "0"));
+  return sorted.map(([k, ls], i) => {
+    const p = ls[0].paidWith;
+    return (
+      <div key={k} className="ow-paid">
+        {p ? (
+          <p className="ow-paid-head">
+            {day(p.date)} · you sent <b>{formatMoney(p.amount)}</b>
+          </p>
+        ) : (
+          sorted.length > 1 && <p className="ow-paid-head">also paid back</p>
+        )}
+        <Lines lines={ls} legend={i === 0} />
+      </div>
+    );
+  });
 }
 
 export default async function OwedPage({ params }: { params: Promise<{ token: string }> }) {
@@ -84,7 +111,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
           <summary className="shead">
             paid back <span>{formatMoney(paid)} · {report.settled.length}</span>
           </summary>
-          <Lines lines={report.settled} />
+          <PaidBack lines={report.settled} />
         </details>
       )}
 

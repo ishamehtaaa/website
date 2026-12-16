@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { getDb, t } from "@/db";
 import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, StatementRow } from "@/lib/types";
 import { describe, friendSafe, type SourceField } from "@/lib/statements";
@@ -149,7 +150,10 @@ export function deleteDocument(id: number) {
       .all()
       .map(r => r.id);
     for (let i = 0; i < ids.length; i += 500) {
-      tx.delete(t.moneySplits).where(inArray(t.moneySplits.transactionId, ids.slice(i, i + 500))).run();
+      const chunk = ids.slice(i, i + 500);
+      tx.delete(t.moneySplits).where(inArray(t.moneySplits.transactionId, chunk)).run();
+      // what a removed transfer paid back stays paid back
+      tx.update(t.moneySplits).set({ paidWith: null }).where(inArray(t.moneySplits.paidWith, chunk)).run();
     }
     tx.delete(t.moneyTransactions).where(eq(t.moneyTransactions.documentId, id)).run();
     tx.delete(t.moneyDocuments).where(eq(t.moneyDocuments.id, id)).run();
@@ -208,7 +212,8 @@ export function setShares(transactionId: number, body: Record<string, unknown>):
         .values(
           shares.map(s => {
             const old = before.get(s.friendId);
-            return { transactionId, ...s, settledAt: old?.amount === s.amount ? old.settledAt : null };
+            const kept = old?.amount === s.amount;
+            return { transactionId, ...s, settledAt: kept ? old.settledAt : null, paidWith: kept ? old.paidWith : null };
           }),
         )
         .run();
@@ -217,14 +222,64 @@ export function setShares(transactionId: number, body: Record<string, unknown>):
   });
 }
 
-// They paid me back: everything of theirs still open is settled now.
-export function settleUp(friendId: number): MoneySplit[] {
+// They paid me back for some of what they owe (splitIds; all of it when
+// left out), maybe with a transfer that's in my statements (paidWith: a
+// money-in transaction, which then stands for their payment).
+export function settleUp(friendId: number, body: Record<string, unknown>): MoneySplit[] {
+  const { splitIds, paidWith } = body;
+  if (splitIds !== undefined && (!Array.isArray(splitIds) || !splitIds.every(Number.isSafeInteger))) {
+    throw new HttpError(400, "bad splits");
+  }
+  if (paidWith != null && !Number.isSafeInteger(paidWith)) throw new HttpError(400, "bad transfer");
+
   const db = getDb();
-  if (!db.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(eq(t.moneyFriends.id, friendId)).get()) throw notFound();
-  db.update(t.moneySplits)
-    .set({ settledAt: sql`(datetime('now'))` })
-    .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
-    .run();
+  return db.transaction(tx => {
+    if (!tx.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(eq(t.moneyFriends.id, friendId)).get()) throw notFound();
+    const open = tx
+      .select({ id: t.moneySplits.id })
+      .from(t.moneySplits)
+      .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
+      .all()
+      .map(r => r.id);
+    const ids = (splitIds as number[] | undefined) ?? open;
+    if (!ids.length) throw new HttpError(400, "nothing to settle");
+    if (ids.some(id => !open.includes(id))) throw new HttpError(400, "some of those aren't theirs to settle");
+
+    if (paidWith != null) {
+      const transfer = tx
+        .select({ amount: t.moneyTransactions.amount })
+        .from(t.moneyTransactions)
+        .where(eq(t.moneyTransactions.id, paidWith as number))
+        .get();
+      if (!transfer) throw new HttpError(400, "that transfer isn't here");
+      if (transfer.amount >= 0) throw new HttpError(400, "that's not money in");
+      const other = tx
+        .select({ id: t.moneySplits.id })
+        .from(t.moneySplits)
+        .where(and(eq(t.moneySplits.paidWith, paidWith as number), sql`${t.moneySplits.friendId} != ${friendId}`))
+        .get();
+      if (other) throw new HttpError(409, "that transfer already paid back someone else");
+    }
+
+    for (let i = 0; i < ids.length; i += 500) {
+      tx.update(t.moneySplits)
+        .set({ settledAt: sql`(datetime('now'))`, paidWith: (paidWith as number | null | undefined) ?? null })
+        .where(inArray(t.moneySplits.id, ids.slice(i, i + 500)))
+        .run();
+    }
+    return tx.select().from(t.moneySplits).all();
+  });
+}
+
+// A transfer linked by mistake: what it paid back is open again.
+export function unlinkPayment(transactionId: number): MoneySplit[] {
+  const db = getDb();
+  const n = db
+    .update(t.moneySplits)
+    .set({ settledAt: null, paidWith: null })
+    .where(eq(t.moneySplits.paidWith, transactionId))
+    .run().changes;
+  if (!n) throw notFound();
   return db.select().from(t.moneySplits).all();
 }
 
@@ -262,6 +317,7 @@ export function friendReport(token: string): FriendReport | null {
   const db = getDb();
   const friend = db.select().from(t.moneyFriends).where(eq(t.moneyFriends.shareToken, token)).get();
   if (!friend) return null;
+  const paid = alias(t.moneyTransactions, "paid");
   const lines = db
     .select({
       date: t.moneyTransactions.date,
@@ -270,13 +326,22 @@ export function friendReport(token: string): FriendReport | null {
       share: t.moneySplits.amount,
       settledAt: t.moneySplits.settledAt,
       source: t.moneyTransactions.source,
+      paidId: paid.id,
+      paidDate: paid.date,
+      paidAmount: paid.amount,
     })
     .from(t.moneySplits)
     .innerJoin(t.moneyTransactions, eq(t.moneyTransactions.id, t.moneySplits.transactionId))
+    .leftJoin(paid, eq(paid.id, t.moneySplits.paidWith))
     .where(eq(t.moneySplits.friendId, friend.id))
     .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
     .all();
   // only what a friend may see of each statement line leaves the server
-  const safe = lines.map(({ source, ...l }) => ({ ...l, record: friendSafe(source) }));
+  // (and of their transfer, only when and how much)
+  const safe = lines.map(({ source, paidId, paidDate, paidAmount, ...l }) => ({
+    ...l,
+    record: friendSafe(source),
+    paidWith: paidId === null ? null : { date: paidDate!, amount: -paidAmount! },
+  }));
   return { name: friend.name, open: safe.filter(l => !l.settledAt), settled: safe.filter(l => l.settledAt) };
 }
