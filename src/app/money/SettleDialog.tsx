@@ -32,23 +32,24 @@ export function SettleDialog({
 }) {
   const byId = useMemo(() => new Map(transactions.map(tx => [tx.id, tx])), [transactions]);
   const [ticked, setTicked] = useState(() => new Set(open.map(s => s.id)));
+  // net of what's ticked: positive, they owe me; negative, I owe them
   const total = open.filter(s => ticked.has(s.id)).reduce((n, s) => n + s.amount, 0);
-  // net: positive, they owe me; negative, I owe them
-  const owed = open.reduce((n, s) => n + s.amount, 0);
-  const toThem = owed < 0;
+  const toThem = total < 0;
 
   const transfers = useMemo(() => {
     const name = new RegExp(`\\b${friend.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
     const mentions = (tx: MoneyTransaction) => [tx.description, ...(tx.source ?? []).map(([, v]) => v)].some(v => name.test(v));
-    const score = (tx: MoneyTransaction) => (mentions(tx) ? 2 : 0) + (close(tx.amount, owed) ? 1 : 0);
+    const score = (tx: MoneyTransaction) => (mentions(tx) ? 2 : 0) + (close(tx.amount, total) ? 1 : 0);
     // money in from them, or money out to them; from a statement, not added by hand
     return transactions
       .filter(tx => tx.documentId !== null && (toThem ? tx.amount > 0 : tx.amount < 0) && (takenBy.get(tx.id) ?? friend.id) === friend.id)
       .map(tx => ({ tx, score: score(tx) }))
       .sort((a, b) => b.score - a.score || b.tx.date.localeCompare(a.tx.date))
       .slice(0, MAX_TRANSFERS);
-  }, [transactions, takenBy, friend, owed, toThem]);
-  const [paidWith, setPaidWith] = useState<number | null>(() => (transfers[0]?.score ? transfers[0].tx.id : null));
+  }, [transactions, takenBy, friend, total, toThem]);
+  const [picked, setPaidWith] = useState<number | null>(() => (transfers[0]?.score ? transfers[0].tx.id : null));
+  // unticking can flip the direction: a pick that's no longer listed is dropped
+  const paidWith = transfers.some(({ tx }) => tx.id === picked) ? picked : null;
   const [busy, setBusy] = useState(false);
 
   const sent = paidWith === null ? null : Math.abs(byId.get(paidWith)!.amount);
