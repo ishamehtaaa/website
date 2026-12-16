@@ -8,13 +8,14 @@
 
 // source: the statement's own line for it, field by field, as the bank wrote it
 export type SourceField = [field: string, value: string];
-export type StatementRow = { date: string; description: string; amount: number; source?: SourceField[] };
+export type StatementRow = { date: string; description: string; amount: number; source: SourceField[] };
 
 // The parts of a statement line a friend may see in their report: not account
-// numbers, emails, ids, running balances, or my own notes and tags. Nor
-// unnamed columns (older imports of files without a header row kept them as
-// "column 3"), which could be any of those.
-const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|balance|notes?$|tags?$|^column \d+$/i;
+// or card numbers, who holds the card, emails, ids, running balances, or my
+// own notes and tags. Nor unnamed columns (older imports of files without a
+// header row kept them as "column 3"), which could be any of those.
+const PRIVATE_FIELD =
+  /(account|card).?(number|num|no\b|#)|acct|card ?member|cardholder|last.?4|routing|e-?mail|(^|[_\s])id$|^id\b|balance|notes?$|tags?$|^column \d+$/i;
 export const friendSafe = (source: SourceField[] | null | undefined): SourceField[] =>
   (source ?? []).filter(([k]) => !PRIVATE_FIELD.test(k));
 
@@ -27,6 +28,19 @@ export function formatMoney(cents: number, { sign = false } = {}): string {
 
 // a transaction's amount: spending reads plain, money in reads "+$…"
 export const amountText = (cents: number) => (cents < 0 ? `+${formatMoney(-cents)}` : formatMoney(cents));
+
+// "1 thing", "3 things"
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ---- dates as text ----
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// "2026-12" → "December 2026"
+export const monthText = (ym: string) => `${MONTH_NAMES[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+// "2026-12-03" → "Dec 3", or "Dec 3, 2026" with the year
+export const dayText = (date: string, year = false) =>
+  `${MONTH_NAMES[+date.slice(5, 7) - 1].slice(0, 3)} ${+date.slice(8, 10)}${year ? `, ${date.slice(0, 4)}` : ""}`;
 
 // "$1,234.56", "-12.50", "(12.50)", "12.50-", "1234" → cents; null if it isn't money.
 export function parseAmount(raw: string): number | null {
@@ -45,7 +59,7 @@ export function parseAmount(raw: string): number | null {
 
 // ---- dates ----
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS = MONTH_NAMES.map(m => m.slice(0, 3).toLowerCase());
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function ymd(y: number, m: number, d: number): string | null {
@@ -141,10 +155,35 @@ const column = (table: string[][], i: number) => table.map(r => r[i] ?? "").filt
 const share = (values: string[], ok: (v: string) => boolean) =>
   values.length ? values.filter(ok).length / values.length : 0;
 
+// "Description", "Description" → "Description", "Description 2": a record
+// is looked up by field name, so no two of its fields may share one
+function unique(names: string[]): string[] {
+  const seen = new Map<string, number>();
+  return names.map(n => {
+    const k = n.toLowerCase();
+    const count = (seen.get(k) ?? 0) + 1;
+    seen.set(k, count);
+    return count === 1 ? n : `${n} ${count}`;
+  });
+}
+
 export function columnNames(table: string[][], m: Pick<CsvMapping, "header">): string[] {
-  return Array.from({ length: width(table) }, (_, i) =>
-    (m.header && table[0][i]?.trim()) || `column ${i + 1}`,
-  );
+  return unique(Array.from({ length: width(table) }, (_, i) => (m.header && table[0][i]?.trim()) || `column ${i + 1}`));
+}
+
+// never the description: which account, its number, emails, ids, currency
+// codes, times, categories (the account is already the statement's name)
+const ACCOUNTISH = /account|email|number|\bid\b|_id$|currency|time|categor|tags?$|status/i;
+
+// The column that names a row with no merchant (Interest, Fee, Payment):
+// "Type" or "Transaction Type", not "Sub-type" or "Account Type".
+const isTypeColumn = (name: string) => /type/i.test(name) && !/sub/i.test(name) && !ACCOUNTISH.test(name);
+
+// Is spending written negative in this amount column (bank accounts), rather
+// than positive (most credit cards)? Whichever sign most rows have.
+export function spendingNegative(values: string[]): boolean {
+  const amounts = values.map(parseAmount).filter((n): n is number => n !== null);
+  return amounts.filter(n => n < 0).length >= amounts.filter(n => n > 0).length;
 }
 
 export function guessMapping(table: string[][]): CsvMapping {
@@ -177,9 +216,6 @@ export function guessMapping(table: string[][]): CsvMapping {
   }
   if (amount !== null) debit = credit = null;
 
-  // never the description: which account, its number, emails, ids, currency
-  // codes, times, categories (the account is already the statement's name)
-  const ACCOUNTISH = /account|email|number|\bid\b|_id$|currency|time|categor|tags?$|status/;
   const codes = (i: number) => share(values[i], v => /^[A-Z]{3}$|^\d{1,2}:\d{2}/.test(v.trim())) > 0.8;
   const text = cols.filter(i => !isDate(i) && !isMoney(i) && i !== date && !codes(i) && !ACCOUNTISH.test(names[i] ?? ""));
   // who was paid first; a looser "name" only if nothing says merchant or payee
@@ -187,7 +223,7 @@ export function guessMapping(table: string[][]): CsvMapping {
   // "description" over "sub-description" (usually a phone number or city)
   if (description.some(i => !/sub/.test(names[i]))) description = description.filter(i => !/sub/.test(names[i]));
   if (!description.length) description = text.filter(i => /name|transaction$/.test(names[i] ?? ""));
-  const fallback = text.find(i => /type/.test(names[i] ?? "") && !/sub/.test(names[i] ?? "")) ?? null;
+  const fallback = text.find(i => isTypeColumn(names[i] ?? "")) ?? null;
   if (!description.length) {
     // the wordiest column left over
     const avg = (i: number) => values[i].reduce((n, v) => n + v.length, 0) / Math.max(1, values[i].length);
@@ -195,31 +231,37 @@ export function guessMapping(table: string[][]): CsvMapping {
     description = best === undefined ? [] : [best];
   }
 
-  const amounts = amount === null ? [] : values[amount].map(parseAmount).filter((n): n is number => n !== null);
-  const chargesNegative = amounts.filter(n => n < 0).length >= amounts.filter(n => n > 0).length;
+  const chargesNegative = spendingNegative(amount === null ? [] : values[amount]);
   const { dayFirst } = slashDates(values[date] ?? []);
   return { header, date, description, fallback, amount, debit, credit, chargesNegative, dayFirst };
 }
 
-// A row as its statement record. Without column names, only the columns
-// that are understood, called by what they are: an unnamed one could be a
-// balance or an account number, which friends mustn't see.
-function record(r: string[], m: CsvMapping, names: string[]): SourceField[] {
-  const fields: [number | null, string][] = m.header
-    ? names.map((n, i) => [i, n])
-    : [
-        [m.date, "date"],
-        ...m.description.map((i): [number, string] => [i, "description"]),
-        [m.amount, "amount"],
-        [m.debit, "money out"],
-        [m.credit, "money in"],
-      ];
-  return fields.flatMap(([i, n]): SourceField[] => (i === null || !r[i]?.trim() ? [] : [[n, r[i].trim()]]));
+// The columns a row's statement record keeps, and what each is called:
+// all of them, by name, when the file names them. Without names, only the
+// ones that are understood, called by what they are: an unnamed one could be
+// a balance or an account number, which friends mustn't see.
+function recordFields(m: CsvMapping, names: string[]): [index: number, name: string][] {
+  if (m.header) return names.map((n, i) => [i, n]);
+  const known: [number | null, string][] = [
+    [m.date, "date"],
+    ...m.description.map((i): [number, string] => [i, "description"]),
+    [m.fallback, "type"],
+    [m.amount, "amount"],
+    [m.debit, "money out"],
+    [m.credit, "money in"],
+  ];
+  const fields = known.filter((f, k): f is [number, string] => f[0] !== null && known.findIndex(g => g[0] === f[0]) === k);
+  const labels = unique(fields.map(([, n]) => n));
+  return fields.map(([i], k) => [i, labels[k]]);
 }
 
 // The statement's transactions under a mapping. Rows that aren't one (totals,
 // opening balances, notes) are skipped and counted.
 export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[]; skipped: number } {
+  const fields = recordFields(m, columnNames(table, m));
+  const label = new Map(fields);
+  const columns = m.description.map(i => label.get(i)!);
+  const fallback = m.fallback === null ? null : label.get(m.fallback)!;
   const rows: StatementRow[] = [];
   let skipped = 0;
   for (const r of m.header ? table.slice(1) : table) {
@@ -233,30 +275,25 @@ export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[
       const inn = m.credit === null ? null : parseAmount(r[m.credit] ?? "");
       if (out !== null || inn !== null) amount = Math.abs(out ?? 0) - Math.abs(inn ?? 0);
     }
-    const description = m.description
-      .map(i => r[i]?.trim() ?? "")
-      .filter(Boolean)
-      .join(" · ")
-      .replace(/\s+/g, " ") || (m.fallback === null ? "" : (r[m.fallback]?.trim() ?? ""));
-    if (!date || amount === null || amount === 0) skipped++;
-    else {
-      const source = record(r, m, columnNames(table, m));
-      rows.push({ date, description: description || "(no description)", amount, source });
+    if (!date || amount === null || amount === 0) {
+      skipped++;
+      continue;
     }
+    const source = fields.flatMap(([i, n]): SourceField[] => (r[i]?.trim() ? [[n, r[i].trim()]] : []));
+    rows.push({ date, description: describe(source, columns, fallback), amount, source });
   }
   return { rows, skipped };
 }
 
-// ---- redoing descriptions ----
-
 // A transaction's description from its statement record: the chosen
 // columns' values, or else its type (interest and fees often have no
-// merchant), the same way an import builds it.
-export function describe(source: SourceField[], columns: string[]): string {
-  const value = (name: string) => source.find(([f]) => f === name)?.[1] ?? "";
-  const type = source.find(([f]) => /type/i.test(f) && !/sub/i.test(f))?.[1] ?? "";
+// merchant). The import names the type column; redoing descriptions later
+// finds it the way the import's guess did.
+export function describe(source: SourceField[], columns: string[], type?: string | null): string {
+  const value = (name: string | null | undefined) => source.find(([f]) => f === name)?.[1] ?? "";
   const joined = columns.map(value).filter(Boolean).join(" · ").replace(/\s+/g, " ");
-  return (joined || type || "(no description)").slice(0, 300);
+  const named = type === undefined ? source.find(([f]) => isTypeColumn(f))?.[1] ?? "" : value(type);
+  return (joined || named || "(no description)").slice(0, 300);
 }
 
 // The columns a statement's records have, in their order.

@@ -4,7 +4,7 @@ import { flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
-import { amountText, formatMoney } from "@/lib/statements";
+import { amountText, dayText, formatMoney, monthText, plural } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ShareInput, StatementRow } from "@/lib/types";
 import { DescribeDialog } from "./DescribeDialog";
 import { SettleDialog } from "./SettleDialog";
@@ -16,11 +16,22 @@ import { UploadDialog } from "./UploadDialog";
 type Show = "all" | "shared" | "unshared" | "hidden";
 type Open = { kind: "upload" } | { kind: "docs" } | { kind: "describe"; id: number } | { kind: "settle"; id: number } | { kind: "share"; id: number } | null;
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const monthLabel = (ym: string) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
-const dayLabel = (date: string) => `${MONTHS[+date.slice(5, 7) - 1].slice(0, 3)} ${+date.slice(8, 10)}`;
-
 const PAGE = 300;
+
+function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const m = new Map<K, T[]>();
+  for (const x of items) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+  return m;
+}
+
+// A change sent to the server; if it fails, say so (fail: what to say).
+async function attempt<T>(fail: string, change: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await change();
+  } catch (err) {
+    flash(errorMessage(err, fail));
+  }
+}
 
 export function Money({ initial }: { initial: MoneyState }) {
   const [state, setState] = useState(initial);
@@ -33,11 +44,8 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   const { transactions, friends, documents, splits } = state;
 
-  const sharesOf = useMemo(() => {
-    const m = new Map<number, MoneySplit[]>();
-    for (const s of splits) m.set(s.transactionId, [...(m.get(s.transactionId) ?? []), s]);
-    return m;
-  }, [splits]);
+  const sharesOf = useMemo(() => groupBy(splits, s => s.transactionId), [splits]);
+  const inDocument = useMemo(() => groupBy(transactions, tx => tx.documentId), [transactions]);
   // transfer -> the friend it paid back for
   const paidBy = useMemo(() => new Map(splits.flatMap(s => (s.paidWith ? [[s.paidWith, s.friendId] as const] : []))), [splits]);
   const nameOf = useMemo(() => new Map(friends.map(f => [f.id, f.name])), [friends]);
@@ -92,58 +100,51 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   // ---- changes ----
 
-  async function imported(name: string, rows: StatementRow[]) {
-    try {
+  const imported = (name: string, rows: StatementRow[]) =>
+    attempt("couldn't import that", async () => {
       const res = await api<{ added: number; skipped: number; filled: number; state: MoneyState }>("/api/money/documents", {
         body: { name, rows },
       });
       setState(res.state);
       setOpen(null);
-      const filled = res.filled ? `, filled in ${res.filled} statement record${res.filled === 1 ? "" : "s"}` : "";
+      const filled = res.filled ? `, filled in ${plural(res.filled, "statement record")}` : "";
       flash(
         res.added
-          ? `added ${res.added} transaction${res.added === 1 ? "" : "s"}${res.skipped ? ` (${res.skipped} already here)` : ""}${filled}`
+          ? `added ${plural(res.added, "transaction")}${res.skipped ? ` (${res.skipped} already here)` : ""}${filled}`
           : `everything in that file is already here${filled}`,
       );
-    } catch (err) {
-      flash(errorMessage(err, "couldn't import that"));
-    }
-  }
+    });
 
-  async function addFriend(name: string): Promise<MoneyFriend | null> {
-    try {
+  const addFriend = async (name: string) =>
+    (await attempt("couldn't add them", async () => {
       const friend = await api<MoneyFriend>("/api/money/friends", { body: { name } });
       setState(s => ({
         ...s,
         friends: [...s.friends, friend].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
       }));
       return friend;
-    } catch (err) {
-      flash(errorMessage(err, "couldn't add them"));
-      return null;
-    }
-  }
+    })) ?? null;
 
-  async function saveShares(id: number, shares: ShareInput[]) {
-    try {
+  const saveShares = (id: number, shares: ShareInput[]) =>
+    attempt("couldn't save that", async () => {
       const fresh = await api<MoneySplit[]>(`/api/money/transactions/${id}/shares`, { method: "PUT", body: { shares } });
       setState(s => ({ ...s, splits: [...s.splits.filter(x => x.transactionId !== id), ...fresh] }));
       setOpen(null);
-    } catch (err) {
-      flash(errorMessage(err, "couldn't save that"));
-    }
-  }
+    });
 
-  async function setHidden(tx: MoneyTransaction, hidden: boolean) {
-    try {
+  const setHidden = (tx: MoneyTransaction, hidden: boolean) =>
+    attempt("couldn't change that", async () => {
       const fresh = await api<MoneyTransaction>(`/api/money/transactions/${tx.id}/hidden`, { method: "PUT", body: { hidden } });
       setState(s => ({ ...s, transactions: s.transactions.map(x => (x.id === tx.id ? fresh : x)) }));
       setOpen(null);
       flash(hidden ? "hidden: it's under the hidden tab now" : "it's back");
-    } catch (err) {
-      flash(errorMessage(err, "couldn't change that"));
-    }
-  }
+    });
+
+  // every split, fresh from a settle up or an unlink
+  const setSplits = (all: MoneySplit[]) => {
+    setState(s => ({ ...s, splits: all }));
+    setOpen(null);
+  };
 
   const setToken = (id: number, shareToken: string | null) =>
     setState(s => ({ ...s, friends: s.friends.map(f => (f.id === id ? { ...f, shareToken } : f)) }));
@@ -151,15 +152,14 @@ export function Money({ initial }: { initial: MoneyState }) {
   // A friend's read-only report: what they owe and for what, always current.
   // Showing the link again doesn't change it; "new link" turns the old one off.
   async function showReport(f: MoneyFriend, fresh = false) {
-    let token = fresh ? null : f.shareToken;
-    try {
-      if (!token) {
-        token = (await api<{ shareToken: string }>(`/api/money/friends/${f.id}/report`, { method: "POST" })).shareToken;
-        setToken(f.id, token);
-      }
-    } catch (err) {
-      return flash(errorMessage(err, "couldn't make a link"));
-    }
+    const token =
+      (fresh ? null : f.shareToken) ??
+      (await attempt("couldn't make a link", async () => {
+        const made = (await api<{ shareToken: string }>(`/api/money/friends/${f.id}/report`, { method: "POST" })).shareToken;
+        setToken(f.id, made);
+        return made;
+      }));
+    if (!token) return;
     const url = `${window.location.origin}/owed/${token}`;
     navigator.clipboard?.writeText(url).then(
       () => flash("link copied"),
@@ -196,74 +196,54 @@ export function Money({ initial }: { initial: MoneyState }) {
       </Modal>
     ));
 
-    try {
-      if (choice === "rotate") showReport(f, true);
-      else if (choice === "stop") {
+    if (choice === "rotate") showReport(f, true);
+    else if (choice === "stop") {
+      await attempt("couldn't change the link", async () => {
         setToken(f.id, (await api<{ shareToken: null }>(`/api/money/friends/${f.id}/report`, { method: "DELETE" })).shareToken);
         flash("that link is off");
-      }
-    } catch (err) {
-      flash(errorMessage(err, "couldn't change the link"));
+      });
     }
   }
 
-  async function settle(f: MoneyFriend, splitIds: number[], paidWith: number | null) {
-    try {
-      const all = await api<MoneySplit[]>(`/api/money/friends/${f.id}/settle`, { body: { splitIds, paidWith } });
-      setState(s => ({ ...s, splits: all }));
-      setOpen(null);
+  const settle = (f: MoneyFriend, splitIds: number[], paidWith: number | null) =>
+    attempt("couldn't settle up", async () => {
+      setSplits(await api<MoneySplit[]>(`/api/money/friends/${f.id}/settle`, { body: { splitIds, paidWith } }));
       flash(owed.get(f.id)?.count === splitIds.length ? `all square with ${f.name}` : `settled ${splitIds.length} with ${f.name}`);
-    } catch (err) {
-      flash(errorMessage(err, "couldn't settle up"));
-    }
-  }
+    });
 
-  async function unlink(tx: MoneyTransaction) {
-    try {
-      const all = await api<MoneySplit[]>(`/api/money/transactions/${tx.id}/payment`, { method: "DELETE" });
-      setState(s => ({ ...s, splits: all }));
-      setOpen(null);
+  const unlink = (tx: MoneyTransaction) =>
+    attempt("couldn't unlink it", async () => {
+      setSplits(await api<MoneySplit[]>(`/api/money/transactions/${tx.id}/payment`, { method: "DELETE" }));
       flash("unlinked: those are open again");
-    } catch (err) {
-      flash(errorMessage(err, "couldn't unlink it"));
-    }
-  }
+    });
 
   async function removeFriend(f: MoneyFriend) {
     const o = owed.get(f.id);
     const warn = o ? ` They still owe you ${formatMoney(o.cents)}.` : "";
     if (!(await confirm(`Remove ${f.name} and everything split with them?${warn}`))) return;
-    try {
+    await attempt("couldn't remove them", async () => {
       setState(await api<MoneyState>(`/api/money/friends/${f.id}`, { method: "DELETE" }));
       setFriendId(null);
-    } catch (err) {
-      flash(errorMessage(err, "couldn't remove them"));
-    }
+    });
   }
 
   async function removeDocument(id: number, name: string) {
-    const ids = new Set(transactions.filter(tx => tx.documentId === id).map(tx => tx.id));
-    const shared = [...ids].filter(i => sharesOf.has(i)).length;
+    const txs = inDocument.get(id) ?? [];
+    const shared = txs.filter(tx => sharesOf.has(tx.id)).length;
     const warn = shared ? ` ${shared} of them ${shared === 1 ? "is" : "are"} split with friends.` : "";
-    if (!(await confirm(`Remove “${name}” and its ${ids.size} transactions?${warn}`))) return;
-    try {
-      setState(await api<MoneyState>(`/api/money/documents/${id}`, { method: "DELETE" }));
-    } catch (err) {
-      flash(errorMessage(err, "couldn't remove that"));
-    }
+    if (!(await confirm(`Remove “${name}” and its ${plural(txs.length, "transaction")}?${warn}`))) return;
+    await attempt("couldn't remove that", async () => setState(await api<MoneyState>(`/api/money/documents/${id}`, { method: "DELETE" })));
   }
 
-  async function redescribe(id: number, columns: string[]) {
-    try {
+  const redescribe = (id: number, columns: string[]) =>
+    attempt("couldn't change them", async () => {
       setState(await api<MoneyState>(`/api/money/documents/${id}/descriptions`, { method: "PUT", body: { columns } }));
       setOpen({ kind: "docs" });
       flash("descriptions changed");
-    } catch (err) {
-      flash(errorMessage(err, "couldn't change them"));
-    }
-  }
+    });
 
   const picked = friendId === null ? null : (friends.find(f => f.id === friendId) ?? null);
+  const pickedOwes = picked && owed.get(picked.id);
   const describing = open?.kind === "describe" ? documents.find(d => d.id === open.id) : undefined;
   const settling = open?.kind === "settle" ? friends.find(f => f.id === open.id) : undefined;
   const sharing = open?.kind === "share" ? transactions.find(tx => tx.id === open.id) : undefined;
@@ -314,12 +294,12 @@ export function Money({ initial }: { initial: MoneyState }) {
           {picked && (
             <div className="mn-friendbar">
               <span>
-                {owed.get(picked.id)
-                  ? `${picked.name} owes you ${formatMoney(owed.get(picked.id)!.cents)} for ${owed.get(picked.id)!.count} thing${owed.get(picked.id)!.count === 1 ? "" : "s"}`
+                {pickedOwes
+                  ? `${picked.name} owes you ${formatMoney(pickedOwes.cents)} for ${plural(pickedOwes.count, "thing")}`
                   : `${picked.name} is all square`}
               </span>
               <span className="mn-friendbar-end">
-                {owed.get(picked.id) && (
+                {pickedOwes && (
                   <button type="button" className="btn good" onClick={() => setOpen({ kind: "settle", id: picked.id })}>
                     settle up
                   </button>
@@ -367,7 +347,7 @@ export function Money({ initial }: { initial: MoneyState }) {
             return (
               <section key={ym} className="mn-month">
                 <h2 className="shead">
-                  {monthLabel(ym)}
+                  {monthText(ym)}
                   {tot && (
                     <span>
                       spent {formatMoney(tot.spent)}
@@ -379,7 +359,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                   {txs.map(tx => (
                     <li key={tx.id}>
                       <button type="button" className="mn-tx" onClick={() => setOpen({ kind: "share", id: tx.id })}>
-                        <span className="mn-date">{dayLabel(tx.date)}</span>
+                        <span className="mn-date">{dayText(tx.date)}</span>
                         <span className="mn-desc">
                           {tx.description}
                           {paidBy.has(tx.id) && (
@@ -431,15 +411,13 @@ export function Money({ initial }: { initial: MoneyState }) {
           {documents.length ? (
             <ul className="mn-docs">
               {documents.map(d => {
-                const dates = transactions.filter(tx => tx.documentId === d.id).map(tx => tx.date).sort();
-                const span = dates.length
-                  ? `${dayLabel(dates[0])} ${dates[0].slice(0, 4)} to ${dayLabel(dates.at(-1)!)} ${dates.at(-1)!.slice(0, 4)}`
-                  : "";
+                const dates = (inDocument.get(d.id) ?? []).map(tx => tx.date).sort();
+                const span = dates.length ? `${dayText(dates[0], true)} to ${dayText(dates.at(-1)!, true)}` : "";
                 return (
                   <li key={d.id}>
                     <span className="mn-doc-name">{d.name}</span>
                     <span className="note">
-                      {dates.length} transaction{dates.length === 1 ? "" : "s"}
+                      {plural(dates.length, "transaction")}
                       {span && ` · ${span}`}
                     </span>
                     <span className="mn-doc-actions">
@@ -472,7 +450,7 @@ export function Money({ initial }: { initial: MoneyState }) {
       {describing && (
         <DescribeDialog
           name={describing.name}
-          transactions={transactions.filter(tx => tx.documentId === describing.id)}
+          transactions={inDocument.get(describing.id) ?? []}
           onSave={columns => redescribe(describing.id, columns)}
           onCancel={() => setOpen({ kind: "docs" })}
         />

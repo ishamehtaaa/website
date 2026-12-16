@@ -61,9 +61,9 @@ export type ReportLine = {
   description: string;
   total: number;
   share: number;
-  settledAt: string | null;
   record: [string, string][];
-  // the transfer they paid it back with, if I linked one (amount: cents sent)
-  paidWith: { date: string; amount: number } | null;
 };
-export type FriendReport = { name: string; open: ReportLine[]; settled: ReportLine[] };
+// what they paid back, under the transfer that paid it (amount: cents sent),
+// or none when I didn't link one
+export type PaidBack = { transfer: { date: string; amount: number } | null; lines: ReportLine[] };
+export type FriendReport = { name: string; open: ReportLine[]; paidBack: PaidBack[] };

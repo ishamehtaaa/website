@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
-import { amountText, formatMoney, parseAmount } from "@/lib/statements";
+import { amountText, formatMoney, parseAmount, plural } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
 import { StatementRecord } from "./StatementRecord";
 
@@ -131,7 +131,7 @@ export function ShareDialog({
         </p>
         {paidBack && (
           <p className="mn-paidback">
-            {paidBack.name} paid you back with this, for {paidBack.count} thing{paidBack.count === 1 ? "" : "s"} (
+            {paidBack.name} paid you back with this, for {plural(paidBack.count, "thing")} (
             {formatMoney(paidBack.total)}).{" "}
             <button type="button" className="textlink" onClick={paidBack.onUnlink}>
               unlink

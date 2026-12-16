@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { getDb, t } from "@/db";
-import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, StatementRow } from "@/lib/types";
+import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, PaidBack, ReportLine, StatementRow } from "@/lib/types";
 import { describe, friendSafe, type SourceField } from "@/lib/statements";
 import { randomToken } from "./auth";
 import { HttpError, notFound, numberIn, requiredText } from "./http";
@@ -32,6 +32,11 @@ export function moneyState(): MoneyState {
 }
 
 const MAX_ROWS = 20_000;
+
+// SQLite takes so many values per statement: big lists go 500 at a time
+function* chunks<T>(items: T[], size = 500): Generator<T[]> {
+  for (let i = 0; i < items.length; i += size) yield items.slice(i, i + size);
+}
 const MAX_CENTS = 100_000_000_00; // a hundred million dollars
 
 const cents = (v: unknown, what: string) => {
@@ -52,10 +57,9 @@ function statementRow(v: unknown): StatementRow {
   };
 }
 
-// a statement line: at most 50 [field, value] pairs of short text
-function sourceFields(v: unknown): SourceField[] | undefined {
-  if (v == null) return undefined;
-  if (!Array.isArray(v) || v.length > 50) throw new HttpError(400, "bad statement line");
+// a statement line: 1 to 50 [field, value] pairs of short text
+function sourceFields(v: unknown): SourceField[] {
+  if (!Array.isArray(v) || !v.length || v.length > 50) throw new HttpError(400, "bad statement line");
   return v.map(pair => {
     if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(x => typeof x === "string")) {
       throw new HttpError(400, "bad statement line");
@@ -64,13 +68,20 @@ function sourceFields(v: unknown): SourceField[] | undefined {
   });
 }
 
-const rowKey = (r: StatementRow) => `${r.date}|${r.amount}|${r.description}`;
+// Which stored transaction a statement row is. By its statement line, as the
+// bank wrote it: that never changes, where its description can (see
+// redescribe). Values only, since what a field is called can differ between
+// imports of one file (columns without names). Rows stored before lines were
+// kept go by date, amount and description instead.
+const lineKey = (date: string, amount: number, source: SourceField[]) =>
+  `line|${date}|${amount}|${JSON.stringify(source.map(([, v]) => v))}`;
+const bareKey = (date: string, amount: number, description: string) => `bare|${date}|${amount}|${description}`;
 
 // Keep a statement's rows. Statements overlap (this month's export repeats
 // last month's tail), so rows already stored are skipped. By count, not by
 // kind: two identical coffees on one day are two rows, and a file that has
 // both still adds the second. A row already stored without its statement
-// line (from before lines were kept) gets it from the new file.
+// line gets it from the new file.
 export function importStatement(body: Record<string, unknown>) {
   const name = requiredText(body.name, 120, "name");
   if (!Array.isArray(body.rows) || !body.rows.length) throw new HttpError(400, "no transactions in that file");
@@ -79,27 +90,19 @@ export function importStatement(body: Record<string, unknown>) {
 
   const db = getDb();
   return db.transaction(tx => {
-    const have = new Map<string, { id: number; bare: boolean }[]>();
-    for (const r of tx
-      .select({
-        id: t.moneyTransactions.id,
-        date: t.moneyTransactions.date,
-        description: t.moneyTransactions.description,
-        amount: t.moneyTransactions.amount,
-        bare: sql<number>`${t.moneyTransactions.source} is null`,
-      })
-      .from(t.moneyTransactions)
-      .all()) {
-      const k = rowKey(r);
-      have.set(k, [...(have.get(k) ?? []), { id: r.id, bare: !!r.bare }]);
+    const have = new Map<string, number[]>();
+    for (const r of tx.select().from(t.moneyTransactions).all()) {
+      const k = r.source?.length ? lineKey(r.date, r.amount, r.source) : bareKey(r.date, r.amount, r.description);
+      have.set(k, [...(have.get(k) ?? []), r.id]);
     }
     const fresh: StatementRow[] = [];
     let filled = 0;
     for (const r of rows) {
-      const match = have.get(rowKey(r))?.shift();
-      if (!match) fresh.push(r);
-      else if (match.bare && r.source?.length) {
-        tx.update(t.moneyTransactions).set({ source: r.source }).where(eq(t.moneyTransactions.id, match.id)).run();
+      if (have.get(lineKey(r.date, r.amount, r.source))?.shift() !== undefined) continue;
+      const bare = have.get(bareKey(r.date, r.amount, r.description))?.shift();
+      if (bare === undefined) fresh.push(r);
+      else {
+        tx.update(t.moneyTransactions).set({ source: r.source }).where(eq(t.moneyTransactions.id, bare)).run();
         filled++;
       }
     }
@@ -107,9 +110,9 @@ export function importStatement(body: Record<string, unknown>) {
     if (!fresh.length) return { added: 0, skipped, filled };
 
     const doc = tx.insert(t.moneyDocuments).values({ name }).returning().get();
-    for (let i = 0; i < fresh.length; i += 500) {
+    for (const chunk of chunks(fresh)) {
       tx.insert(t.moneyTransactions)
-        .values(fresh.slice(i, i + 500).map(r => ({ ...r, documentId: doc.id })))
+        .values(chunk.map(r => ({ ...r, documentId: doc.id })))
         .run();
     }
     return { added: fresh.length, skipped, filled };
@@ -149,8 +152,7 @@ export function deleteDocument(id: number) {
       .where(eq(t.moneyTransactions.documentId, id))
       .all()
       .map(r => r.id);
-    for (let i = 0; i < ids.length; i += 500) {
-      const chunk = ids.slice(i, i + 500);
+    for (const chunk of chunks(ids)) {
       tx.delete(t.moneySplits).where(inArray(t.moneySplits.transactionId, chunk)).run();
       // what a removed transfer paid back stays paid back
       tx.update(t.moneySplits).set({ paidWith: null }).where(inArray(t.moneySplits.paidWith, chunk)).run();
@@ -261,10 +263,10 @@ export function settleUp(friendId: number, body: Record<string, unknown>): Money
       if (other) throw new HttpError(409, "that transfer already paid back someone else");
     }
 
-    for (let i = 0; i < ids.length; i += 500) {
+    for (const chunk of chunks(ids)) {
       tx.update(t.moneySplits)
         .set({ settledAt: sql`(datetime('now'))`, paidWith: (paidWith as number | null | undefined) ?? null })
-        .where(inArray(t.moneySplits.id, ids.slice(i, i + 500)))
+        .where(inArray(t.moneySplits.id, chunk))
         .run();
     }
     return tx.select().from(t.moneySplits).all();
@@ -317,7 +319,7 @@ export function friendReport(token: string): FriendReport | null {
   const db = getDb();
   const friend = db.select().from(t.moneyFriends).where(eq(t.moneyFriends.shareToken, token)).get();
   if (!friend) return null;
-  const paid = alias(t.moneyTransactions, "paid");
+  const transfer = alias(t.moneyTransactions, "transfer");
   const lines = db
     .select({
       date: t.moneyTransactions.date,
@@ -326,22 +328,31 @@ export function friendReport(token: string): FriendReport | null {
       share: t.moneySplits.amount,
       settledAt: t.moneySplits.settledAt,
       source: t.moneyTransactions.source,
-      paidId: paid.id,
-      paidDate: paid.date,
-      paidAmount: paid.amount,
+      paidId: transfer.id,
+      paidDate: transfer.date,
+      paidAmount: transfer.amount,
     })
     .from(t.moneySplits)
     .innerJoin(t.moneyTransactions, eq(t.moneyTransactions.id, t.moneySplits.transactionId))
-    .leftJoin(paid, eq(paid.id, t.moneySplits.paidWith))
+    .leftJoin(transfer, eq(transfer.id, t.moneySplits.paidWith))
     .where(eq(t.moneySplits.friendId, friend.id))
     .orderBy(desc(t.moneyTransactions.date), desc(t.moneyTransactions.id))
     .all();
   // only what a friend may see of each statement line leaves the server
   // (and of their transfer, only when and how much)
-  const safe = lines.map(({ source, paidId, paidDate, paidAmount, ...l }) => ({
-    ...l,
-    record: friendSafe(source),
-    paidWith: paidId === null ? null : { date: paidDate!, amount: -paidAmount! },
-  }));
-  return { name: friend.name, open: safe.filter(l => !l.settledAt), settled: safe.filter(l => l.settledAt) };
+  const open: ReportLine[] = [];
+  const paid = new Map<number | null, PaidBack>();
+  for (const { settledAt, source, paidId, paidDate, paidAmount, ...l } of lines) {
+    const line = { ...l, record: friendSafe(source) };
+    if (!settledAt) open.push(line);
+    else {
+      if (!paid.has(paidId)) paid.set(paidId, { transfer: paidId === null ? null : { date: paidDate!, amount: -paidAmount! }, lines: [] });
+      paid.get(paidId)!.lines.push(line);
+    }
+  }
+  // newest transfer first, what no transfer is linked to last
+  const paidBack = [...paid]
+    .sort(([a, x], [b, y]) => (a === null ? 1 : b === null ? -1 : y.transfer!.date.localeCompare(x.transfer!.date) || b - a))
+    .map(([, p]) => p);
+  return { name: friend.name, open, paidBack };
 }
