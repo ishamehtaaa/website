@@ -1,7 +1,7 @@
 // Reading bank and card statements: CSV exports (every bank's columns differ,
-// so we guess which column is which and let the upload dialog correct it) and
-// OFX/QFX files (one fixed format). Pure, so the dialog previews a file before
-// anything is sent, and the server never sees the raw file.
+// so we guess which column is which and let the upload dialog correct it).
+// Pure, so the dialog previews a file before anything is sent, and the server
+// never sees the raw file.
 //
 // Amounts are integer cents, positive = money spent, negative = money in
 // (refunds, payments, pay).
@@ -12,7 +12,7 @@ export type StatementRow = { date: string; description: string; amount: number; 
 
 // The parts of a statement line a friend may see in their report: not account
 // numbers, emails, ids, running balances, or my own notes and tags.
-const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|fitid|balance|notes?$|tags?$/i;
+const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|balance|notes?$|tags?$/i;
 export const friendSafe = (source: SourceField[] | null | undefined): SourceField[] =>
   (source ?? []).filter(([k]) => !PRIVATE_FIELD.test(k));
 
@@ -199,6 +199,22 @@ export function guessMapping(table: string[][]): CsvMapping {
   return { header, date, description, fallback, amount, debit, credit, chargesNegative, dayFirst };
 }
 
+// A row as its statement record. Without column names, only the columns
+// that are understood, called by what they are: an unnamed one could be a
+// balance or an account number, which friends mustn't see.
+function record(r: string[], m: CsvMapping, names: string[]): SourceField[] {
+  const fields: [number | null, string][] = m.header
+    ? names.map((n, i) => [i, n])
+    : [
+        [m.date, "date"],
+        ...m.description.map((i): [number, string] => [i, "description"]),
+        [m.amount, "amount"],
+        [m.debit, "money out"],
+        [m.credit, "money in"],
+      ];
+  return fields.flatMap(([i, n]): SourceField[] => (i === null || !r[i]?.trim() ? [] : [[n, r[i].trim()]]));
+}
+
 // The statement's transactions under a mapping. Rows that aren't one (totals,
 // opening balances, notes) are skipped and counted.
 export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[]; skipped: number } {
@@ -222,8 +238,7 @@ export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[
       .replace(/\s+/g, " ") || (m.fallback === null ? "" : (r[m.fallback]?.trim() ?? ""));
     if (!date || amount === null || amount === 0) skipped++;
     else {
-      const names = columnNames(table, m);
-      const source = r.map((v, i): SourceField => [names[i] ?? `column ${i + 1}`, v.trim()]).filter(([, v]) => v);
+      const source = record(r, m, columnNames(table, m));
       rows.push({ date, description: description || "(no description)", amount, source });
     }
   }
@@ -247,33 +262,4 @@ export function recordColumns(sources: SourceField[][]): string[] {
   const seen = new Set<string>();
   for (const s of sources) for (const [f] of s) seen.add(f);
   return [...seen];
-}
-
-// ---- OFX / QFX ----
-
-export const isOfx = (text: string) => /<OFX>|OFXHEADER/i.test(text.slice(0, 2000));
-
-const entities = (s: string) =>
-  s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
-
-// OFX writes money in as positive, so spending flips to positive here.
-export function parseOfx(text: string): { rows: StatementRow[]; skipped: number } {
-  const rows: StatementRow[] = [];
-  let skipped = 0;
-  for (const block of text.split(/<STMTTRN>/i).slice(1)) {
-    const tag = (name: string) => block.match(new RegExp(`<${name}>\\s*([^<\\r\\n]*)`, "i"))?.[1].trim() ?? "";
-    const date = parseDate(tag("DTPOSTED").slice(0, 8));
-    const amount = parseAmount(tag("TRNAMT"));
-    const name = entities(tag("NAME"));
-    const memo = entities(tag("MEMO"));
-    const description = [name, memo && memo !== name ? memo : ""].filter(Boolean).join(" · ");
-    if (!date || amount === null || amount === 0) skipped++;
-    else {
-      const source = [...block.matchAll(/<([A-Z0-9.]+)>\s*([^<\r\n]+)/gi)]
-        .filter(x => !/^(STMTTRN|\/)/i.test(x[1]))
-        .map((x): SourceField => [x[1].toUpperCase(), entities(x[2].trim())]);
-      rows.push({ date, description: description || "(no description)", amount: -amount, source });
-    }
-  }
-  return { rows, skipped };
 }
