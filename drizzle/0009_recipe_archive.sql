@@ -1,0 +1,1 @@
+ALTER TABLE `recipes` ADD `archived_at` text;

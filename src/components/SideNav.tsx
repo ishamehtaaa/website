@@ -19,7 +19,7 @@ export async function SideNav() {
   });
 
   const main = [link("home", "/"), link("scrapbook", "/scrapbook"), link("bookshelf", "/bookshelf")];
-  const more = who ? [link("deals", "/flights"), link("utils", "/utils")] : [];
-  if (who === "owner") more.push(link("recipes", "/recipes"), link("money", "/money"));
+  const more = who ? [link("deals", "/flights"), link("utils", "/utils"), link("recipes", "/recipes")] : [];
+  if (who === "owner") more.push(link("money", "/money"));
   return <SideNavDrawer main={main} more={more} who={who} sub={sub} />;
 }

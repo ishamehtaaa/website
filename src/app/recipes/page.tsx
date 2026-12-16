@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
+import { recipeIngredientTerms } from "@/lib/recipe-filters";
 import { requireViewer } from "@/server/auth";
 import { listIngredientNames, listRecipes, type RecipeWorkFilter } from "@/server/recipes";
+import { IngredientFilters } from "./IngredientFilters";
 import "./recipes.css";
 
 export const metadata: Metadata = {
@@ -20,51 +22,62 @@ const quickFilters = [
 ] as const satisfies readonly { value: "" | RecipeWorkFilter; label: string }[];
 
 export default async function RecipesPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requireViewer("owner", "/recipes");
+  const who = await requireViewer("friend", "/recipes");
+  const owner = who === "owner";
   const filters = await searchParams;
   const query = filterValue(filters.q);
-  const ingredient = filterValue(filters.ingredient);
+  const ingredients = recipeIngredientTerms(filters.ingredient);
   const work = quickFilters.find(filter => filter.value === filters.work)?.value || undefined;
-  const filtered = Boolean(query || ingredient || work);
-  const recipes = listRecipes(query, ingredient, work);
+  const archived = owner && filters.view === "archived";
+  const filtered = Boolean(query || ingredients.length || work);
+  const recipes = listRecipes(query, ingredients, work, archived);
   const ingredientNames = listIngredientNames();
-  function filterHref(value: "" | RecipeWorkFilter) {
+  const clearHref = archived ? "/recipes?view=archived" : "/recipes";
+
+  function filterHref(value: "" | RecipeWorkFilter, archiveView = archived) {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    if (ingredient) params.set("ingredient", ingredient);
+    for (const ingredient of ingredients) params.append("ingredient", ingredient);
     if (value) params.set("work", value);
+    if (archiveView) params.set("view", "archived");
     return params.size ? `/recipes?${params}` : "/recipes";
   }
 
   return (
     <div className="recipes-page shell">
-      <TopBar title="recipes"><Link className="btn" href="/recipes/ingredients">Manage ingredients</Link></TopBar>
+      <TopBar title="recipes">
+        {owner && <Link className="btn" href="/recipes/ingredients">Manage ingredients</Link>}
+      </TopBar>
       <main>
         <div className="recipes-header">
-          <h2>Recipe collection</h2>
-          <p>{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}{filtered && " found"}</p>
+          <h2>{archived ? "Archived recipes" : "Recipe collection"}</h2>
+          <div className="recipes-header-actions">
+            <p>{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}{filtered && " found"}</p>
+            {owner && (
+              <Link className="btn" href={filterHref(work ?? "", !archived)}>
+                {archived ? "Recipe collection" : "View archive"}
+              </Link>
+            )}
+          </div>
         </div>
         <form action="/recipes" method="get" className="recipe-filters">
           {work && <input type="hidden" name="work" value={work} />}
+          {archived && <input type="hidden" name="view" value="archived" />}
           <label>
             Recipe name
             <input type="search" name="q" defaultValue={query} placeholder="e.g. roasted potatoes" maxLength={100} />
           </label>
-          <label>
-            Ingredient
-            <input type="search" name="ingredient" list="recipe-ingredients" defaultValue={ingredient} placeholder="e.g. olive oil" maxLength={100} />
-          </label>
-          <datalist id="recipe-ingredients">
-            {ingredientNames.map(name => <option key={name} value={name} />)}
-          </datalist>
+          <IngredientFilters key={JSON.stringify(ingredients)} initial={ingredients} names={ingredientNames} />
           <button type="submit" className="btn">Find recipes</button>
         </form>
         <nav className="recipe-quick-filters" aria-label="Recipe completeness">
           {quickFilters.map(({ value, label }) => (
             <Link key={value} className="btn" href={filterHref(value)}
-              aria-current={value === (work ?? "") ? "page" : undefined}>{label}</Link>
+              aria-current={value === (work ?? "") ? "page" : undefined}>
+              {archived && value === "" ? "All archived" : label}
+            </Link>
           ))}
-          {(query || ingredient) && <Link className="textlink" href="/recipes">Clear filters</Link>}
+          {filtered && <Link className="textlink" href={clearHref}>Clear filters</Link>}
         </nav>
         {recipes.length ? (
           <ul className="recipe-grid">
@@ -82,7 +95,9 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-        ) : <p className="recipe-empty">{filtered ? "No recipes match these filters." : "No recipes have been imported yet."}</p>}
+        ) : <p className="recipe-empty">
+          {filtered ? "No recipes match these filters." : archived ? "No archived recipes yet." : "No recipes in the collection."}
+        </p>}
       </main>
     </div>
   );

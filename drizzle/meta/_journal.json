@@ -64,6 +64,13 @@
       "when": 1797385090619,
       "tag": "0008_recipe_editing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797386180502,
+      "tag": "0009_recipe_archive",
+      "breakpoints": true
     }
   ]
 }
