@@ -9,6 +9,7 @@ import {
   guessMapping,
   parseCsv,
   slashDates,
+  spendingNegative,
   type CsvMapping,
 } from "@/lib/statements";
 import type { StatementRow } from "@/lib/types";
@@ -134,7 +135,8 @@ function Columns({ table, mapping: m, onChange }: { table: string[][]; mapping: 
   const names = columnNames(table, m);
   const set = (patch: Partial<CsvMapping>) => onChange({ ...m, ...patch });
   const body = m.header ? table.slice(1) : table;
-  const dates = slashDates(body.map(r => r[m.date] ?? ""));
+  const values = (i: number) => body.map(r => r[i] ?? "");
+  const dates = slashDates(values(m.date));
   const options = names.map((n, i) => (
     <option key={i} value={i}>
       {n}
@@ -157,7 +159,7 @@ function Columns({ table, mapping: m, onChange }: { table: string[][]; mapping: 
       <Field label="date">
         <select
           value={m.date}
-          onChange={e => set({ date: +e.target.value, dayFirst: slashDates(body.map(r => r[+e.target.value] ?? "")).dayFirst })}
+          onChange={e => set({ date: +e.target.value, dayFirst: slashDates(values(+e.target.value)).dayFirst })}
         >
           {options}
         </select>
@@ -193,7 +195,7 @@ function Columns({ table, mapping: m, onChange }: { table: string[][]; mapping: 
           onChange={e =>
             e.target.value === "pair"
               ? set({ amount: null, debit: m.debit ?? m.amount, credit: m.credit })
-              : set({ amount: +e.target.value, debit: null, credit: null })
+              : set({ amount: +e.target.value, debit: null, credit: null, chargesNegative: spendingNegative(values(+e.target.value)) })
           }
         >
           {options}

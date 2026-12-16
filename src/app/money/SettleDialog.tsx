@@ -1,11 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Field, Modal } from "@/components/Modal";
-import { formatMoney } from "@/lib/statements";
+import { dayText, formatMoney } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyTransaction } from "@/lib/types";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
 const MAX_TRANSFERS = 40;
 
 // They paid me back: for which things (all ticked to start), and with which
@@ -84,7 +82,7 @@ export function SettleDialog({
             <option value="">no transfer (cash, or it's not in a statement)</option>
             {transfers.map(({ tx }) => (
               <option key={tx.id} value={tx.id}>
-                {day(tx.date)} · {tx.description} · {formatMoney(-tx.amount)}
+                {dayText(tx.date, true)} · {tx.description} · {formatMoney(-tx.amount)}
                 {takenBy.has(tx.id) ? " (already linked)" : ""}
               </option>
             ))}
@@ -102,7 +100,7 @@ export function SettleDialog({
                     <input type="checkbox" checked={ticked.has(s.id)} onChange={() => toggle(s.id)} />
                     <span className="mn-settle-what">
                       {tx?.description}
-                      <span className="note">{tx && day(tx.date)}</span>
+                      <span className="note">{tx && dayText(tx.date, true)}</span>
                     </span>
                   </label>
                   <span className="mn-share-amt">{formatMoney(s.amount)}</span>

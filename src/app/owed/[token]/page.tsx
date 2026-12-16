@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
-import { amountText, formatMoney } from "@/lib/statements";
-import type { ReportLine } from "@/lib/types";
+import { amountText, dayText, formatMoney, plural } from "@/lib/statements";
+import type { PaidBack, ReportLine } from "@/lib/types";
 import { friendReport } from "@/server/money";
 import { StatementRecord } from "../../money/StatementRecord";
 import "./owed.css";
@@ -16,8 +16,6 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
 const sum = (lines: ReportLine[]) => lines.reduce((n, l) => n + l.share, 0);
 
 // each thing: when, what and its total, their share on the right, and the
@@ -33,7 +31,7 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
       {lines.map((l, i) => (
         <li key={i}>
           <div className="ow-line">
-            <span className="ow-date">{day(l.date)}</span>
+            <span className="ow-date">{dayText(l.date, true)}</span>
             <span className="ow-what">
               {l.description}
               <span className="ow-of">of {amountText(l.total)}</span>
@@ -48,35 +46,27 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
 }
 
 // what they paid back, under the transfer that paid it (when I linked one)
-function PaidBack({ lines }: { lines: ReportLine[] }) {
-  const groups = new Map<string, ReportLine[]>();
-  for (const l of lines) {
-    const k = l.paidWith ? `${l.paidWith.date}|${l.paidWith.amount}` : "";
-    groups.set(k, [...(groups.get(k) ?? []), l]);
-  }
-  const sorted = [...groups].sort(([a], [b]) => (b || "0").localeCompare(a || "0"));
-  return sorted.map(([k, ls], i) => {
-    const p = ls[0].paidWith;
-    return (
-      <div key={k} className="ow-paid">
-        {p ? (
-          <p className="ow-paid-head">
-            {day(p.date)} · you sent <b>{formatMoney(p.amount)}</b>
-          </p>
-        ) : (
-          sorted.length > 1 && <p className="ow-paid-head">also paid back</p>
-        )}
-        <Lines lines={ls} legend={i === 0} />
-      </div>
-    );
-  });
+function PaidBackList({ groups }: { groups: PaidBack[] }) {
+  return groups.map(({ transfer, lines }, i) => (
+    <div key={i} className="ow-paid">
+      {transfer ? (
+        <p className="ow-paid-head">
+          {dayText(transfer.date, true)} · you sent <b>{formatMoney(transfer.amount)}</b>
+        </p>
+      ) : (
+        groups.length > 1 && <p className="ow-paid-head">also paid back</p>
+      )}
+      <Lines lines={lines} legend={i === 0} />
+    </div>
+  ));
 }
 
 export default async function OwedPage({ params }: { params: Promise<{ token: string }> }) {
   const report = friendReport((await params).token);
   if (!report) notFound();
   const owes = sum(report.open);
-  const paid = sum(report.settled);
+  const settled = report.paidBack.flatMap(p => p.lines);
+  const paid = sum(settled);
 
   return (
     <div className="owed-page shell">
@@ -96,7 +86,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
       </p>
       {report.open.length > 0 && (
         <p className="note">
-          for {report.open.length} thing{report.open.length === 1 ? "" : "s"} you split
+          for {plural(report.open.length, "thing")} you split
         </p>
       )}
 
@@ -106,16 +96,16 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
         </section>
       )}
 
-      {report.settled.length > 0 && (
+      {settled.length > 0 && (
         <details className="ow-section ow-settled">
           <summary className="shead">
-            paid back <span>{formatMoney(paid)} · {report.settled.length}</span>
+            paid back <span>{formatMoney(paid)} · {settled.length}</span>
           </summary>
-          <PaidBack lines={report.settled} />
+          <PaidBackList groups={report.paidBack} />
         </details>
       )}
 
-      {!report.open.length && !report.settled.length && <p className="note">Nothing split yet.</p>}
+      {!report.open.length && !settled.length && <p className="note">Nothing split yet.</p>}
     </div>
   );
 }
