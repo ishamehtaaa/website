@@ -1,5 +1,5 @@
 // Emit a self-contained Node program that can add this Mac's recipes to the
-// production database. Only recipe data is included in the output.
+// production database. Pasted recipes are saved directly on the website.
 const Database = require("better-sqlite3");
 
 function importRecipes(bundle) {
@@ -53,10 +53,11 @@ function importRecipes(bundle) {
 const db = new Database(process.env.DB_PATH || "data/site.db", { readonly: true });
 try {
   const bundle = db.transaction(() => ({
-    recipes: db.prepare("SELECT id, title, source_url, lines, has_method, servings, revision FROM recipes ORDER BY id").all(),
+    recipes: db.prepare("SELECT id, title, source_url, lines, has_method, servings, revision FROM recipes WHERE id NOT GLOB 'paste-*' ORDER BY id").all(),
     ingredients: db.prepare(`
       SELECT ri.recipe_id, i.name, ri.position, ri.line, ri.amount, ri.amount_max, ri.unit, ri.description
       FROM recipe_ingredients ri LEFT JOIN ingredients i ON i.id = ri.ingredient_id
+      WHERE ri.recipe_id NOT GLOB 'paste-*'
       ORDER BY ri.recipe_id, ri.position
     `).all(),
     aliases: db.prepare(`

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, eq, exists, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { getDb, t, type DB } from "@/db";
 import type { RecipeLine } from "@/db/schema";
+import { recipeSourceUrl, recipeTimeFields, type RecipeDetails } from "@/lib/recipe-draft";
 import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
 import { formatIngredient, ingredientKey, parseAmount, recipeUnits } from "../../scripts/recipe-measurements.mjs";
 
@@ -90,17 +91,33 @@ function asObject(value: unknown) {
   return value as Record<string, unknown>;
 }
 
-export function updateRecipe(id: string, data: Record<string, unknown>) {
+function recipeDetails(value: unknown): RecipeDetails | null {
+  if (value == null) return null;
+  const data = asObject(value);
+  const details: RecipeDetails = {};
+  const author = optionalText(data.author, 160);
+  if (author) details.author = author;
+  const notes = optionalText(data.notes, 4000);
+  if (notes) details.notes = notes;
+  for (const { key, label } of recipeTimeFields) {
+    const value = data[key];
+    if (value == null || value === "") continue;
+    const minutes = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10_080) {
+      throw new HttpError(400, `${label} must be a whole number of minutes from 1 to 10,080.`);
+    }
+    details[key] = minutes;
+  }
+  return Object.keys(details).length ? details : null;
+}
+
+function recipeFields(data: Record<string, unknown>) {
   const title = requiredText(data.title, 180, "Recipe name");
   const rawServings = data.servings;
   const servings = rawServings == null || rawServings === "" ? null
     : typeof rawServings === "number" || typeof rawServings === "string" ? Number(rawServings) : NaN;
   if (servings !== null && (!Number.isInteger(servings) || servings < 1 || servings > 999)) {
     throw new HttpError(400, "Servings must be a whole number from 1 to 999.");
-  }
-  const revision = data.revision;
-  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) {
-    throw new HttpError(400, "Invalid recipe revision.");
   }
   if (!Array.isArray(data.lines) || data.lines.length > 250) throw new HttpError(400, "Enter up to 250 recipe rows.");
 
@@ -128,23 +145,65 @@ export function updateRecipe(id: string, data: Record<string, unknown>) {
     }
   }
 
+  return {
+    recipe: { title, servings, lines, hasMethod: lines.some(line => line.kind === "step") },
+    ingredients,
+  };
+}
+
+function sourceUrl(value: unknown) {
+  const raw = optionalText(value, 2049);
+  if (!raw) return "";
+  const url = raw.length <= 2048 && recipeSourceUrl(raw);
+  if (!url) throw new HttpError(400, "Enter a valid website URL starting with http or https.");
+  return url.href;
+}
+
+function writeIngredients(tx: Pick<DB, "select" | "insert">, id: string, ingredients: ReturnType<typeof recipeFields>["ingredients"]) {
+  for (const { name, ...ingredient } of ingredients) {
+    let ingredientId = name ? findIngredient(tx, name)?.id : null;
+    if (name && ingredientId == null) {
+      ingredientId = tx.insert(t.ingredients).values({ name }).returning({ id: t.ingredients.id }).get().id;
+    }
+    tx.insert(t.recipeIngredients).values({ ...ingredient, recipeId: id, ingredientId }).run();
+  }
+}
+
+export function createRecipe(data: Record<string, unknown>) {
+  const { requestId } = data;
+  if (typeof requestId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(requestId)) {
+    throw new HttpError(400, "Invalid recipe request.");
+  }
+  const id = `paste-${requestId}`;
+  const { recipe, ingredients } = recipeFields(data);
+  if (!ingredients.length && !recipe.hasMethod) throw new HttpError(400, "Add at least one ingredient or step.");
+  const values = { ...recipe, id, sourceUrl: sourceUrl(data.sourceUrl), details: recipeDetails(data.details) };
+  getDb().transaction(tx => {
+    const result = tx.insert(t.recipes).values(values).onConflictDoNothing({ target: t.recipes.id }).run();
+    if (result.changes) writeIngredients(tx, id, ingredients);
+  }, { behavior: "immediate" });
+  return id;
+}
+
+export function updateRecipe(id: string, data: Record<string, unknown>) {
+  const revision = data.revision;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) {
+    throw new HttpError(400, "Invalid recipe revision.");
+  }
+  const { recipe, ingredients } = recipeFields(data);
   getDb().transaction(tx => {
     const result = tx.update(t.recipes).set({
-      title, servings, revision: revision + 1, lines, hasMethod: lines.some(line => line.kind === "step"),
+      ...recipe,
+      revision: revision + 1,
+      sourceUrl: data.sourceUrl === undefined ? undefined : sourceUrl(data.sourceUrl),
+      details: data.details === undefined ? undefined : recipeDetails(data.details),
     }).where(and(eq(t.recipes.id, id), eq(t.recipes.revision, revision))).run();
     if (!result.changes) {
       if (!tx.select({ id: t.recipes.id }).from(t.recipes).where(eq(t.recipes.id, id)).get()) throw notFound();
       throw new HttpError(409, "This recipe changed while you were editing. Reload it before saving.");
     }
-
     tx.delete(t.recipeIngredients).where(eq(t.recipeIngredients.recipeId, id)).run();
-    for (const { name, ...ingredient } of ingredients) {
-      let ingredientId = name ? findIngredient(tx, name)?.id : null;
-      if (name && ingredientId == null) {
-        ingredientId = tx.insert(t.ingredients).values({ name }).returning({ id: t.ingredients.id }).get().id;
-      }
-      tx.insert(t.recipeIngredients).values({ ...ingredient, recipeId: id, ingredientId }).run();
-    }
+    writeIngredients(tx, id, ingredients);
   }, { behavior: "immediate" });
 }
 

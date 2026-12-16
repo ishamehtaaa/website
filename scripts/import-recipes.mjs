@@ -1,36 +1,7 @@
 import Database from "better-sqlite3";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { inferServings, ingredientKey, parseIngredientLine } from "./recipe-measurements.mjs";
-
-const quantity = /^(?:about\s+|approx\.?\s+|~\s*)?(?:\d+\/\d+|\d+(?:[.,]\d+)?|[¼-¾⅐-⅞])+(?:(?:\s*(?:[–—-]|to)\s*|\s+)(?:\d+\/\d+|\d+(?:[.,]\d+)?|[¼-¾⅐-⅞])+)?\s*/iu;
-const measurement = /^(?:(?:cups?|tablespoons?|teaspoons?|tbsp?s?|tsps?|ounces?|oz|pounds?|lbs?|kilograms?|kg|grams?|g|ml|liters?|litres?|cloves?|pinch(?:es)?|handfuls?|cans?|packages?|bags?|blocks?|bunch(?:es)?|heads?|pieces?|sheets?|slices?)(?:\s+of)?\.?(?=\s|$)\s*)+/iu;
-const leadingDetail = /^(?:(?:very|small|medium|large|extra-large|freshly|finely|roughly|thinly|chopped|minced|grated|ground)\s+)+/iu;
-const aliases = new Map([
-  ["carrots", "carrot"], ["eggs", "egg"], ["lemons", "lemon"], ["limes", "lime"],
-  ["onions", "onion"], ["shallots", "shallot"], ["potatoes", "potato"],
-  ["tomatoes", "tomato"], ["cucumbers", "cucumber"], ["scallions", "scallion"],
-  ["spring onion", "scallion"], ["spring onions", "scallion"], ["green onions", "scallion"],
-  ["bell peppers", "bell pepper"], ["garlic cloves", "garlic"], ["garlic clove", "garlic"],
-  ["extra virgin olive oil", "olive oil"], ["extra-virgin olive oil", "olive oil"],
-  ["kosher salt", "salt"], ["sea salt", "salt"], ["table salt", "salt"],
-]);
-
-function ingredientName(line) {
-  const name = line.toLowerCase()
-    .replace(quantity, "")
-    .replace(/^\([^)]*\)\s*/u, "")
-    .replace(measurement, "")
-    .replace(leadingDetail, "")
-    .replace(measurement, "")
-    .split(/[,;(]|\s+(?:for serving|to taste|as needed|of your choice)\b/u, 1)[0]
-    .replace(/^(?:(?:zest|juice) (?:and (?:zest|juice) )?of\s+)/u, "")
-    .replace(quantity, "")
-    .replace(/\s+/gu, " ")
-    .trim().replace(/[.:]+$/u, "");
-  if (!/^\p{L}/u.test(name) || name.length > 80) return null;
-  return ingredientKey(aliases.get(name) ?? name);
-}
+import { inferServings, ingredientName, parseIngredientLine } from "./recipe-measurements.mjs";
 
 function parseRecipe(markdown) {
   const lines = [];

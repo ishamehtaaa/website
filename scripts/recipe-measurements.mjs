@@ -27,6 +27,8 @@ const units = new Map([
   ["sprig", ["sprig", "sprigs"]],
   ["head", ["head", "heads"]],
   ["piece", ["piece", "pieces"]],
+  ["inch", ["inch", "inches"]],
+  ["stalk", ["stalk", "stalks"]],
 ]);
 
 export const recipeUnits = [...units.keys()];
@@ -102,7 +104,36 @@ export function formatIngredient({ amount, amountMax, unit, description }, ratio
   let label = unit;
   const scaled = (amountMax ?? amount ?? 1) * ratio;
   if (unit && scaled > 1 && !["g", "kg", "ml", "l", "tsp", "tbsp", "oz", "lb"].includes(unit)) {
-    label = unit === "pinch" ? "pinches" : unit === "bunch" ? "bunches" : unit + "s";
+    label = ["pinch", "bunch", "inch"].includes(unit) ? unit + "es" : unit + "s";
   }
   return [formatAmount(amount, amountMax, ratio), label, description].filter(Boolean).join(" ");
+}
+
+const quantity = /^(?:about\s+|approx\.?\s+|~\s*)?(?:\d+\/\d+|\d+(?:[.,]\d+)?|[¼-¾⅐-⅞])+(?:(?:\s*(?:[–—-]|to)\s*|\s+)(?:\d+\/\d+|\d+(?:[.,]\d+)?|[¼-¾⅐-⅞])+)?\s*/iu;
+const measurement = /^(?:(?:cups?|tablespoons?|teaspoons?|tbsp?s?|tsps?|ounces?|oz|pounds?|lbs?|kilograms?|kg|grams?|g|ml|liters?|litres?|cloves?|pinch(?:es)?|handfuls?|cans?|packages?|bags?|blocks?|bunch(?:es)?|heads?|pieces?|sheets?|slices?)(?:\s+of)?\.?(?=\s|$)\s*)+/iu;
+const leadingDetail = /^(?:(?:very|small|medium|large|extra-large|freshly|finely|roughly|thinly|chopped|minced|grated|ground)\s+)+/iu;
+const aliases = new Map([
+  ["carrots", "carrot"], ["eggs", "egg"], ["lemons", "lemon"], ["limes", "lime"],
+  ["onions", "onion"], ["shallots", "shallot"], ["potatoes", "potato"],
+  ["tomatoes", "tomato"], ["cucumbers", "cucumber"], ["scallions", "scallion"],
+  ["spring onion", "scallion"], ["spring onions", "scallion"], ["green onions", "scallion"],
+  ["bell peppers", "bell pepper"], ["garlic cloves", "garlic"], ["garlic clove", "garlic"],
+  ["extra virgin olive oil", "olive oil"], ["extra-virgin olive oil", "olive oil"],
+  ["kosher salt", "salt"], ["sea salt", "salt"], ["table salt", "salt"],
+]);
+
+export function ingredientName(line) {
+  const name = line.toLowerCase()
+    .replace(quantity, "")
+    .replace(/^\([^)]*\)\s*/u, "")
+    .replace(measurement, "")
+    .replace(leadingDetail, "")
+    .replace(measurement, "")
+    .split(/[,;(]|\s+(?:for serving|to taste|as needed|of your choice)\b/u, 1)[0]
+    .replace(/^(?:(?:zest|juice) (?:and (?:zest|juice) )?of\s+)/u, "")
+    .replace(quantity, "")
+    .replace(/\s+/gu, " ")
+    .trim().replace(/[.:]+$/u, "");
+  if (!/^\p{L}/u.test(name) || name.length > 80) return null;
+  return ingredientKey(aliases.get(name) ?? name);
 }

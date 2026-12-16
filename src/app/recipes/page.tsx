@@ -46,7 +46,10 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   return (
     <div className="recipes-page shell">
       <TopBar title="recipes">
-        {owner && <Link className="btn" href="/recipes/ingredients">Manage ingredients</Link>}
+        {owner && <>
+          <Link className="btn" href="/recipes/ingredients">Manage ingredients</Link>
+          <Link className="btn primary" href="/recipes/paste">Paste recipe</Link>
+        </>}
       </TopBar>
       <main>
         <div className="recipes-header">

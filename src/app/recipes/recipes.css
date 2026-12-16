@@ -271,3 +271,24 @@
     &:focus-visible { text-decoration: underline; }
   }
 }
+
+.recipes-page {
+  .recipe-paste-form, .recipe-edit-details {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .recipe-paste-title { margin-bottom: var(--space-4); }
+  .recipe-paste-form #recipe-paste-help, .recipe-metadata { color: var(--muted); }
+  .recipe-edit-details {
+    padding-block: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  }
+  .recipe-edit-times {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+    gap: var(--space-3);
+  }
+  .recipe-edit-notes, .recipe-metadata { margin-top: var(--space-4); }
+  .recipe-notes { white-space: pre-line; }
+}
