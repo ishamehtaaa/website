@@ -102,7 +102,7 @@ export function UploadDialog({
           onDragLeave={() => setOver(false)}
           onDrop={drop}
         >
-          <input type="file" accept=".csv,.ofx,.qfx,.txt,text/csv" onChange={e => load(e.target.files?.[0])} />
+          <input type="file" accept=".csv,.tsv,.ofx,.qfx,.txt,text/csv,text/tab-separated-values" onChange={e => load(e.target.files?.[0])} />
           <b>{loaded ? loaded.file : "choose a file"}</b>
           <span className="note">{loaded ? "or drop another" : "or drop it here · CSV, OFX or QFX"}</span>
         </label>
