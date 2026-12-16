@@ -69,6 +69,27 @@ Paste a link into the title box to fill in the title, author and reading time. T
 
 The bookshelf installs as a home-screen app ("notes"). On Android, sharing a link to it opens a prefilled add.
 
+## Recipes
+
+The site owner can open `/recipes` from the menu after logging in. Search by recipe name, ingredient, or both. Each recipe has its ingredient lines, any extracted directions, and a link to the source post.
+
+**Edit recipe** lets you correct the title, base servings, ingredient rows, and directions. Enter an amount as a decimal, fraction, mixed number, or range. Choose a standard unit and use the ingredient name field for filtering. The cooking description can retain details such as “finely chopped” or a particular type of olive oil. When base servings are set, the recipe page can scale measured ingredients. Amounts without a numeric value, oven settings, and amounts written in the directions are left as written.
+
+**Manage ingredients** renames or combines commonly used ingredient names across all recipes. Previous names remain aliases for filters and new imports. A change to a single recipe can also select an existing ingredient name without changing other recipes.
+
+The site uses its existing SQLite database. Recipes are keyed by Instagram post ID. Each ingredient row links to the shared ingredient list and stores its position, cooking description, numeric amount or range, and unit separately. Imports infer some amounts and names, add new post IDs, and preserve existing edits. Ambiguous quantities remain in the ingredient text. Raw captions and posts awaiting review stay with the extractor.
+
+With the Instagram recipe project beside this checkout, import the cleaned collection or process a dated Drive export directly:
+
+```sh
+node scripts/import-recipes.mjs ../instagram/output
+python3 scripts/import-instagram-drive.py meta-2026-Dec-15-16-02-46
+```
+
+The Drive command uses the local `instagram:` rclone remote and runs on the Mac that has authorized it. It downloads the single saved-post JSON to a temporary directory, generates Markdown there, and imports that batch into the local website database. The same import can run again safely. Run `node scripts/import-recipes.mjs --backfill` to populate measurements on previously imported recipes without reimporting them.
+
+The production website has a separate SQLite database. After deploying the website code, run the Node importer inside the website container with the extractor output mounted or copied in privately. The website container does not need Drive credentials. To automate live updates later, schedule the Mac to fetch and process new Drive folders and transfer the resulting batches to the server for import. The local website database is ignored by git.
+
 ## Utils
 
 Tools for you and friends at `/utils`, also served at the root of `utils.ishamehta.ca`.

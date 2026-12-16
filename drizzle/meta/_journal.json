@@ -50,6 +50,20 @@
       "when": 1797382758764,
       "tag": "0006_money_paid_with",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797384708470,
+      "tag": "0007_worried_sleepwalker",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797385090619,
+      "tag": "0008_recipe_editing",
+      "breakpoints": true
     }
   ]
 }
