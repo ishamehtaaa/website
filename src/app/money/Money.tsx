@@ -283,7 +283,7 @@ export function Money({ initial }: { initial: MoneyState }) {
 
       {!transactions.length ? (
         <div className="card mn-empty">
-          <p>Add a bank or credit card statement to start: a CSV export, or an OFX/QFX file.</p>
+          <p>Add a bank or credit card statement to start: a CSV export.</p>
           <p className="note">
             Then tap anything you split with someone to say who owes you what. It stays here, just for you.
           </p>

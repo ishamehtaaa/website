@@ -7,18 +7,16 @@ import {
   csvRows,
   formatMoney,
   guessMapping,
-  isOfx,
   parseCsv,
-  parseOfx,
   slashDates,
   type CsvMapping,
 } from "@/lib/statements";
 import type { StatementRow } from "@/lib/types";
 
-// The file is read and parsed right here in the browser. CSVs get a best
-// guess at which column is which, shown as a preview you can correct; OFX/QFX
-// needs no guessing. Only the resulting rows go to the server.
-type Loaded = { file: string; ofx: { rows: StatementRow[]; skipped: number } } | { file: string; table: string[][] };
+// The file is read and parsed right here in the browser, with a best guess at
+// which column is which, shown as a preview you can correct. Only the
+// resulting rows go to the server.
+type Loaded = { file: string; table: string[][] };
 
 const PREVIEW = 6;
 const baseName = (file: string) => file.replace(/\.[^.]+$/, "");
@@ -41,25 +39,17 @@ export function UploadDialog({
     if (!file) return;
     setError("");
     if (file.size > 10_000_000) return setError("that file is over 10 MB");
-    if (/\.pdf$/i.test(file.name)) return setError("PDFs can't be read yet: download a CSV (or OFX/QFX) from your bank instead");
+    if (/\.pdf$/i.test(file.name)) return setError("PDFs can't be read yet: download a CSV from your bank instead");
     const text = await file.text();
-    setName(baseName(file.name));
-    if (isOfx(text)) {
-      setMapping(null);
-      setLoaded({ file: file.name, ofx: parseOfx(text) });
-      return;
-    }
     const table = parseCsv(text);
     if (!table.length) return setError("that file is empty");
+    setName(baseName(file.name));
     setMapping(guessMapping(table));
     setLoaded({ file: file.name, table });
   }
 
-  const table = loaded && "table" in loaded ? loaded.table : null;
-  const result = useMemo(
-    () => (loaded && "ofx" in loaded ? loaded.ofx : table && mapping ? csvRows(table, mapping) : null),
-    [loaded, table, mapping],
-  );
+  const table = loaded?.table ?? null;
+  const result = useMemo(() => (table && mapping ? csvRows(table, mapping) : null), [table, mapping]);
   const spent = result?.rows.reduce((n, r) => n + Math.max(0, r.amount), 0) ?? 0;
   const came = result?.rows.reduce((n, r) => n + Math.max(0, -r.amount), 0) ?? 0;
 
@@ -102,9 +92,9 @@ export function UploadDialog({
           onDragLeave={() => setOver(false)}
           onDrop={drop}
         >
-          <input type="file" accept=".csv,.tsv,.ofx,.qfx,.txt,text/csv,text/tab-separated-values" onChange={e => load(e.target.files?.[0])} />
+          <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onChange={e => load(e.target.files?.[0])} />
           <b>{loaded ? loaded.file : "choose a file"}</b>
-          <span className="note">{loaded ? "or drop another" : "or drop it here · CSV, OFX or QFX"}</span>
+          <span className="note">{loaded ? "or drop another" : "or drop it here · CSV"}</span>
         </label>
         {error && <p className="mn-error">{error}</p>}
 

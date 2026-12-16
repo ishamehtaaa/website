@@ -78,13 +78,12 @@ Tools for you and friends at `/utils`, also served at the root of `utils.ishameh
 ## Money
 
 `/money` is just for you (log in; friends never see it or its menu link). Add a bank or credit card statement with **+ statement**:
-- **CSV** exports from any bank. It guesses which column is the date, description and amount (or separate money out / in columns). Open **columns** in the dialog to fix a wrong guess. Check the preview's spent / in totals: if they look swapped, tick or untick **spending is negative in this file**.
-- **OFX / QFX** files need no setup.
-- **PDF** statements can't be read yet.
+- **CSV** (or tab-separated) exports from any bank, with or without a header row. It guesses which column is the date, description and amount (or separate money out / in columns). Open **columns** in the dialog to fix a wrong guess. Check the preview's spent / in totals: if they look swapped, tick or untick **spending is negative in this file**.
+- **PDF**, OFX and QFX statements can't be read.
 
-The file is read in your browser; only its transactions are saved, each with its line from the statement (tap a transaction to see it). Adding a file again fills in that line for transactions added before lines were kept, splits and all. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe.
+The file is read in your browser; only its transactions are saved, each with its line from the statement (tap a transaction to see it). Adding a file again fills in that line for transactions added before lines were kept, splits and all. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe. **statements** (at the top) lists them: **columns** picks again which columns make up a statement's descriptions (splits stay), and **remove** takes one out.
 
-Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back. Friends here are only names, separate from the friend link.
+Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back: tick what they paid for and pick their transfer from your statements, if it's there. Their report then shows what that transfer paid back. Tap the transfer to **unlink** it if you picked the wrong one. Friends here are only names, separate from the friend link.
 
 **report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off; **stop sharing** turns it off entirely.
 
