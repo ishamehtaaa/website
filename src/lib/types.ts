@@ -53,6 +53,9 @@ export type MoneyState = {
 };
 // a share as the split dialog sends it
 export type ShareInput = { friendId: number; amount: number };
+// an expense added by hand: amount is what I spent, or with paidBy (a
+// friend), my share of what they paid
+export type ExpenseInput = { date: string; description: string; amount: number; paidBy: number | null };
 
 // a friend's read-only report: what they owe me, and for what
 // record: the statement's line for it, minus anything private (see friendSafe)
@@ -60,10 +63,13 @@ export type ReportLine = {
   date: string;
   description: string;
   total: number;
+  // what they owe me for it; negative when they paid and it's my share I owe
   share: number;
+  // they paid it (added by hand): total is my share
+  theyPaid: boolean;
   record: [string, string][];
 };
-// what they paid back, under the transfer that paid it (amount: cents sent),
-// or none when I didn't link one
-export type PaidBack = { transfer: { date: string; amount: number } | null; lines: ReportLine[] };
+// what's been settled, under the transfer that settled it, when I linked one:
+// theirs to me (fromThem) or mine to them; amount is what was sent
+export type PaidBack = { transfer: { date: string; amount: number; fromThem: boolean } | null; lines: ReportLine[] };
 export type FriendReport = { name: string; open: ReportLine[]; paidBack: PaidBack[] };

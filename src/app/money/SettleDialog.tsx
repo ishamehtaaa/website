@@ -5,10 +5,14 @@ import { dayText, formatMoney } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyTransaction } from "@/lib/types";
 
 const MAX_TRANSFERS = 40;
+// people round (52.98 owed, 53 sent): a transfer this close is the right amount
+const CLOSE = 200;
+const close = (a: number, b: number) => Math.abs(Math.abs(a) - Math.abs(b)) <= CLOSE;
 
-// They paid me back: for which things (all ticked to start), and with which
-// transfer in my statements, if it's there. Transfers that look like theirs
-// (their name in it, or the right amount) come first.
+// Settling up: for which things (all ticked to start), and with which
+// transfer in my statements, if it's there: theirs to me when they owe me,
+// mine to them when I owe them. Transfers that look right (their name in it,
+// or within $2 of the amount) come first.
 export function SettleDialog({
   friend,
   open,
@@ -18,10 +22,10 @@ export function SettleDialog({
   onCancel,
 }: {
   friend: MoneyFriend;
-  // their unsettled shares
+  // what's open between us: their shares (positive), and what I owe (negative)
   open: MoneySplit[];
   transactions: MoneyTransaction[];
-  // transfer id -> the friend it already paid back for
+  // transfer id -> the friend it already settled up with
   takenBy: Map<number, number>;
   onSettle: (splitIds: number[], paidWith: number | null) => Promise<void>;
   onCancel: () => void;
@@ -29,22 +33,25 @@ export function SettleDialog({
   const byId = useMemo(() => new Map(transactions.map(tx => [tx.id, tx])), [transactions]);
   const [ticked, setTicked] = useState(() => new Set(open.map(s => s.id)));
   const total = open.filter(s => ticked.has(s.id)).reduce((n, s) => n + s.amount, 0);
+  // net: positive, they owe me; negative, I owe them
   const owed = open.reduce((n, s) => n + s.amount, 0);
+  const toThem = owed < 0;
 
   const transfers = useMemo(() => {
     const name = new RegExp(`\\b${friend.name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
     const mentions = (tx: MoneyTransaction) => [tx.description, ...(tx.source ?? []).map(([, v]) => v)].some(v => name.test(v));
-    const score = (tx: MoneyTransaction) => (mentions(tx) ? 2 : 0) + (-tx.amount === owed ? 1 : 0);
+    const score = (tx: MoneyTransaction) => (mentions(tx) ? 2 : 0) + (close(tx.amount, owed) ? 1 : 0);
+    // money in from them, or money out to them; from a statement, not added by hand
     return transactions
-      .filter(tx => tx.amount < 0 && (takenBy.get(tx.id) ?? friend.id) === friend.id)
+      .filter(tx => tx.documentId !== null && (toThem ? tx.amount > 0 : tx.amount < 0) && (takenBy.get(tx.id) ?? friend.id) === friend.id)
       .map(tx => ({ tx, score: score(tx) }))
       .sort((a, b) => b.score - a.score || b.tx.date.localeCompare(a.tx.date))
       .slice(0, MAX_TRANSFERS);
-  }, [transactions, takenBy, friend, owed]);
+  }, [transactions, takenBy, friend, owed, toThem]);
   const [paidWith, setPaidWith] = useState<number | null>(() => (transfers[0]?.score ? transfers[0].tx.id : null));
   const [busy, setBusy] = useState(false);
 
-  const sent = paidWith === null ? null : -byId.get(paidWith)!.amount;
+  const sent = paidWith === null ? null : Math.abs(byId.get(paidWith)!.amount);
 
   async function submit() {
     if (busy || !ticked.size) return;
@@ -62,7 +69,7 @@ export function SettleDialog({
 
   return (
     <Modal
-      title={`${friend.name} paid you back`}
+      title={toThem ? `you paid ${friend.name} back` : `${friend.name} paid you back`}
       onSubmit={submit}
       onCancel={onCancel}
       actions={
@@ -71,7 +78,7 @@ export function SettleDialog({
             cancel
           </button>
           <button type="submit" className="btn primary" disabled={busy || !ticked.size}>
-            {busy ? "settling…" : `settle ${formatMoney(total)}`}
+            {busy ? "settling…" : `settle ${formatMoney(Math.abs(total))}`}
           </button>
         </>
       }
@@ -82,7 +89,7 @@ export function SettleDialog({
             <option value="">no transfer (cash, or it's not in a statement)</option>
             {transfers.map(({ tx }) => (
               <option key={tx.id} value={tx.id}>
-                {dayText(tx.date, true)} · {tx.description} · {formatMoney(-tx.amount)}
+                {dayText(tx.date, true)} · {tx.description} · {formatMoney(Math.abs(tx.amount))}
                 {takenBy.has(tx.id) ? " (already linked)" : ""}
               </option>
             ))}
@@ -103,18 +110,24 @@ export function SettleDialog({
                       <span className="note">{tx && dayText(tx.date, true)}</span>
                     </span>
                   </label>
-                  <span className="mn-share-amt">{formatMoney(s.amount)}</span>
+                  <span className="mn-share-amt">{s.amount < 0 ? `you owe ${formatMoney(-s.amount)}` : formatMoney(s.amount)}</span>
                 </li>
               );
             })}
           </ul>
         </div>
 
-        {sent !== null && sent !== total && (
-          <p className="note">
-            The transfer is {formatMoney(sent)}; what&rsquo;s ticked comes to {formatMoney(total)}.
-          </p>
-        )}
+        {sent !== null &&
+          sent !== Math.abs(total) &&
+          (close(sent, total) ? (
+            <p className="note">
+              Close enough: {formatMoney(sent)} sent for {formatMoney(Math.abs(total))}, so it settles all of it.
+            </p>
+          ) : (
+            <p className="note">
+              The transfer is {formatMoney(sent)}; what&rsquo;s ticked comes to {formatMoney(Math.abs(total))}.
+            </p>
+          ))}
       </div>
     </Modal>
   );

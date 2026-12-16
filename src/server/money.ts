@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { getDb, t } from "@/db";
 import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, PaidBack, ReportLine, StatementRow } from "@/lib/types";
@@ -31,6 +31,8 @@ export function moneyState(): MoneyState {
   };
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
 const MAX_ROWS = 20_000;
 
 // SQLite takes so many values per statement: big lists go 500 at a time
@@ -44,13 +46,17 @@ const cents = (v: unknown, what: string) => {
   return numberIn(v, -MAX_CENTS, MAX_CENTS, what);
 };
 
+// "YYYY-MM-DD", a real day
+function day(v: unknown, what: string): string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new HttpError(400, `bad ${what}`);
+  return v;
+}
+
 function statementRow(v: unknown): StatementRow {
   if (!v || typeof v !== "object") throw new HttpError(400, "bad row");
   const r = v as Record<string, unknown>;
-  const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
-  if (!date || Number.isNaN(Date.parse(date))) throw new HttpError(400, "bad date in a row");
   return {
-    date,
+    date: day(r.date, "date in a row"),
     description: requiredText(r.description, 300, "description"),
     amount: cents(r.amount, "amount"),
     source: sourceFields(r.source),
@@ -91,7 +97,7 @@ export function importStatement(body: Record<string, unknown>) {
   const db = getDb();
   return db.transaction(tx => {
     const have = new Map<string, number[]>();
-    for (const r of tx.select().from(t.moneyTransactions).all()) {
+    for (const r of tx.select().from(t.moneyTransactions).where(isNotNull(t.moneyTransactions.documentId)).all()) {
       const k = r.source?.length ? lineKey(r.date, r.amount, r.source) : bareKey(r.date, r.amount, r.description);
       have.set(k, [...(have.get(k) ?? []), r.id]);
     }
@@ -174,11 +180,74 @@ export function addFriend(body: Record<string, unknown>): MoneyFriend {
   return db.insert(t.moneyFriends).values({ name }).returning(friendFields).get();
 }
 
-// A friend and every share of theirs, settled or not.
+// A friend and every share of theirs, settled or not. Expenses they paid
+// stay, as mine.
 export function deleteFriend(id: number) {
   getDb().transaction(tx => {
     tx.delete(t.moneySplits).where(eq(t.moneySplits.friendId, id)).run();
+    tx.update(t.moneyTransactions).set({ paidBy: null }).where(eq(t.moneyTransactions.paidBy, id)).run();
     tx.delete(t.moneyFriends).where(eq(t.moneyFriends.id, id)).run();
+  });
+}
+
+// ---- expenses added by hand ----
+
+// { date, description, amount, paidBy }: amount is what I spent, or with
+// paidBy (a friend), my share of what they paid, which I then owe them.
+function expenseInput(tx: Tx, body: Record<string, unknown>) {
+  const amount = cents(body.amount, "amount");
+  if (amount <= 0) throw new HttpError(400, "the amount has to be more than $0");
+  const { paidBy } = body;
+  if (paidBy != null && !Number.isSafeInteger(paidBy)) throw new HttpError(400, "bad friend");
+  if (paidBy != null && !tx.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(eq(t.moneyFriends.id, paidBy as number)).get()) {
+    throw new HttpError(400, "unknown friend");
+  }
+  return {
+    date: day(body.date, "date"),
+    description: requiredText(body.description, 300, "description"),
+    amount,
+    paidBy: (paidBy as number | null | undefined) ?? null,
+  };
+}
+
+// what I owe the friend who paid: one split of -amount, open
+const debt = (tx: Tx, transactionId: number, friendId: number, amount: number) =>
+  tx.insert(t.moneySplits).values({ transactionId, friendId, amount: -amount }).run();
+
+export function addExpense(body: Record<string, unknown>) {
+  getDb().transaction(tx => {
+    const e = expenseInput(tx, body);
+    const { id } = tx.insert(t.moneyTransactions).values(e).returning({ id: t.moneyTransactions.id }).get();
+    if (e.paidBy !== null) debt(tx, id, e.paidBy, e.amount);
+  });
+}
+
+function handAdded(tx: Tx, id: number) {
+  const found = tx.select().from(t.moneyTransactions).where(eq(t.moneyTransactions.id, id)).get();
+  if (!found) throw notFound();
+  if (found.documentId !== null) throw new HttpError(400, "that came from a statement: only expenses added by hand change");
+  return found;
+}
+
+// Change an expense added by hand. What I owe for it stays settled only if
+// who paid and how much stay the same; a friend-paid one is split with no one
+// else, and one I paid keeps its shares.
+export function editExpense(id: number, body: Record<string, unknown>) {
+  getDb().transaction(tx => {
+    const old = handAdded(tx, id);
+    const e = expenseInput(tx, body);
+    tx.update(t.moneyTransactions).set(e).where(eq(t.moneyTransactions.id, id)).run();
+    if (old.paidBy === e.paidBy && old.amount === e.amount) return;
+    if (old.paidBy !== null || e.paidBy !== null) tx.delete(t.moneySplits).where(eq(t.moneySplits.transactionId, id)).run();
+    if (e.paidBy !== null) debt(tx, id, e.paidBy, e.amount);
+  });
+}
+
+export function deleteExpense(id: number) {
+  getDb().transaction(tx => {
+    handAdded(tx, id);
+    tx.delete(t.moneySplits).where(eq(t.moneySplits.transactionId, id)).run();
+    tx.delete(t.moneyTransactions).where(eq(t.moneyTransactions.id, id)).run();
   });
 }
 
@@ -197,9 +266,9 @@ export function setShares(transactionId: number, body: Record<string, unknown>):
 
   const db = getDb();
   return db.transaction(tx => {
-    if (!tx.select({ id: t.moneyTransactions.id }).from(t.moneyTransactions).where(eq(t.moneyTransactions.id, transactionId)).get()) {
-      throw notFound();
-    }
+    const found = tx.select({ paidBy: t.moneyTransactions.paidBy }).from(t.moneyTransactions).where(eq(t.moneyTransactions.id, transactionId)).get();
+    if (!found) throw notFound();
+    if (found.paidBy !== null) throw new HttpError(400, "a friend paid this one: change it instead");
     const ids = shares.map(s => s.friendId);
     if (ids.length) {
       const known = tx.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(inArray(t.moneyFriends.id, ids)).all();
@@ -224,9 +293,10 @@ export function setShares(transactionId: number, body: Record<string, unknown>):
   });
 }
 
-// They paid me back for some of what they owe (splitIds; all of it when
-// left out), maybe with a transfer that's in my statements (paidWith: a
-// money-in transaction, which then stands for their payment).
+// We're square on some of what's open between us (splitIds; all of it when
+// left out), maybe with a transfer in my statements (paidWith): money in when
+// they paid me back, money out when I paid them. The transfer then stands
+// for that payment, and a transfer out doesn't count as my spending.
 export function settleUp(friendId: number, body: Record<string, unknown>): MoneySplit[] {
   const { splitIds, paidWith } = body;
   if (splitIds !== undefined && (!Array.isArray(splitIds) || !splitIds.every(Number.isSafeInteger))) {
@@ -237,24 +307,30 @@ export function settleUp(friendId: number, body: Record<string, unknown>): Money
   const db = getDb();
   return db.transaction(tx => {
     if (!tx.select({ id: t.moneyFriends.id }).from(t.moneyFriends).where(eq(t.moneyFriends.id, friendId)).get()) throw notFound();
-    const open = tx
-      .select({ id: t.moneySplits.id })
-      .from(t.moneySplits)
-      .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
-      .all()
-      .map(r => r.id);
-    const ids = (splitIds as number[] | undefined) ?? open;
+    const open = new Map(
+      tx
+        .select({ id: t.moneySplits.id, amount: t.moneySplits.amount })
+        .from(t.moneySplits)
+        .where(and(eq(t.moneySplits.friendId, friendId), isNull(t.moneySplits.settledAt)))
+        .all()
+        .map(r => [r.id, r.amount]),
+    );
+    const ids = (splitIds as number[] | undefined) ?? [...open.keys()];
     if (!ids.length) throw new HttpError(400, "nothing to settle");
-    if (ids.some(id => !open.includes(id))) throw new HttpError(400, "some of those aren't theirs to settle");
+    if (ids.some(id => !open.has(id))) throw new HttpError(400, "some of those aren't theirs to settle");
 
     if (paidWith != null) {
+      // what they owe me on these, net
+      const owed = ids.reduce((n, id) => n + open.get(id)!, 0);
       const transfer = tx
-        .select({ amount: t.moneyTransactions.amount })
+        .select({ amount: t.moneyTransactions.amount, documentId: t.moneyTransactions.documentId })
         .from(t.moneyTransactions)
         .where(eq(t.moneyTransactions.id, paidWith as number))
         .get();
-      if (!transfer) throw new HttpError(400, "that transfer isn't here");
-      if (transfer.amount >= 0) throw new HttpError(400, "that's not money in");
+      if (!transfer?.documentId) throw new HttpError(400, "that transfer isn't in a statement");
+      if (!owed) throw new HttpError(400, "those come to $0: there's nothing to pay with a transfer");
+      if (owed > 0 && transfer.amount >= 0) throw new HttpError(400, "that's not money in");
+      if (owed < 0 && transfer.amount <= 0) throw new HttpError(400, "that's not money out");
       const other = tx
         .select({ id: t.moneySplits.id })
         .from(t.moneySplits)
@@ -326,6 +402,7 @@ export function friendReport(token: string): FriendReport | null {
       description: t.moneyTransactions.description,
       total: t.moneyTransactions.amount,
       share: t.moneySplits.amount,
+      theyPaid: sql<boolean>`${t.moneyTransactions.paidBy} is not null`.mapWith(Boolean),
       settledAt: t.moneySplits.settledAt,
       source: t.moneyTransactions.source,
       paidId: transfer.id,
@@ -346,7 +423,10 @@ export function friendReport(token: string): FriendReport | null {
     const line = { ...l, record: friendSafe(source) };
     if (!settledAt) open.push(line);
     else {
-      if (!paid.has(paidId)) paid.set(paidId, { transfer: paidId === null ? null : { date: paidDate!, amount: -paidAmount! }, lines: [] });
+      if (!paid.has(paidId)) {
+        const transfer = paidId === null ? null : { date: paidDate!, amount: Math.abs(paidAmount!), fromThem: paidAmount! < 0 };
+        paid.set(paidId, { transfer, lines: [] });
+      }
       paid.get(paidId)!.lines.push(line);
     }
   }
