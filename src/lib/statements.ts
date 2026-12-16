@@ -11,8 +11,10 @@ export type SourceField = [field: string, value: string];
 export type StatementRow = { date: string; description: string; amount: number; source?: SourceField[] };
 
 // The parts of a statement line a friend may see in their report: not account
-// numbers, emails, ids, running balances, or my own notes and tags.
-const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|balance|notes?$|tags?$/i;
+// numbers, emails, ids, running balances, or my own notes and tags. Nor
+// unnamed columns (older imports of files without a header row kept them as
+// "column 3"), which could be any of those.
+const PRIVATE_FIELD = /account.?(number|num|no\b|#)|acct|e-?mail|(^|[_\s])id$|^id\b|balance|notes?$|tags?$|^column \d+$/i;
 export const friendSafe = (source: SourceField[] | null | undefined): SourceField[] =>
   (source ?? []).filter(([k]) => !PRIVATE_FIELD.test(k));
 
