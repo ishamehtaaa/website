@@ -6,13 +6,14 @@ import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
 import { amountText, formatMoney } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ShareInput, StatementRow } from "@/lib/types";
+import { DescribeDialog } from "./DescribeDialog";
 import { ShareDialog } from "./ShareDialog";
 import { UploadDialog } from "./UploadDialog";
 
 // hidden: only what I've hidden. The others leave hidden things out, except
 // in one friend's view, which shows everything split with them.
 type Show = "all" | "shared" | "unshared" | "hidden";
-type Open = { kind: "upload" } | { kind: "docs" } | { kind: "share"; id: number } | null;
+type Open = { kind: "upload" } | { kind: "docs" } | { kind: "describe"; id: number } | { kind: "share"; id: number } | null;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthLabel = (ym: string) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
@@ -238,7 +239,18 @@ export function Money({ initial }: { initial: MoneyState }) {
     }
   }
 
+  async function redescribe(id: number, columns: string[]) {
+    try {
+      setState(await api<MoneyState>(`/api/money/documents/${id}/descriptions`, { method: "PUT", body: { columns } }));
+      setOpen({ kind: "docs" });
+      flash("descriptions changed");
+    } catch (err) {
+      flash(errorMessage(err, "couldn't change them"));
+    }
+  }
+
   const picked = friendId === null ? null : (friends.find(f => f.id === friendId) ?? null);
+  const describing = open?.kind === "describe" ? documents.find(d => d.id === open.id) : undefined;
   const sharing = open?.kind === "share" ? transactions.find(tx => tx.id === open.id) : undefined;
 
   return (
@@ -408,9 +420,14 @@ export function Money({ initial }: { initial: MoneyState }) {
                       {dates.length} transaction{dates.length === 1 ? "" : "s"}
                       {span && ` · ${span}`}
                     </span>
-                    <button type="button" className="btn" onClick={() => removeDocument(d.id, d.name)}>
-                      remove
-                    </button>
+                    <span className="mn-doc-actions">
+                      <button type="button" className="btn" onClick={() => setOpen({ kind: "describe", id: d.id })}>
+                        columns
+                      </button>
+                      <button type="button" className="btn" onClick={() => removeDocument(d.id, d.name)}>
+                        remove
+                      </button>
+                    </span>
                   </li>
                 );
               })}
@@ -419,6 +436,14 @@ export function Money({ initial }: { initial: MoneyState }) {
             <p className="note">No statements left.</p>
           )}
         </Modal>
+      )}
+      {describing && (
+        <DescribeDialog
+          name={describing.name}
+          transactions={transactions.filter(tx => tx.documentId === describing.id)}
+          onSave={columns => redescribe(describing.id, columns)}
+          onCancel={() => setOpen({ kind: "docs" })}
+        />
       )}
       {open?.kind === "upload" && <UploadDialog onImport={imported} onCancel={() => setOpen(null)} />}
       {sharing && (
