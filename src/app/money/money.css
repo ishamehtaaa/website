@@ -102,7 +102,7 @@
   .mn-docs li:last-child { border-bottom: 0; }
   .mn-doc-name { overflow-wrap: anywhere; }
   .mn-docs li .note { grid-column: 1; font-size: var(--text-sm); }
-  .mn-docs li .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .mn-doc-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: var(--space-2); }
 
   /* ---- dialogs (rendered inside the page, so they're in scope here) ---- */
   .mn-error { color: var(--danger); font-size: var(--text-sm); margin-top: var(--space-3); }

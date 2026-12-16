@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { FriendReport, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, StatementRow } from "@/lib/types";
-import { friendSafe, type SourceField } from "@/lib/statements";
+import { describe, friendSafe, type SourceField } from "@/lib/statements";
 import { randomToken } from "./auth";
 import { HttpError, notFound, numberIn, requiredText } from "./http";
 
@@ -112,6 +112,30 @@ export function importStatement(body: Record<string, unknown>) {
         .run();
     }
     return { added: fresh.length, skipped, filled };
+  });
+}
+
+// Rewrite a statement's descriptions from the chosen columns of each
+// transaction's record. Ones imported before records were kept stay as they are.
+export function redescribe(documentId: number, body: Record<string, unknown>) {
+  const { columns } = body;
+  if (!Array.isArray(columns) || columns.length > 50 || !columns.every(c => typeof c === "string" && c.length <= 100)) {
+    throw new HttpError(400, "bad columns");
+  }
+  const db = getDb();
+  if (!db.select({ id: t.moneyDocuments.id }).from(t.moneyDocuments).where(eq(t.moneyDocuments.id, documentId)).get()) throw notFound();
+  db.transaction(tx => {
+    for (const r of tx
+      .select({ id: t.moneyTransactions.id, source: t.moneyTransactions.source })
+      .from(t.moneyTransactions)
+      .where(eq(t.moneyTransactions.documentId, documentId))
+      .all()) {
+      if (!r.source?.length) continue;
+      tx.update(t.moneyTransactions)
+        .set({ description: describe(r.source, columns) })
+        .where(eq(t.moneyTransactions.id, r.id))
+        .run();
+    }
   });
 }
 

@@ -230,6 +230,25 @@ export function csvRows(table: string[][], m: CsvMapping): { rows: StatementRow[
   return { rows, skipped };
 }
 
+// ---- redoing descriptions ----
+
+// A transaction's description from its statement record: the chosen
+// columns' values, or else its type (interest and fees often have no
+// merchant), the same way an import builds it.
+export function describe(source: SourceField[], columns: string[]): string {
+  const value = (name: string) => source.find(([f]) => f === name)?.[1] ?? "";
+  const type = source.find(([f]) => /type/i.test(f) && !/sub/i.test(f))?.[1] ?? "";
+  const joined = columns.map(value).filter(Boolean).join(" · ").replace(/\s+/g, " ");
+  return (joined || type || "(no description)").slice(0, 300);
+}
+
+// The columns a statement's records have, in their order.
+export function recordColumns(sources: SourceField[][]): string[] {
+  const seen = new Set<string>();
+  for (const s of sources) for (const [f] of s) seen.add(f);
+  return [...seen];
+}
+
 // ---- OFX / QFX ----
 
 export const isOfx = (text: string) => /<OFX>|OFXHEADER/i.test(text.slice(0, 2000));
