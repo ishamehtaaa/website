@@ -1,6 +1,6 @@
 # isha's house
 
-ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, a bookshelf reading log, and a private page for splitting expenses with friends.
+ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, a bookshelf reading log, thoughts (a blog), and a private page for splitting expenses with friends.
 
 Next.js (App Router) + React + TypeScript, with SQLite through Drizzle. One server process, one database file.
 
@@ -33,6 +33,7 @@ Logged in, you can:
 - add, edit and delete bookshelf entries
 - make and manage scrapbook boards
 - delete guestbook notes
+- write, edit and delete thoughts
 
 ### The friend link
 
@@ -68,6 +69,29 @@ Paste a link into the title box to fill in the title, author and reading time. T
 - `Cmd/Ctrl+Enter` save
 
 The bookshelf installs as a home-screen app ("notes"). On Android, sharing a link to it opens a prefilled add.
+
+## Thoughts
+
+`/thoughts` is a blog: anyone can read it. Logged in, **+ write** starts a new one, and **edit** on a thought changes or deletes it.
+
+- **link**: the address (`/thoughts/<link>`). It follows the title until you change it yourself. Changing it later breaks old links to that thought.
+- **published**: unticked, it's a draft only you can see (it shows in your list marked *draft*). Publishing stamps the date; edits keep it. Unpublishing and publishing again stamps a new one.
+- **preview** shows how it'll look. `Cmd/Ctrl+Enter` saves.
+
+Writing is plain text with a little markdown:
+
+| write | get |
+| --- | --- |
+| `# `, `## `, `### ` | headings |
+| `**bold**`, `*italic*`, `` `code` `` | bold, italic, code |
+| `[words](https://…)`, or a bare `https://…` | a link |
+| `- item` or `1. item` | a list |
+| `> quote` | a quote |
+| ```` ``` ```` on lines around text | a code block |
+| `---` | a divider |
+| `![description](https://…)` on its own line | an image (hosted elsewhere) |
+
+A blank line starts a new paragraph; a single line break stays a line break.
 
 ## Recipes
 

@@ -170,3 +170,22 @@ export const recipeIngredients = sqliteTable("recipe_ingredients", {
   uniqueIndex("idx_recipe_ingredient_position").on(t.recipeId, t.position),
   index("idx_recipe_ingredient_lookup").on(t.ingredientId, t.recipeId),
 ]);
+
+// ---- blog: posts I write on the site. Body is plain text with a little
+// markdown (see lib/markup.tsx).
+export const posts = sqliteTable(
+  "posts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    // null = draft, only I can see it
+    publishedAt: text("published_at"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
+  },
+  t => [index("idx_posts_published").on(t.publishedAt)],
+);
+
+export type Post = typeof posts.$inferSelect;
