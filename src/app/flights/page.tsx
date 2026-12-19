@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
-import { loadFlights, type Fare, type FlexPoint, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
 import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
@@ -13,14 +13,14 @@ import "./flights.css";
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 
 const OTHER_SHOWN = 10; // other fares listed before "+N"
-const OPEN: Level[] = ["book", "soon"]; // trips open on load
+const OPEN: Level[] = ["book", "soon"]; // trip cards open on load
 
 export default async function FlightsPage() {
   const who = await requireViewer("friend", "/flights");
   const loaded = await loadFlights();
   const settingsLink = who === "owner" && (
     <Link href="/flights/settings" className="btn">
-      edit trips
+      settings
     </Link>
   );
 
@@ -62,22 +62,15 @@ export default async function FlightsPage() {
       )}
 
       <Summary data={data} />
+      {windows.length > 0 && <Calendar data={data} />}
 
-      {windows.length > 0 ? (
+      {windows.length > 0 && (
         <section className="trips">
+          <PriceKey />
           {windows.map(w => (
-            <TripRow key={w.id} trip={w} open={OPEN.includes(w.level)} today={meta.today} />
+            <TripCard key={w.id} trip={w} open={OPEN.includes(w.level)} today={meta.today} />
           ))}
         </section>
-      ) : (
-        <p className="note">
-          no trips yet.{" "}
-          {who === "owner" && (
-            <Link href="/flights/settings" className="textlink">
-              add one
-            </Link>
-          )}
-        </p>
       )}
 
       {other.length > 0 && (
@@ -156,93 +149,227 @@ function Summary({ data }: { data: FlightsData }) {
   );
 }
 
-// ---- trips: a plain list, each opening in place to its places and prices ----
-function TripRow({ trip: w, open, today }: { trip: Trip; open: boolean; today: string }) {
+// ---- calendar: months ahead, trips painted on as coloured spans ----
+type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: boolean };
+
+function Calendar({ data }: { data: FlightsData }) {
+  const { meta, windows, other } = data;
+  const today = meta.today;
+  const first = new Date(ms(today));
+  first.setUTCDate(1);
+  // through the last priced day or the last trip, whichever is later
+  const last = new Date(ms([meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!));
+  const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth() + 1;
+
+  const marks = new Map<string, DayMark>();
+  for (const w of windows) {
+    for (let t = ms(w.depart); t <= ms(w.return); t += DAY) {
+      const iso = isoOf(t);
+      marks.set(iso, {
+        trip: w,
+        start: iso === w.depart,
+        end: iso === w.return,
+        pto: w.pto.includes(iso),
+        wfh: w.wfh.includes(iso),
+      });
+    }
+  }
+  const dealDays = new Set(other.filter(f => f.is_deal).map(f => f.depart));
+
+  // months with nothing on them are left out (this month stays, for "today")
+  const busy = new Set([...marks.keys(), ...dealDays].map(iso => iso.slice(0, 7)));
+  const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1))).filter(
+    (m, i) => i === 0 || busy.has(m.toISOString().slice(0, 7)),
+  );
+  // the legend names only what's on the calendar
+  const levels = (["book", "soon", "watch", "closed"] as Level[]).filter(l => windows.some(w => w.level === l));
+  const has = { pto: windows.some(w => w.pto.length), wfh: windows.some(w => w.wfh.length) };
+
+  return (
+    <section className="calendar" aria-label="calendar">
+      <div className="months">
+        {months.map((m, i) => (
+          <Month
+            key={m.toISOString()}
+            month={m}
+            showYear={i === 0 || m.getUTCMonth() === 0 || m.getUTCFullYear() !== months[i - 1].getUTCFullYear()}
+            today={today}
+            pricedUntil={meta.priced_until}
+            marks={marks}
+            dealDays={dealDays}
+          />
+        ))}
+      </div>
+      <div className="legend">
+        {levels.map(l => (
+          <span key={l}>
+            <i className={`sw ${l}`} />
+            {LEVEL_LABEL[l]}
+          </span>
+        ))}
+        {has.pto && (
+          <span>
+            <i className="sw pto" />
+            pto
+          </span>
+        )}
+        {has.wfh && (
+          <span>
+            <i className="sw wfh" />
+            wfh
+          </span>
+        )}
+        {dealDays.size > 0 && (
+          <span>
+            <i className="sw dot" />
+            other deal
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Month({
+  month,
+  showYear,
+  today,
+  pricedUntil,
+  marks,
+  dealDays,
+}: {
+  month: Date;
+  showYear: boolean;
+  today: string;
+  pricedUntil: string;
+  marks: Map<string, DayMark>;
+  dealDays: Set<string>;
+}) {
+  const y = month.getUTCFullYear();
+  const mo = month.getUTCMonth();
+  const n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  const lead = (month.getUTCDay() + 6) % 7; // Monday first
+  const cells: React.ReactNode[] = Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />);
+  for (let d = 1; d <= n; d++) {
+    const iso = isoOf(Date.UTC(y, mo, d));
+    const m = marks.get(iso);
+    const cls = [
+      "d",
+      iso < today && "past",
+      iso === today && "today",
+      iso > pricedUntil && "beyond",
+      m && `in ${m.trip.level}`,
+      m?.start && "s",
+      m?.end && "e",
+      m?.pto && "pto",
+      m?.wfh && "wfh",
+      dealDays.has(iso) && "dot",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    cells.push(
+      m ? (
+        <a
+          key={iso}
+          href={`#${m.trip.id}`}
+          className={cls}
+          title={`${m.trip.name}${m.trip.cheapest ? ` · ${m.trip.cheapest.price}` : ""}${m.pto ? " · pto" : m.wfh ? " · wfh" : ""}`}
+        >
+          {d}
+        </a>
+      ) : (
+        <span key={iso} className={cls} title={iso > pricedUntil ? "not priced yet" : undefined}>
+          {d}
+        </span>
+      ),
+    );
+  }
+  return (
+    <div className="month">
+      <div className="mhead">
+        {month.toLocaleString("en", { month: "short", timeZone: "UTC" })}
+        {showYear && <span> {y}</span>}
+      </div>
+      <div className="grid">
+        {["M", "T", "W", "T", "F", "S", "S"].map((w, i) => (
+          <span key={i} className="wd">
+            {w}
+          </span>
+        ))}
+        {cells}
+      </div>
+    </div>
+  );
+}
+
+// ---- trips ----
+function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: string }) {
   const c = w.cheapest;
   return (
     <details className={`trip ${w.level}`} id={w.id} open={open}>
       <summary>
+        <span className="dates">
+          <span className="m">{fmt(w.depart, { month: "short" })}</span>
+          <span className="dd">{fmt(w.depart, { day: "numeric" })}</span>
+        </span>
         <span className="tmain">
           <span className="tname">{w.name}</span>
-          <span className="tmeta">
-            {wd(w.depart)} {md(w.depart)} → {wd(w.return)} {md(w.return)} · {w.nights} nights · {away(w.days_away)}
+          <span
+            className="tmeta"
+            title={`${wd(w.depart)} ${md(w.depart)} → ${wd(w.return)} ${md(w.return)} · in ${w.days_away}d${w.pto.length ? ` · ${w.pto.length} pto` : ""}${w.flex_days ? ` · ±${w.flex_days}d flex` : ""}`}
+          >
+            → {wd(w.return)} {md(w.return)} · {w.nights}n
           </span>
         </span>
         <span className="tright">
-          {c && <span className="tprice">{c.price}</span>}
+          {c && (
+            <span className="tprice" title={`${c.dest_name} · ${wd(c.depart)} ${md(c.depart)} → ${md(c.return)}`}>
+              {c.price}
+            </span>
+          )}
           <span className={`chip ${w.level}`}>{LEVEL_LABEL[w.level]}</span>
         </span>
       </summary>
 
       <div className="tbody">
-        <p className="when">{bookingAdvice(w, today)}</p>
-        {w.fares.length > 0 && (
-          <div className="fares">
-            {w.fares.map(f => (
-              <FareRow key={`${f.origin}-${f.dest}`} fare={f} />
-            ))}
-          </div>
-        )}
-        {w.missing.length > 0 && <p className="missing">no prices yet for {w.missing.map(m => m.dest_name).join(", ")}</p>}
-        {w.flex_days > 0 && w.fares.length > 0 && (
-          <details className="alldays">
-            <summary>compare every day</summary>
-            <PriceKey />
-            <PriceGrid trip={w} today={today} />
-          </details>
+        <BookingLine trip={w} today={today} />
+        {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
+        {w.missing.length > 0 && (
+          <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
         )}
       </div>
     </details>
   );
 }
 
-function away(days: number): string {
-  if (days <= 0) return "now";
-  if (days === 1) return "tomorrow";
-  if (days < 14) return `in ${days} days`;
-  if (days < 60) return `in ${Math.round(days / 7)} weeks`;
-  return `in ${Math.round(days / 30)} months`;
-}
-
-// When to book, in words, from the scanner's best-booking window.
-function bookingAdvice(w: Trip, t: string): string {
+// When to book, on one line: the best-booking window as a span on a track
+// that runs from today (or the window's start) to departure (the track's end).
+function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
   const { sweet_from: from, sweet_to: to, opens } = w.booking;
-  if (opens > t) return `not on sale yet: fares open around ${md(opens)}.`;
-  if (t < from) return `no rush: the best time to book starts ${md(from)}.`;
-  if (t <= to) {
-    const left = daysBetween(t, to);
-    return left === 0 ? "a good time to book: today is the last good day." : `a good time to book: best until ${md(to)}, ${left} ${left === 1 ? "day" : "days"} left.`;
-  }
-  return `book soon: the best time to book was until ${md(to)}.`;
-}
-
-// One place on a trip: its price on your dates, and a cheaper day nearby if
-// there is one. Each price opens that exact trip on Google Flights.
-function FareRow({ fare: f }: { fare: Fare }) {
-  const flex = f.flex ?? [];
-  const mine = flex.find(p => p.shift === 0);
-  const best = flex.reduce<FlexPoint | null>((a, p) => (!a || p.price_num < a.price_num ? p : a), null);
-  const cheaper = best && best.shift !== 0 && (!mine || best.price_num < mine.price_num) ? best : null;
+  const start = [today, from].sort()[0];
+  const span = Math.max(daysBetween(start, w.depart), 1);
+  const pos = (iso: string) => Math.min(Math.max((daysBetween(start, iso) / span) * 100, 0), 100);
+  const a = pos(from);
+  const b = pos(to);
+  const now = pos(today);
+  const sale = opens > today ? pos(opens) : null;
+  const inWindow = sale === null && today >= from && today <= to;
+  const state =
+    sale !== null
+      ? `on sale ${md(opens)}`
+      : today < from
+        ? `best from ${md(from)}`
+        : inWindow
+          ? `best now · ${daysBetween(today, to)}d left`
+          : `best was by ${md(to)}`;
   return (
-    <div className={`fare${f.is_deal ? " deal" : ""}`}>
-      <span className="dest">
-        <span className="dn">{f.dest_name}</span>
-        <span className="dc">
-          {f.stops !== null && (f.stops === 0 ? "nonstop" : `${f.stops} stop`)}
-          {f.airline && ` · ${f.airline}`}
-          <Moves f={f} />
-        </span>
-      </span>
-      <span className="fprices">
-        <a className="fp" href={f.link} target="_blank" rel="noopener noreferrer" title="your dates, on Google Flights">
-          {f.price} ↗
-        </a>
-        {f.is_deal && <span className="chip book">deal</span>}
-        {cheaper && (
-          <a className="cheaper" href={cheaper.link} target="_blank" rel="noopener noreferrer">
-            or {cheaper.price} leaving {wd(cheaper.depart)} {md(cheaper.depart)}
-          </a>
-        )}
+    <div className="booking" title={`best time to book: ${md(from)} – ${md(to)}`}>
+      <span className={`bk-state${inWindow ? " on" : ""}`}>{state}</span>
+      <span className="track">
+        {sale !== null && <span className="closed" style={{ left: `${now}%`, width: `${sale - now}%` }} />}
+        {b > a && <span className="sweet" style={{ left: `${a}%`, width: `${b - a}%` }} />}
+        {now > 0 && <span className="past" style={{ width: `${now}%` }} />}
+        <span className="now" style={{ left: `${now}%` }} />
       </span>
     </div>
   );
