@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { flash } from "@/components/Flash";
+import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { MenuButton } from "@/components/SideNavDrawer";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
 import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
@@ -135,12 +135,10 @@ export function Scrapbook({
 
   async function remove(id: number) {
     if (!(await confirm("remove this from the board?"))) return;
-    try {
+    await attempt("couldn't remove that", async () => {
       await api(`/api/items/${id}`, { method: "DELETE" });
       setItems(list => list.filter(it => it.id !== id));
-    } catch (err) {
-      flash(errorMessage(err, "couldn't remove that"));
-    }
+    });
   }
 
   // ---- adding things ----
@@ -157,14 +155,11 @@ export function Scrapbook({
     return phone ? { x, y, rotation, mx: x, my: y } : { x, y, rotation };
   }
 
-  async function addItem(body: Record<string, unknown>) {
-    try {
+  const addItem = (body: Record<string, unknown>) =>
+    attempt("couldn't add that", async () => {
       const item = await api<Item>(`/api/boards/${board.slug}/items`, { body });
       setItems(list => [...list, item]);
-    } catch (err) {
-      flash(errorMessage(err, "couldn't add that"));
-    }
-  }
+    });
 
   // a lone URL becomes a link card; anything else is a note
   function addText(raw: string, at?: Point) {

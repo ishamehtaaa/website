@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { errorMessage } from "@/lib/api";
 
 // A short status message at the bottom of the screen, from anywhere:
 //   flash("saved")
@@ -7,6 +8,16 @@ const EVENT = "site:flash";
 
 export function flash(message: string) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: message }));
+}
+
+// A change sent to the server; if it fails, say so (fail: what to say,
+// unless the server said why).
+export async function attempt<T>(fail: string, change: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await change();
+  } catch (err) {
+    flash(errorMessage(err, fail));
+  }
 }
 
 export function Flash() {
