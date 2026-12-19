@@ -4,6 +4,7 @@ import { getDb, t } from "@/db";
 import type { Post } from "@/db/schema";
 import { slugify } from "@/lib/slug";
 import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
+import { imageBytes, imageDataUrl } from "@/server/images";
 
 // Thoughts: posts I write at /thoughts. Drafts (publishedAt null) are mine
 // alone; published ones are public.
@@ -34,24 +35,14 @@ export function thoughtImage(id: number): { mime: string; bytes: Buffer; publish
     .from(t.posts)
     .where(eq(t.posts.id, id))
     .get();
-  const m = row?.image && /^data:(image\/(?:png|jpeg|gif|webp|avif));base64,([\s\S]*)$/.exec(row.image);
-  if (!row || !m) return null;
-  return { mime: m[1], bytes: Buffer.from(m[2], "base64"), published: row.publishedAt !== null };
+  const image = row && imageBytes(row.image);
+  return image ? { ...image, published: row.publishedAt !== null } : null;
 }
-
-// Only plain raster images: an SVG or HTML "picture" served from this origin
-// could run script with my session.
-const IMAGE_DATA_URL = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/;
-const MAX_IMAGE_CHARS = 6_000_000;
 
 // undefined leaves the picture as it is, null takes it away, a data URL replaces it.
 function imageField(value: unknown): string | null | undefined {
   if (value === undefined || value === null) return value;
-  const image = String(value).replace(/\s+/g, "");
-  if (image.length > MAX_IMAGE_CHARS || !IMAGE_DATA_URL.test(image)) {
-    throw new HttpError(400, "pictures must be png, jpeg, gif, webp or avif, and not too big");
-  }
-  return image;
+  return imageDataUrl(value, "pictures must be png, jpeg, gif, webp or avif, and not too big");
 }
 
 function fields(data: Record<string, unknown>) {
