@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
-import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
@@ -337,7 +337,60 @@ function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: 
         {w.missing.length > 0 && (
           <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
         )}
+        {w.stays && w.stays.length > 0 && <Stays groups={w.stays} />}
       </div>
+    </details>
+  );
+}
+
+// Where to stay: per place, the cheapest 4★+ hotel and rental on the trip's
+// own dates, with a few more folded under each.
+const STAY_SHOWN = 3;
+
+function Stays({ groups }: { groups: StayGroup[] }) {
+  const places = [...new Map(groups.map(g => [g.dest, g.dest_name])).entries()];
+  const at = groups.map(g => g.searched_at).sort()[0];
+  return (
+    <div className="stays">
+      <div className="st-head">
+        stays <span>for {groups[0].guests} · checked {md(at)}</span>
+      </div>
+      {places.map(([dest, name]) => (
+        <div key={dest} className="st-place">
+          <span className="st-name">{name}</span>
+          {(["hotel", "rental"] as const).map(kind => {
+            const g = groups.find(x => x.dest === dest && x.kind === kind);
+            return <StayList key={kind} kind={kind} items={g?.items ?? []} searched={!!g} />;
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StayList({ kind, items, searched }: { kind: "hotel" | "rental"; items: Stay[]; searched: boolean }) {
+  const label = kind === "hotel" ? "hotels" : "rentals";
+  if (!items.length) return <span className="st-kind none">{searched ? `no ${label} 4★+` : `${label} not checked yet`}</span>;
+  return (
+    <details className="st-kind">
+      <summary>
+        {label} from <b>{items[0].night}</b>
+        <span className="st-n">/night</span>
+      </summary>
+      <ul>
+        {items.slice(0, STAY_SHOWN).map(s => (
+          <li key={s.name}>
+            <a href={s.link} target="_blank" rel="noopener noreferrer" title={`${s.name} · ${s.total} total`}>
+              <span className="st-sn">{s.name}</span>
+              <span className="st-meta">
+                {s.rating != null && `${s.rating}★`}
+                {s.reviews != null && ` · ${s.reviews.toLocaleString("en")}`}
+              </span>
+              <span className="st-p">{s.night}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </details>
   );
 }

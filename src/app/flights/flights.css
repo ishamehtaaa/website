@@ -277,6 +277,48 @@
   }
   .missing { font-size: var(--text-xs); color: var(--faint); }
 
+  /* ---- stays: per place, cheapest hotel and rental, more folded under ---- */
+  .stays { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); }
+  .st-head { font-size: var(--text-xs); color: var(--faint); font-weight: 500; }
+  .st-head span { font-weight: 400; }
+  .st-place {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1) var(--space-4);
+    align-items: start;
+    @media (min-width: 641px) { grid-template-columns: 120px 1fr 1fr; }
+  }
+  .st-name {
+    grid-column: 1 / -1;
+    color: var(--fg);
+    font-weight: 500;
+    @media (min-width: 641px) { grid-column: auto; }
+  }
+  .st-kind { color: var(--muted); min-width: 0; }
+  .st-kind.none { color: var(--faint); font-size: var(--text-xs); }
+  .st-kind > summary { list-style: none; cursor: pointer; }
+  .st-kind > summary::-webkit-details-marker { display: none; }
+  .st-kind > summary::after { content: " ▾"; font-size: 10px; color: var(--faint); }
+  .st-kind[open] > summary::after { content: " ▴"; }
+  .st-kind b { color: var(--strong); font-weight: 600; }
+  .st-n { color: var(--faint); font-size: var(--text-xs); }
+  .st-kind ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
+  .st-kind li a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "n p" "m p";
+    column-gap: var(--space-2);
+    padding: var(--space-1) 0;
+    text-decoration: none;
+    border-top: 1px solid var(--line);
+  }
+  .st-sn { grid-area: n; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-meta { grid-area: m; font-size: var(--text-xs); color: var(--faint); }
+  .st-p { grid-area: p; align-self: center; color: var(--strong); }
+  @media (hover: hover) {
+    .st-kind li a:hover .st-sn { text-decoration: underline; }
+  }
+
   /* ---- other fares ---- */
   .other { margin-top: var(--space-8); }
   .orow {
