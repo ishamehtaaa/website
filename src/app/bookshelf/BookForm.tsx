@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
 import { BOOK_CATEGORIES, BOOK_MEDIA, type Book, type BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
+import type { BookMatch, LinkPreview } from "@/server/link-preview";
 
 // The add/edit form. The essentials sit up top (few taps on a phone); the rest
 // folds into "more details", so adding is: paste or type, then save.
@@ -67,9 +68,6 @@ function saveDraft(v: Values) {
   } catch {}
 }
 
-type Match = { title: string; author: string };
-type Preview = { title?: string; author?: string; medium?: string; readingTime?: number };
-
 export function BookForm({
   initial,
   editId,
@@ -86,7 +84,7 @@ export function BookForm({
   const id = useId();
   const [v, setV] = useState(() => toValues(initial));
   const [lookupNote, setLookupNote] = useState("");
-  const [matches, setMatches] = useState<Match[]>([]);
+  const [matches, setMatches] = useState<BookMatch[]>([]);
   const [busy, setBusy] = useState(false);
   // editing an entry that uses the folded-away fields: start with them showing
   const showMore = !isAdd && !!(initial?.medium || initial?.readingTime || initial?.tags || initial?.url);
@@ -112,9 +110,9 @@ export function BookForm({
   // fill in what the page says, without overwriting anything already typed
   async function lookUp(url: string) {
     setLookupNote("looking that up…");
-    let found: Preview = {};
+    let found: LinkPreview = {};
     try {
-      found = await api<Preview>(`/api/bookshelf/lookup?url=${encodeURIComponent(url)}`);
+      found = await api<LinkPreview>(`/api/bookshelf/lookup?url=${encodeURIComponent(url)}`);
     } catch {}
     setV(cur => ({
       ...cur,
@@ -133,7 +131,7 @@ export function BookForm({
     if (q.length < 3) return setMatches([]);
     suggestTimer.current = setTimeout(async () => {
       const seq = ++suggestSeq.current;
-      const found = await api<Match[]>(`/api/bookshelf/books?q=${encodeURIComponent(q)}`).catch(() => []);
+      const found = await api<BookMatch[]>(`/api/bookshelf/books?q=${encodeURIComponent(q)}`).catch(() => []);
       if (seq === suggestSeq.current) setMatches(found);
     }, 300);
   }
@@ -150,7 +148,7 @@ export function BookForm({
     }
   }
 
-  function pick(m: Match) {
+  function pick(m: BookMatch) {
     setV(cur => ({ ...cur, title: m.title, author: m.author || cur.author, medium: cur.medium || "book" }));
     setMatches([]);
     authorRef.current?.focus();
