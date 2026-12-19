@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { downscale } from "@/lib/photos";
 import { slugify } from "@/lib/slug";
@@ -28,15 +29,8 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const [armed, setArmed] = useArmed<true>();
   const [error, setError] = useState("");
-
-  // an armed delete that isn't confirmed quietly disarms
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), 3000);
-    return () => clearTimeout(timer);
-  }, [armed]);
 
   const link = slugEdited ? slug : slugify(title);
   const picture = image === undefined ? (post?.hasImage ? thoughtImageUrl(post) : null) : image;
