@@ -29,9 +29,6 @@ export function formatMoney(cents: number, { sign = false } = {}): string {
 // a transaction's amount: spending reads plain, money in reads "+$…"
 export const amountText = (cents: number) => (cents < 0 ? `+${formatMoney(-cents)}` : formatMoney(cents));
 
-// "1 thing", "3 things"
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
 // ---- dates as text ----
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { clip } from "./text";
 
 // A small, safe slice of markdown for thoughts, rendered straight to React
 // elements (no HTML strings, so nothing in a post can inject markup).
@@ -147,5 +148,5 @@ export function excerpt(text: string, max = 200): string {
     .map(text => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_`]/g, "").replace(/\s+/g, " "))
     .join(" ")
     .trim();
-  return plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, "") + "…" : plain;
+  return clip(plain, max);
 }

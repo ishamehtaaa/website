@@ -6,6 +6,7 @@ import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import { typingIn } from "@/lib/hooks";
 import { BOOK_CATEGORIES, type Book, type BookDraft } from "@/lib/types";
+import { clip } from "@/lib/text";
 import { isHttpUrl } from "@/lib/url";
 import { BookForm, clearDraft, loadDraft } from "./BookForm";
 
@@ -302,10 +303,7 @@ function Entry({
 }
 
 // the notes' opening, on one line under a closed entry
-function preview(text: string, max = 160) {
-  const plain = text.replace(/\s+/g, " ").trim();
-  return plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, "") + "…" : plain;
-}
+const preview = (text: string) => clip(text.replace(/\s+/g, " ").trim(), 160);
 
 function Tags({ tags }: { tags: string | null }) {
   const list = (tags || "")
