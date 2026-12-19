@@ -13,6 +13,8 @@ import { thoughtImageUrl } from "./picture";
 // Writing a thought, optionally to a picture that sits above it. The link
 // follows the title until you change it yourself.
 
+const imageIn = (data: DataTransfer) => Array.from(data.files).find(f => f.type.startsWith("image/"));
+
 export function ThoughtEditor({ post }: { post?: Thought }) {
   const router = useRouter();
   const [title, setTitle] = useState(post?.title ?? "");
@@ -88,6 +90,22 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
       onKeyDown={e => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(e);
       }}
+      // a pasted or dropped image becomes the picture; pasted text pastes as usual
+      onPaste={e => {
+        const file = imageIn(e.clipboardData);
+        if (!file) return;
+        e.preventDefault();
+        pick(file);
+      }}
+      onDragOver={e => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={e => {
+        const file = imageIn(e.dataTransfer);
+        if (!file) return;
+        e.preventDefault();
+        pick(file);
+      }}
     >
       <div className="thought-picture-field">
         {picture && <img className="thought-picture" src={picture} alt="" />}
@@ -95,6 +113,7 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
           <button type="button" className="btn" disabled={picking} onClick={() => fileInput.current?.click()}>
             {picking ? "reading…" : picture ? "change picture" : "+ picture"}
           </button>
+          {!picture && !picking && <span className="thought-picture-hint">or paste or drop one in</span>}
           {picture && (
             <button type="button" className="btn" onClick={() => setImage(null)}>
               remove picture

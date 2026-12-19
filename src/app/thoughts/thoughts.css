@@ -114,7 +114,8 @@
     }
     .thought-picture-field { display: grid; gap: var(--space-2); }
     .thought-picture-field .thought-picture { margin-top: 0; max-height: 50vh; }
-    .thought-picture-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .thought-picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .thought-picture-hint { color: var(--faint); font-size: var(--text-xs); }
     .thought-slug {
       display: flex;
       align-items: center;
