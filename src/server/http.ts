@@ -14,7 +14,7 @@ export class HttpError extends Error {
 
 export const notFound = () => new HttpError(404, "not found");
 
-type Handler<P> = (req: NextRequest, params: P) => Promise<Response> | Response;
+export type Handler<P> = (req: NextRequest, params: P) => Promise<Response> | Response;
 
 // Wraps a route handler: awaits the route params and turns thrown HttpErrors
 // (and anything unexpected) into JSON error responses.

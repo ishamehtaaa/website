@@ -1,15 +1,13 @@
-import { requireOwner } from "@/server/auth";
-import { idParam, readJson, route } from "@/server/http";
+import { ownerRoute } from "@/server/auth";
+import { idParam, readJson } from "@/server/http";
 import { deleteThought, updateThought } from "@/server/thoughts";
 
-export const PUT = route<{ id: string }>(async (req, { id }) => {
-  await requireOwner();
+export const PUT = ownerRoute<{ id: string }>(async (req, { id }) => {
   const { slug } = updateThought(idParam(id), await readJson(req));
   return Response.json({ slug });
 });
 
-export const DELETE = route<{ id: string }>(async (_req, { id }) => {
-  await requireOwner();
+export const DELETE = ownerRoute<{ id: string }>(async (_req, { id }) => {
   deleteThought(idParam(id));
   return Response.json({ ok: true });
 });

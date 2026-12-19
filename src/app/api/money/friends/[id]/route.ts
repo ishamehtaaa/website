@@ -1,9 +1,8 @@
-import { requireOwner } from "@/server/auth";
-import { idParam, route } from "@/server/http";
+import { ownerRoute } from "@/server/auth";
+import { idParam } from "@/server/http";
 import { deleteFriend, moneyState } from "@/server/money";
 
-export const DELETE = route<{ id: string }>(async (_req, { id }) => {
-  await requireOwner();
+export const DELETE = ownerRoute<{ id: string }>(async (_req, { id }) => {
   deleteFriend(idParam(id));
   return Response.json(moneyState());
 });
