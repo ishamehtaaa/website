@@ -21,35 +21,41 @@
    ============================================================ */
 
 :root {
-  /* ---- colour: surfaces ---- */
-  --bg:       #0f0f0f;  /* page */
-  --surface:  #181818;  /* raised chrome: toolbar buttons, modals, panels, forms */
-  --field:    #0f0f0f;  /* input backgrounds */
-  --hover:    #161616;  /* subtle hover wash */
-  --active:   #1c1813;  /* selected / open / active wash (faintly warm) */
+  /* ---- colour ----
+     Every colour is light-dark(light, dark). Which one applies follows
+     color-scheme: the device's setting, unless the theme picker in the menu
+     pinned one (data-theme on <html>, see src/lib/theme.ts). */
+  color-scheme: light dark;
 
-  /* ---- colour: text ---- */
-  --fg:       #e6e6e6;  /* primary */
-  --strong:   #ffffff;  /* emphasised / hovered */
-  --muted:    #8a8a8a;  /* secondary, labels */
-  --faint:    #6a6a6a;  /* hints */
+  /* surfaces */
+  --bg:       light-dark(#fbfbf9, #0f0f0f);  /* page */
+  --surface:  light-dark(#ffffff, #181818);  /* raised chrome: toolbar buttons, modals, panels, forms */
+  --field:    light-dark(#ffffff, #0f0f0f);  /* input backgrounds */
+  --hover:    light-dark(#f3f1ec, #161616);  /* subtle hover wash */
+  --active:   light-dark(#efe9da, #1c1813);  /* selected / open / active wash (faintly warm) */
 
-  /* ---- colour: lines ---- */
-  --line:     #1f1f1f;  /* hairline dividers */
-  --edge:     #333333;  /* borders, boxes */
+  /* text */
+  --fg:       light-dark(#1c1c1a, #e6e6e6);  /* primary */
+  --strong:   light-dark(#000000, #ffffff);  /* emphasised / hovered */
+  --muted:    light-dark(#6f6d68, #8a8a8a);  /* secondary, labels */
+  --faint:    light-dark(#9a978f, #6a6a6a);  /* hints */
 
-  /* ---- colour: accents ---- */
-  --accent:        #e9c27a;  /* gold highlight */
-  --accent-hover:  #ffd574;  /* brighter gold for hover on fills */
-  --accent-ink:    #1a1a1a;  /* text/icon sitting on an accent fill */
-  --love:          #d98c8c;  /* the ♥ score */
-  --link:          #8fc7ff;  /* inline links in content */
-  --danger:        #e07a6b;  /* armed delete */
-  --positive:      #7faf5f;  /* mark-as-read */
+  /* lines */
+  --line:     light-dark(#ebe9e4, #1f1f1f);  /* hairline dividers */
+  --edge:     light-dark(#d8d5cf, #333333);  /* borders, boxes */
 
-  /* ---- colour: effects ---- */
-  --shadow:   rgba(0, 0, 0, 0.45);
-  --overlay:  rgba(0, 0, 0, 0.55);
+  /* accents (the light gold is darker so it reads on a light page) */
+  --accent:        light-dark(#a87a18, #e9c27a);  /* gold highlight */
+  --accent-hover:  light-dark(#c08f22, #ffd574);  /* brighter gold for hover on fills */
+  --accent-ink:    light-dark(#ffffff, #1a1a1a);  /* text/icon sitting on an accent fill */
+  --love:          light-dark(#c0506a, #d98c8c);  /* the ♥ score */
+  --link:          light-dark(#2563c9, #8fc7ff);  /* inline links in content */
+  --danger:        light-dark(#c0392b, #e07a6b);  /* armed delete */
+  --positive:      light-dark(#4a7a35, #7faf5f);  /* mark-as-read */
+
+  /* effects */
+  --shadow:   light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.45));
+  --overlay:  light-dark(rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.55));
 
   /* ---- spacing scale (1 = 4px) ---- */
   --space-1:  4px;
@@ -96,34 +102,8 @@
   --safe-left:   env(safe-area-inset-left, 0px);
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg:       #fbfbf9;
-    --surface:  #ffffff;
-    --field:    #ffffff;
-    --hover:    #f3f1ec;
-    --active:   #efe9da;
-
-    --fg:       #1c1c1a;
-    --strong:   #000000;
-    --muted:    #6f6d68;
-    --faint:    #9a978f;
-
-    --line:     #ebe9e4;
-    --edge:     #d8d5cf;
-
-    --accent:        #a87a18;  /* darker gold so it reads on a light page */
-    --accent-hover:  #c08f22;
-    --accent-ink:    #ffffff;
-    --love:          #c0506a;
-    --link:          #2563c9;
-    --danger:        #c0392b;
-    --positive:      #4a7a35;
-
-    --shadow:   rgba(0, 0, 0, 0.12);
-    --overlay:  rgba(0, 0, 0, 0.30);
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
 
 /* ============================================================
    base
@@ -312,6 +292,7 @@ dialog.sidenav::backdrop {
   font-size: var(--text-sm);
   color: var(--faint);
 }
+.sidenav-theme { margin: 0 calc(-1 * var(--space-3)) var(--space-2); }
 
 /* ============================================================
    controls: one button, one chip, one tab, one card, one field

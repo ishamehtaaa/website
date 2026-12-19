@@ -1,6 +1,8 @@
 "use client";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
+import { readTheme, reapplyTheme, setTheme, subscribeTheme, THEMES } from "@/lib/theme";
 import type { Viewer } from "@/server/auth";
 import { flash } from "./Flash";
 
@@ -46,6 +48,7 @@ export function SideNavDrawer({ main, more, who, sub }: { main: NavLink[]; more:
           </>
         )}
         <div className="sidenav-foot">
+          <ThemePicker />
           {who === "friend" && <span>you&apos;re in as a friend</span>}
           {who === "owner" ? (
             <button type="button" className="textlink" onClick={logout}>
@@ -57,6 +60,28 @@ export function SideNavDrawer({ main, more, who, sub }: { main: NavLink[]; more:
         </div>
       </nav>
     </dialog>
+  );
+}
+
+// auto / light / dark. The server can't see the cookie's choice, so it (and
+// hydration) render "auto"; the menu is closed then, so nothing flickers.
+function ThemePicker() {
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "auto");
+  useLayoutEffect(reapplyTheme, []);
+  return (
+    <div className="tabs sidenav-theme" role="group" aria-label="theme">
+      {THEMES.map(t => (
+        <button
+          key={t}
+          type="button"
+          className={t === theme ? "tab active" : "tab"}
+          aria-pressed={t === theme}
+          onClick={() => setTheme(t)}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
   );
 }
 
