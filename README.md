@@ -170,7 +170,7 @@ npm run wiki:promote -- --sweep=../wiki-rewrite/artifacts/sweeps/<slug>.jsonl --
 
 ```
 src/app/          pages, their components and stylesheets, and api/ routes
-src/components/   shared UI: top bar, ☰ menu, dialogs, toast
+src/components/   shared UI: top bar, ☰ menu, dialogs, toast, file drop
 src/server/       server-only logic: auth, validation, data access
 src/db/           Drizzle schema and connection (runs migrations on start)
 src/lib/          types and helpers shared by browser and server
@@ -178,7 +178,7 @@ src/wiki/         the wiki rewriter's prompts, pipeline and evals (plain TS; Nod
 drizzle/          SQL migrations
 ```
 
-Every page starts with `<TopBar>` (☰, title, actions). Each page's stylesheet nests its rules inside the page's root class (`.home-page { … }`), so pages can't restyle each other. Shared tokens and components (buttons, tabs, chips, `.form` fields, `.check`) live in `src/app/globals.css`.
+Every page starts with `<TopBar>` (☰, title, actions). Each page's stylesheet nests its rules inside the page's root class (`.home-page { … }`), so pages can't restyle each other. Shared tokens and components (buttons, tabs, chips, `.form` fields, `.check`, the open-in-place `.rows` list and its `.addbar`, the `.drop` file box) live in `src/app/globals.css`.
 
 ## Deploying
 
