@@ -1,96 +1,87 @@
-/* flights settings: trips, places and limits. Lives inside .flights-page so it
-   shares the level colours. */
+/* flights settings: in the shape of the bookshelf. A plain list of trips, each
+   opening in place to a small form with its own save; places as chips; the
+   deal rules folded away. Lives inside .flights-page. Fields, buttons and
+   .shead are the shared ones in globals.css. */
 
 .flights-page {
-  .settings { display: flex; flex-direction: column; gap: var(--space-8); padding-bottom: 80px; }
-  .settings .shead { align-items: center; }
-  .settings .shead .btn { font-weight: 400; }
-  .settings button { font: inherit; cursor: pointer; }
-  /* fields are the shared .form ones, sized here */
-  .settings .add { margin-left: auto; }
-  .settings .x {
-    width: 28px;
-    height: 28px;
-    flex: none;
-    border-radius: var(--radius-md);
-    border: 1px solid transparent;
-    background: none;
-    color: var(--faint);
-    font-size: var(--text-xl);
-    line-height: 1;
-  }
-  @media (hover: hover) {
-    .settings .x:hover { color: var(--danger); border-color: var(--edge); }
-  }
-
-  /* trip editor cards: a one-line summary that opens into the editor */
-  .settings .trips { gap: var(--space-2); }
-  .tedit {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-  .tedit > summary {
-    list-style: none;
-    cursor: pointer;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px var(--space-3);
-    padding: var(--space-3) 14px;
-    @media (min-width: 641px) { padding: var(--space-3) 18px; }
-  }
-  .tedit > summary::-webkit-details-marker { display: none; }
-  .tedit > summary::after { content: "›"; margin-left: auto; color: var(--faint); transition: transform 0.15s; }
-  .tedit[open] > summary::after { transform: rotate(90deg); }
-  .tsum-name { font-weight: 600; color: var(--strong); }
-  .tsum { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--text-sm); color: var(--muted); }
-  .tsum .warn { color: var(--danger); }
-  .tbody-edit {
+  .settings {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: 0 14px 14px;
-    @media (min-width: 641px) { padding: 0 18px var(--space-4); }
+    gap: var(--space-12);
+    padding-bottom: var(--space-12);
+    @media (max-width: 640px) { padding-bottom: 88px; }
   }
-  .terr { font-size: var(--text-xs); color: var(--danger); }
-  .stepper {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-md);
-    background: var(--field);
-    height: 34px;
+  .settings .sub { font-size: var(--text-sm); margin: 0 0 var(--space-3); }
+  .settings .bare { color: var(--muted); padding: var(--space-3) 0; }
+  .settings .foot { color: var(--faint); font-size: var(--text-xs); }
+  .settings .err { color: var(--danger); font-size: var(--text-sm); }
+  .settings .hint { color: var(--faint); font-size: var(--text-xs); }
+
+  /* "+ trip": in the top bar on desktop; pinned in thumb reach on phones */
+  .topbar .add { @media (max-width: 640px) { display: none; } }
+  .addbar {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: calc(var(--space-5) + var(--safe-bottom));
+    translate: -50% 0;
+    padding-inline: var(--space-6);
+    box-shadow: 0 8px 24px var(--shadow);
+    @media (min-width: 641px) { display: none; }
   }
-  .stepper span { min-width: 72px; text-align: center; font-size: var(--text-sm); color: var(--fg); }
-  .stepper button {
-    width: 30px;
-    height: 100%;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-size: var(--text-lg);
+
+  /* ---- a trip: name, dates, its places; tap to edit in place ---- */
+  .rows { border-top: 1px solid var(--line); }
+  .entry { border-bottom: 1px solid var(--line); }
+  .entry .row {
+    width: 100%;
+    display: grid;
+    gap: var(--space-1);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: var(--space-4) 0;
+    cursor: pointer;
   }
-  .stepper button:disabled { opacity: 0.3; cursor: default; }
-  .trow { display: flex; gap: var(--space-2); align-items: flex-end; flex-wrap: wrap; }
-  .trow .tname {
-    flex: 1;
-    font-size: var(--text-lg);
-    font-weight: 600;
-    color: var(--strong);
-    border-color: transparent;
-    background: none;
-    padding-left: 0;
+  .entry .row:active { transform: none; }
+  .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); }
+  @media (hover: hover) {
+    .entry .row:hover .r-title { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
   }
-  .trow .tname:hover { border-color: var(--line); }
-  .trow .tname:focus { padding-left: 10px; }
-  .num { display: flex; flex-direction: column; gap: 3px; }
-  .num .nl { font-size: var(--text-2xs); color: var(--muted); }
-  .nbox { display: flex; align-items: center; gap: 6px; }
-  .nbox input { width: 92px; }
-  .nbox .sfx { font-size: var(--text-xs); color: var(--faint); white-space: nowrap; }
-  .num .nhint { font-size: var(--text-2xs); color: var(--faint); max-width: 180px; }
-  .dates-row input[type="date"] { width: 150px; }
+  .entry.open .r-title { color: var(--strong); }
+  .r-meta { color: var(--muted); font-size: var(--text-sm); }
+  .r-excerpt { color: var(--muted); }
+  .addslot { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+
+  /* ---- the trip form: one column on phones, two on desktop ---- */
+  .tripform {
+    max-width: 680px;
+    padding: 0 0 var(--space-6);
+    display: grid;
+    gap: var(--space-4) var(--space-5);
+    grid-template-columns: 1fr;
+    animation: trip-open 0.18s ease;
+    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
+  }
+  .tripform .frow { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+  .tripform .frow.full { grid-column: 1 / -1; }
+  .tripform .label { margin: 0; }
+  .tripform .fold > summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
+  .tripform .fold[open] > summary { margin-bottom: var(--space-2); }
+  .tripform .fold > .hint { margin-top: var(--space-2); display: block; }
+
+  .form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin-top: var(--space-1);
+  }
+  .form-actions .del { margin-left: auto; }
+  .form-actions .primary { @media (max-width: 640px) { flex: 1; } }
 
   /* pto / wfh: one button per day of the trip, tap to cycle */
   .daystrip { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -104,173 +95,72 @@
     border: 1px solid var(--line);
     background: none;
     color: var(--muted);
+    font: inherit;
     line-height: 1.15;
+    cursor: pointer;
   }
   .day.we { background: var(--hover); }
   .day .dw { font-size: 10px; color: var(--faint); }
   .day .dn { font-size: var(--text-base); font-weight: 600; color: var(--fg); }
   .day .dk { font-size: 9px; height: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
   .day.pto { background: var(--accent); border-color: var(--accent); }
-  .day.pto .dw,
-  .day.pto .dn,
-  .day.pto .dk { color: var(--accent-ink); }
+  .day.pto :is(.dw, .dn, .dk) { color: var(--accent-ink); }
   .day.wfh {
     border-color: var(--accent);
     background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent) 0 2px, transparent 2px 5px);
   }
   .day.wfh .dk { color: var(--accent); }
-  /* flex days either side: not part of the trip, but a shifted trip could cover them */
-  .day.flex {
-    border-style: dashed;
-    background: none;
-    opacity: 0.6;
-  }
-  .day.flex .dn { font-weight: 400; color: var(--muted); }
-  .daystrip-wrap { display: flex; flex-direction: column; gap: 6px; }
-  .dhint { font-size: var(--text-xs); color: var(--faint); }
 
-  /* places */
-  .addplace { position: relative; margin-bottom: var(--space-3); }
-  .addplace .err { font-size: var(--text-xs); color: var(--danger); }
-  .results {
-    position: absolute;
-    z-index: 5;
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
-    display: flex;
-    flex-direction: column;
-    max-height: 320px;
-    overflow: auto;
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-md);
-    background: var(--surface);
-    box-shadow: 0 8px 24px var(--shadow);
-  }
-  .results button {
-    text-align: left;
-    padding: var(--space-2) var(--space-3);
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    background: none;
-    color: var(--fg);
-  }
-  .results button b { display: inline-block; width: 40px; }
-  .results button span { color: var(--faint); font-size: var(--text-xs); margin-left: var(--space-1); }
-  .results button:disabled { opacity: 0.4; cursor: default; }
-  @media (hover: hover) {
-    .results button:not(:disabled):hover { background: var(--hover); }
-  }
-  .places {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--space-1) var(--space-4);
-    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
-  }
-  .place {
-    display: grid;
-    grid-template-columns: 40px 1fr 128px 16px 28px;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .place .code { font-weight: 600; color: var(--strong); font-size: var(--text-sm); }
-  .place .pname { border-color: transparent; background: none; padding-left: var(--space-1); }
-  .place .pname:hover { border-color: var(--line); }
-  .place select { padding: var(--space-1) 6px; font-size: var(--text-xs); color: var(--muted); }
-  .place .uses {
-    font-size: var(--text-2xs);
-    color: var(--positive);
-    text-align: center;
-  }
-
-  /* number fields */
-  .fields { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
-  .fields.col { flex-direction: column; align-items: stretch; gap: var(--space-3); }
-  .range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
-  .range .rl {
-    display: flex;
-    flex-direction: column;
-    font-size: var(--text-sm);
-    color: var(--fg);
-    width: 100%;
-    @media (min-width: 641px) { width: 180px; padding-bottom: var(--space-1); }
-  }
-  .range .rl i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
-  .range .nbox input { width: 70px; }
-  .range .rhint { font-size: var(--text-xs); color: var(--faint); padding-bottom: var(--space-2); }
-  .advanced > summary {
-    cursor: pointer;
-    font-size: var(--text-sm);
-    color: var(--muted);
-    margin-bottom: var(--space-4);
-  }
-  .advanced .check { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--muted); }
-
-  /* sticky save bar */
-  .savebar {
-    position: fixed;
-    left: 50%;
-    bottom: calc(16px + var(--safe-bottom));
-    transform: translate(-50%, 140%);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    box-shadow: 0 10px 30px var(--shadow);
-    transition: transform 0.2s ease;
-    max-width: calc(100vw - 24px);
-  }
-  .savebar.show { transform: translate(-50%, 0); }
-  .savebar .msg { font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
-  .savebar .msg.err { color: var(--danger); white-space: normal; }
-
-  /* trip destinations: the chosen places by name, plus a picker */
-  .dests { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  /* ---- places, on a trip and in the places list: chips plus "+ add" ---- */
+  .dests { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .dsel {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-1);
     padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
     font-size: var(--text-sm);
-    font-weight: 500;
     color: var(--fg);
-    background: color-mix(in srgb, var(--positive) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--positive) 40%, transparent);
+    background: var(--hover);
+    border: 1px solid var(--line);
   }
-  .dsel i,
-  .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); font-weight: 400; }
+  .dsel.armed { color: var(--danger); border-color: var(--danger); background: none; }
   .dsel button {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border-radius: 50%;
     border: 0;
     background: none;
     color: var(--faint);
+    font: inherit;
     font-size: var(--text-md);
     line-height: 1;
+    cursor: pointer;
   }
+  .dsel.armed button { color: var(--danger); }
   @media (hover: hover) {
-    .dsel button:hover { color: var(--danger); background: var(--hover); }
+    .dsel button:hover { color: var(--danger); background: var(--active, var(--hover)); }
   }
   .dadd {
     anchor-name: var(--a);
+    font: inherit;
     font-size: var(--text-sm);
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
     border: 1px dashed var(--edge);
     background: none;
     color: var(--muted);
+    cursor: pointer;
   }
-  /* a popover, so it sits in the top layer. Its list has a fixed height, so
-     results coming and going never resize it: a popover that changes size
-     re-runs its flip and jumps. Phones: a bottom sheet, lifted above the
-     keyboard (SettingsEditor.tsx). Desktop: pinned under its "+ add". */
+  @media (hover: hover) {
+    .dadd:hover { color: var(--strong); border-color: var(--muted); }
+  }
+
+  /* the place picker: a popover, so it sits in the top layer. Its list has a
+     fixed height, so results coming and going never resize it: a popover that
+     changes size re-runs its flip and jumps. Phones: a bottom sheet, lifted
+     above the keyboard (SettingsEditor.tsx). Desktop: pinned under "+ add". */
   .pop {
     flex-direction: column;
     color: var(--fg);
@@ -309,10 +199,7 @@
     .plist button { padding: 10px var(--space-2); }
   }
   @media (min-width: 641px) {
-    .pop {
-      width: 280px;
-      border-radius: var(--radius-lg);
-    }
+    .pop { width: 300px; border-radius: var(--radius-lg); }
     @supports (anchor-name: --a) {
       .pop {
         position-anchor: var(--a);
@@ -334,12 +221,41 @@
     border-radius: var(--radius-md);
     background: none;
     color: var(--fg);
+    font: inherit;
     font-size: var(--text-sm);
+    cursor: pointer;
   }
+  .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
   .plist button span { margin-left: auto; font-size: var(--text-2xs); color: var(--faint); }
-  .plist button.new span { color: var(--positive); }
   @media (hover: hover) {
     .plist button:hover { background: var(--hover); }
   }
   .plist .none { padding: var(--space-2); font-size: var(--text-xs); color: var(--faint); }
+
+  /* ---- deal rules: folded, each line reads as a sentence ---- */
+  .rules > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: var(--space-1); }
+  .rules > summary::-webkit-details-marker { display: none; }
+  .rules > summary .shead::after { content: " ›"; color: var(--faint); font-weight: 400; }
+  .rules[open] > summary .shead::after { content: " ⌄"; }
+  .rules > summary .sub { margin: 0; }
+  .rules[open] > summary { margin-bottom: var(--space-4); }
+  .rtable { display: flex; flex-direction: column; gap: var(--space-4); }
+  .rrow {
+    display: grid;
+    gap: var(--space-2) var(--space-5);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+    @media (min-width: 641px) { grid-template-columns: 200px auto 1fr; align-items: center; }
+  }
+  .rl { display: flex; flex-direction: column; font-weight: 500; color: var(--fg); }
+  .rl i { font-style: normal; font-weight: 400; font-size: var(--text-xs); color: var(--faint); }
+  .rline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
+  .rules input.num { width: 84px; }
+  .rules .fold { margin-top: var(--space-5); }
+  .rules .fold > summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-3); }
+  .rules .check { font-size: var(--text-sm); color: var(--muted); }
+  .rules .err { margin-top: var(--space-3); }
+  .rules .form-actions { margin-top: var(--space-5); }
 }
+
+@keyframes trip-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

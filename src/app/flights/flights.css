@@ -1,7 +1,7 @@
-/* flights: the airplane scanner's read on upcoming trips. Numbers and
-   pictures over sentences: a one-line summary, a calendar of trips, then one
-   card per trip with a one-line booking track and a price grid (place ×
-   departure day). On a phone the calendar is a strip you swipe. */
+/* flights: the airplane scanner's read on upcoming trips, in the shape of the
+   bookshelf. A one-line summary, then a plain list of trips, each opening in
+   place to a sentence on when to book and a line per place. Every day's
+   price is one tap further, under "compare every day". */
 
 .flights-page {
   --book: var(--positive);
@@ -17,9 +17,8 @@
   .pip.warn { background: var(--accent); }
   .pip.bad { background: var(--danger); }
 
-  /* each verdict's colour, for whatever wears it (chips, calendar days,
-     swatches, trip cards, the settings toggles) */
-  :where(.d, .sw, .trip) { --c: var(--faint); }
+  /* each verdict's colour, for whatever wears it (chips, prices) */
+  :where(.trip) { --c: var(--faint); }
   .book { --c: var(--book); }
   .soon { --c: var(--soon); }
   .watch { --c: var(--watch); }
@@ -45,141 +44,50 @@
   .summary :is(.book, .soon, .watch) b { color: var(--c); }
   .summary a { text-decoration: none; }
 
-  /* ---- calendar: short rows, each trip one soft band in its verdict's
-     colour (wfh a little deeper, pto deeper still) ---- */
-  .calendar { margin-bottom: var(--space-8); }
-  /* phone: one row of months you swipe through, two and a bit on screen (the
-     peek says there's more); desktop: a grid, four across */
-  .months {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 42%;
-    gap: var(--space-4);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    margin: 0 calc(-1 * var(--space-4));
-    padding: 0 var(--space-4);
-    scroll-padding: 0 var(--space-4);
-    @media (min-width: 641px) {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(4, 1fr);
-      gap: var(--space-5) var(--space-6);
-      overflow: visible;
-      margin: 0;
-      padding: 0;
-    }
-  }
-  .month { scroll-snap-align: start; }
-  .mhead { font-size: var(--text-sm); font-weight: 600; color: var(--fg); margin-bottom: var(--space-1); }
-  .mhead span { color: var(--faint); font-weight: 400; }
-  .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
-  .grid .wd { font-size: 10px; color: var(--faint); text-align: center; }
-  .grid .d {
-    position: relative;
-    height: 26px;
-    display: grid;
-    place-items: center;
-    font-size: var(--text-2xs);
-    color: var(--muted);
-    text-decoration: none;
-    @media (min-width: 641px) { height: 22px; }
-  }
-  .grid .d:is(.past, .beyond) { color: var(--edge); }
-  .grid .d.today { color: var(--strong); font-weight: 600; }
-  .grid .d.today::before { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--muted); }
-  .grid .d.in { color: var(--strong); font-weight: 500; background: color-mix(in srgb, var(--c) 16%, transparent); }
-  .grid .d.in.wfh { background: color-mix(in srgb, var(--c) 28%, transparent); }
-  .grid .d.in.pto { background: color-mix(in srgb, var(--c) 42%, transparent); }
-  /* a band rounds off where the trip starts and ends, and at the week's edges */
-  .grid .d.in:is(.s, :nth-child(7n + 1)) { border-top-left-radius: var(--radius-md); border-bottom-left-radius: var(--radius-md); }
-  .grid .d.in:is(.e, :nth-child(7n)) { border-top-right-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
-  .grid .d.dot::after {
-    content: "";
-    position: absolute;
-    bottom: 1px;
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--book);
-  }
-  @media (hover: hover) {
-    .grid a.d:hover { outline: 1px solid var(--c); outline-offset: -1px; }
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-    margin-top: var(--space-4);
-    font-size: var(--text-xs);
-    color: var(--faint);
-  }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--c) 22%, transparent); }
-  .sw.wfh { --c: var(--muted); background: color-mix(in srgb, var(--c) 28%, transparent); }
-  .sw.pto { --c: var(--muted); background: color-mix(in srgb, var(--c) 42%, transparent); }
-  .sw.dot { width: 5px; height: 5px; border-radius: 50%; background: var(--book); }
-
-  /* ---- trip cards ---- */
-  .trips { display: flex; flex-direction: column; gap: var(--space-3); }
-  .trip {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    scroll-margin-top: 16px;
-  }
+  /* ---- trips: list rows (name, dates, price and verdict) ---- */
+  .trips { border-top: 1px solid var(--line); }
+  .trip { border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
   .trip > summary {
     list-style: none;
     cursor: pointer;
     display: grid;
-    grid-template-columns: 40px 1fr auto;
+    grid-template-columns: 1fr auto;
     gap: var(--space-3);
     align-items: center;
-    padding: 14px 14px;
-    @media (min-width: 641px) { grid-template-columns: 48px 1fr auto; gap: var(--space-4); padding: 14px 18px; }
+    padding: var(--space-4) 0;
   }
   .trip > summary::-webkit-details-marker { display: none; }
-  .dates { display: flex; flex-direction: column; align-items: center; line-height: 1; }
-  .dates .m { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--c); font-weight: 600; }
-  .dates .dd { font-size: 22px; font-weight: 600; color: var(--strong); margin-top: 3px; }
-  .tmain { display: flex; flex-direction: column; min-width: 0; }
-  .tname { font-size: var(--text-lg); font-weight: 600; color: var(--strong); letter-spacing: -0.01em; }
-  .tmeta { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
+  .tmain { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+  .tname { font-size: var(--text-xl); font-weight: 600; color: var(--fg); letter-spacing: -0.01em; line-height: 1.3; }
+  .trip[open] .tname { color: var(--strong); }
+  @media (hover: hover) {
+    .trip > summary:hover .tname { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+  }
+  .tmeta { color: var(--muted); font-size: var(--text-sm); }
   /* price over its verdict */
   .tright { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
-  .tprice { font-size: 17px; font-weight: 600; color: var(--strong); white-space: nowrap; line-height: 1.1; }
-  .tbody {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-1) 14px var(--space-4);
-    @media (min-width: 641px) { padding: var(--space-1) 18px 18px 82px; }
-  }
+  .tprice { font-size: var(--text-lg); font-weight: 600; color: var(--strong); white-space: nowrap; line-height: 1.1; }
+  .tbody { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 0 var(--space-5); }
+  .when { color: var(--fg); }
 
-  /* booking: one line, state · track (today → departure, best window shaded) */
-  .booking {
+  /* a place on the trip: name and stops, then the price on your dates and a
+     cheaper nearby day if there is one */
+  .fares { display: flex; flex-direction: column; }
+  .fare {
     display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-xs);
-    color: var(--faint);
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--line);
+    @media (min-width: 641px) { grid-template-columns: minmax(180px, 1fr) 2fr; align-items: center; }
   }
-  .bk-state { font-weight: 500; white-space: nowrap; }
-  .bk-state.on { color: var(--book); }
-  .booking .track { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
-  .booking .track > span { position: absolute; top: 0; bottom: 0; }
-  .booking .closed { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px); }
-  .booking .sweet { border-radius: 3px; background: color-mix(in srgb, var(--book) 60%, transparent); }
-  .booking .past { left: 0; border-radius: 3px 0 0 3px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
-  .booking .track > .now {
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    margin-left: -1px;
-    border-radius: 1px;
-    background: var(--strong);
+  .fprices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+  .fp { font-weight: 600; color: var(--strong); text-decoration: none; white-space: nowrap; }
+  .fare.deal .fp { color: var(--book); }
+  .cheaper { font-size: var(--text-sm); color: var(--positive); }
+  @media (hover: hover) {
+    .fp:hover { text-decoration: underline; }
   }
+  .alldays > summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-3); }
 
   /* price grid: a row per place, a column per departure day (your dates outlined) */
   .pgrid-wrap { overflow-x: auto; margin: 0 -2px; padding: 0 2px; }
@@ -246,7 +154,8 @@
   .pc.deal { color: var(--book); background: color-mix(in srgb, var(--book) 16%, transparent); }
   .pc.low { font-weight: 700; color: var(--strong); }
   .pc.deal.low { color: var(--book); }
-  .pc.top { background: var(--book); color: var(--accent-ink); }
+  .pc.top,
+  .pc.top.deal.low { background: var(--book); color: var(--accent-ink); }
   @media (hover: hover) {
     & a.pc:hover { outline: 1.5px solid var(--fg); outline-offset: -1px; }
   }
