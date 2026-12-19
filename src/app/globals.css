@@ -383,6 +383,51 @@ dialog.sidenav::backdrop {
   border-radius: var(--radius-lg);
 }
 
+/* ---- a list that opens in place (the bookshelf, flight settings' trips):
+   each .entry is a .row button (title, a quiet line, an excerpt) that opens
+   to its panel or form below it ---- */
+.rows {
+  .entry { border-bottom: 1px solid var(--line); }
+  .entry .row {
+    width: 100%;
+    display: grid;
+    gap: var(--space-1);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: var(--space-4) 0;
+    cursor: pointer;
+  }
+  .entry .row:active { transform: none; }
+  .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); overflow-wrap: anywhere; }
+  @media (hover: hover) {
+    .entry .row:hover .r-title { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+  }
+  .entry.open .r-title { color: var(--strong); }
+  .r-meta { color: var(--muted); font-size: var(--text-sm); }
+  .r-excerpt { color: var(--muted); }
+}
+/* what opens in it slides down into place */
+@keyframes open-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* "+ add" for such a list: in the top bar (.add) on desktop; on phones,
+   pinned to the bottom of the screen within thumb reach, wherever you've
+   scrolled to (.addbar) */
+.topbar .add { @media (max-width: 640px) { display: none; } }
+.btn.addbar {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(var(--space-5) + var(--safe-bottom));
+  translate: -50% 0;
+  padding-inline: var(--space-6);
+  box-shadow: 0 8px 24px var(--shadow);
+  @media (min-width: 641px) { display: none; }
+}
+
 /* text fields, one look everywhere: .input on its own, or every field inside
    a .form (dialogs, the bookshelf form, flight settings). :where keeps it weak,
    so a page's own field rules (sizes, the guestbook's paper) always win. */
