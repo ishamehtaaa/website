@@ -115,7 +115,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   const list = books.filter(b => matches(b, filter));
 
   const tabs: { key: Exclude<Filter, null>; label: string; count: number }[] = [
-    { key: "favorites" as const, label: "★ favorites", count: books.filter(b => b.favorite).length },
+    { key: "favorites" as const, label: "favorites", count: books.filter(b => b.favorite).length },
     { key: "queue" as const, label: "to read", count: books.filter(isQueue).length },
     ...BOOK_CATEGORIES.map(c => ({ key: c, label: c, count: books.filter(b => b.category === c).length })),
   ]
@@ -127,7 +127,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
     <>
       <TopBar title="bookshelf">
         {owner && (
-          <button type="button" className="btn add" onClick={() => startAdd()} title="add (n)">
+          <button type="button" className="btn primary add" onClick={() => startAdd()} title="add (n)">
             + add
           </button>
         )}
@@ -146,7 +146,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                 disarm();
               }}
             >
-              {t.label} <span className="cnt">{t.count}</span>
+              {t.label}
             </button>
           ))}
           {filter && (
@@ -179,8 +179,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
             </p>
           )
         ) : (
-          <>
-            <div className="rows">
+          <div className="rows">
               {list.map(b => (
                 <Entry
                   key={b.id}
@@ -207,19 +206,13 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                   }
                 />
               ))}
-            </div>
-            {filter && (
-              <p className="showing">
-                {list.length} of {books.length} shown
-              </p>
-            )}
-          </>
+          </div>
         )}
       </main>
 
       {owner && !adding && (
-        <button type="button" className="fab" aria-label="add to the bookshelf" onClick={() => startAdd()}>
-          +
+        <button type="button" className="btn primary addbar" onClick={() => startAdd()}>
+          + add
         </button>
       )}
     </>
@@ -252,48 +245,40 @@ function Entry({
   return (
     <article className={open ? "entry open" : "entry"}>
       <button type="button" className="row" onClick={onToggle} aria-expanded={open}>
-        <span className="r-name">
-          <span className="r-title">{b.title}</span>
+        <span className="r-title">
+          {b.title}
           {b.favorite && (
             <span className="r-fav" aria-label="favorite">
-              ★
+              {" "}★
             </span>
           )}
-          {b.author && <span className="r-by">{b.author}</span>}
         </span>
-        {queued ? <span className="chip accent">to read</span> : <span className="chip">{b.medium || b.category}</span>}
-        <span className="r-date">
-          <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "2-digit" }} />
+        <span className="r-meta">
+          {queued && <span className="chip accent">to read</span>}
+          {[b.author, b.medium || b.category].filter(Boolean).join(" · ")}
+          {" · "}
+          <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "numeric" }} />
         </span>
+        {!open && !form && b.writeup && <span className="r-excerpt">{preview(b.writeup)}</span>}
       </button>
 
       {form ??
         (open && (
           <div className="panel">
             <div className="panel-top">
-              <span className="k">
-                {b.category}
-                {b.medium && ` · ${b.medium}`}
-              </span>
+              {!queued && <span className="love">♥ {b.love}</span>}
+              {b.readingTime && <span>{b.readingTime}m read</span>}
               {b.url && isHttpUrl(b.url) && (
                 <a className="textlink" href={b.url} target="_blank" rel="noopener noreferrer">
                   open ↗
                 </a>
               )}
-              {!queued && <span className="love">♥ {b.love}</span>}
-              {b.favorite && <span className="fav">★ favorite</span>}
-              {b.readingTime && <span>{b.readingTime}m read</span>}
-              <span>
-                added <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "numeric" }} />
-              </span>
             </div>
             <Tags tags={b.tags} />
-            {b.writeup ? (
+            {b.writeup && (
               <div className="writeup">
                 <Linkified text={b.writeup} />
               </div>
-            ) : (
-              <div className="writeup empty">no notes yet</div>
             )}
             {owner && (
               <div className="panel-actions">
@@ -314,6 +299,12 @@ function Entry({
         ))}
     </article>
   );
+}
+
+// the notes' opening, on one line under a closed entry
+function preview(text: string, max = 160) {
+  const plain = text.replace(/\s+/g, " ").trim();
+  return plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, "") + "…" : plain;
 }
 
 function Tags({ tags }: { tags: string | null }) {

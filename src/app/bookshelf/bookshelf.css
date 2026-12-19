@@ -3,97 +3,73 @@
    shared ones in globals.css. */
 
 .bookshelf-page {
-  /* desktop has "+ add" in the top bar; phones get the floating button */
-  .topbar .add {
-    display: none;
-    @media (min-width: 641px) { display: inline-flex; }
+  /* room under the last entry for the phone's add button */
+  main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
+
+  /* "+ add": in the top bar on desktop; on phones, pinned to the bottom of the
+     screen within thumb reach, wherever you've scrolled to */
+  .topbar .add { @media (max-width: 640px) { display: none; } }
+  .addbar {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: calc(var(--space-5) + var(--safe-bottom));
+    translate: -50% 0;
+    padding-inline: var(--space-6);
+    box-shadow: 0 8px 24px var(--shadow);
+    @media (min-width: 641px) { display: none; }
   }
 
-  .filters { margin-bottom: var(--space-4); }
+  .filters { margin: calc(-1 * var(--space-2)) 0 var(--space-2) calc(-1 * var(--space-3)); }
   .tab.clear { color: var(--accent); }
 
-  .shelf .bare { color: var(--muted); padding: 40px 0; border-top: 1px solid var(--line); }
-  .shelf .showing { color: var(--faint); font-size: var(--text-xs); margin-top: var(--space-4); }
+  .shelf .bare { color: var(--muted); }
 
-  /* an entry: a quiet row (name · kind · date); tapping it opens the notes */
-  .entry { border-top: 1px solid var(--line); }
-  .entry:last-child { border-bottom: 1px solid var(--line); }
+  /* an entry: title, a quiet line under it, the notes' first words; the same
+     shape as the thoughts list. Tapping it opens the rest in place. */
+  .entry { border-bottom: 1px solid var(--line); }
   .entry .row {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-1);
     font: inherit;
     color: inherit;
     text-align: left;
     background: transparent;
     border: none;
     border-radius: 0;
-    padding: var(--space-3) var(--space-1);
+    padding: var(--space-4) 0;
     cursor: pointer;
-    transition: background 0.14s ease;
-    @media (min-width: 641px) { grid-template-columns: 1fr auto 76px; gap: var(--space-4); padding: 10px var(--space-2); }
   }
-  .entry .row:active { transform: none; background: var(--hover); }
-  @media (hover: hover) {
-    .entry .row:hover { background: var(--hover); }
-  }
-  .entry.open > .row { background: var(--hover); }
+  .entry .row:active { transform: none; }
 
-  .r-name { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-  .r-title {
-    color: var(--fg);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
+  .r-fav { color: var(--accent); font-size: var(--text-md); }
   @media (hover: hover) {
-    .entry .row:hover .r-title { color: var(--strong); }
+    .entry .row:hover .r-title { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
   }
   .entry.open .r-title { color: var(--strong); }
-  .r-by {
-    color: var(--muted);
-    font-size: var(--text-sm);
-    flex-shrink: 2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .r-fav { color: var(--accent); font-size: var(--text-sm); flex: none; }
-  /* phones drop the date column (the open panel still shows it) */
-  .r-date {
-    display: none;
-    color: var(--faint);
-    font-size: var(--text-sm);
-    text-align: right;
-    white-space: nowrap;
-    @media (min-width: 641px) { display: block; }
-  }
+  .r-meta { color: var(--muted); font-size: var(--text-sm); }
+  .r-meta .chip { margin-right: var(--space-2); }
+  .r-excerpt { color: var(--muted); }
 
-  /* an open entry: notes and details */
+  /* an open entry: the notes, read like a thought */
   .panel {
-    padding: var(--space-2) var(--space-2) var(--space-5);
+    padding: 0 0 var(--space-5);
     animation: book-open 0.16s ease;
   }
-
   .panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); color: var(--muted); font-size: var(--text-sm); }
   .panel-top .love { color: var(--love); }
-  .panel-top .fav { color: var(--accent); }
   .panel .tags { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: 6px; }
-  .writeup { margin-top: var(--space-3); max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
-  .writeup.empty { color: var(--faint); }
+  .writeup { margin-top: var(--space-3); max-width: 680px; font-size: var(--text-lg); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
   .writeup a { color: var(--link); }
   .panel-actions { margin-top: var(--space-4); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
   /* ---- add / edit form: one column on phones, two on desktop ---- */
-  .addslot { margin: var(--space-1) 0 30px; }
+  .addslot { padding-bottom: var(--space-6); border-bottom: 1px solid var(--line); }
   .bookform {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
+    max-width: 680px;
+    padding: var(--space-2) 0 var(--space-4);
     display: grid;
     gap: 14px var(--space-5);
     animation: form-open 0.2s ease;
@@ -209,33 +185,13 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
-    background: var(--surface);
+    background: var(--bg);
     padding: var(--space-2) 0 calc(var(--space-2) + var(--safe-bottom));
     @media (min-width: 641px) { position: static; padding: 0; }
   }
   .bookform .form-actions button.primary {
     flex: 1;
     @media (min-width: 641px) { flex: none; }
-  }
-
-  /* floating add button: phones only (desktop has "+ add" in the bar) */
-  .fab {
-    position: fixed;
-    z-index: 50;
-    right: max(var(--space-5), var(--safe-right));
-    bottom: calc(var(--space-5) + var(--safe-bottom));
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    border: none;
-    cursor: pointer;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font: inherit;
-    font-size: 30px;
-    line-height: 1;
-    box-shadow: 0 8px 24px var(--shadow);
-    @media (min-width: 641px) { display: none; }
   }
 }
 
