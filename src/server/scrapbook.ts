@@ -5,6 +5,7 @@ import type { ScrapItem } from "@/db/schema";
 import { MAX_SCALE, MIN_SCALE, type Item, type ItemType } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { HttpError, numberIn, optionalText, requiredText } from "./http";
+import { imageDataUrl } from "./images";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
 export function toItem({ boardId, createdAt, ...item }: ScrapItem): Item {
@@ -25,11 +26,6 @@ export function findItem(id: number): ScrapItem | undefined {
   return getDb().select().from(t.scrapbook).where(eq(t.scrapbook.id, id)).get();
 }
 
-// Only plain raster images: an SVG or HTML "photo" served from this origin
-// could run script with the owner's session.
-const IMAGE_DATA_URL = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/;
-const MAX_IMAGE_CHARS = 6_000_000;
-
 // Positions are kept on the board and within reason, so one bad request can't
 // fling an item (or the board's size) off into the millions.
 const coord = (v: unknown) => numberIn(v, 0, 20_000, "position");
@@ -41,10 +37,7 @@ export function createItem(boardId: number, body: Record<string, unknown>): Item
   const type: ItemType = body.type === "image" || body.type === "link" ? body.type : "note";
   let content: string;
   if (type === "image") {
-    content = String(body.content || "").replace(/\s+/g, "");
-    if (content.length > MAX_IMAGE_CHARS || !IMAGE_DATA_URL.test(content)) {
-      throw new HttpError(400, "photos must be png, jpeg, gif, webp or avif");
-    }
+    content = imageDataUrl(body.content, "photos must be png, jpeg, gif, webp or avif");
   } else {
     content = requiredText(body.content, 2000, "content");
     if (type === "link" && !isHttpUrl(content)) throw new HttpError(400, "links must start with http:// or https://");
@@ -104,11 +97,4 @@ export function deleteBoardAndItems(boardId: number) {
     tx.delete(t.scrapbook).where(eq(t.scrapbook.boardId, boardId)).run();
     tx.delete(t.boards).where(and(eq(t.boards.id, boardId), eq(t.boards.isDefault, false))).run();
   });
-}
-
-// The bytes and type of a stored photo, or null if it isn't a valid image.
-export function imageBytes(row: ScrapItem): { mime: string; bytes: Buffer } | null {
-  const m = /^data:(image\/(?:png|jpeg|gif|webp|avif));base64,([\s\S]*)$/.exec(row.content);
-  if (row.type !== "image" || !m) return null;
-  return { mime: m[1], bytes: Buffer.from(m[2], "base64") };
 }
