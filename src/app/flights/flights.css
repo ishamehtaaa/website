@@ -38,16 +38,27 @@
   .hchip.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 
   /* ---- summary: "4 to book · 3 watching · from C$656 · Feb long weekend" ---- */
-  .summary { margin-bottom: var(--space-6); color: var(--muted); }
+  .summary {
+    margin-bottom: var(--space-6);
+    color: var(--muted);
+    @media (max-width: 640px) { margin-bottom: var(--space-4); }
+  }
   .summary > span { display: inline-block; }
-  .summary > span + span::before { content: "·"; margin: 0 var(--space-2); color: var(--faint); }
+  .summary > span:not(:last-child)::after { content: "·"; margin: 0 var(--space-2); color: var(--faint); }
   .summary b { font-weight: 600; color: var(--strong); }
   .summary :is(.book, .soon, .watch) b { color: var(--c); }
   .summary a { text-decoration: none; }
 
   /* ---- calendar: short rows, each trip one soft band in its verdict's
      colour (wfh a little deeper, pto deeper still) ---- */
-  .calendar { margin-bottom: var(--space-8); }
+  .calendar {
+    margin-bottom: var(--space-8);
+    @media (max-width: 640px) { margin-bottom: var(--space-4); }
+  }
+  /* weeks already over take no room on a phone */
+  @media (max-width: 640px) {
+    .grid :is(.d, span).gone { display: none; }
+  }
   /* phone: one row of months you swipe through, two and a bit on screen (the
      peek says there's more); desktop: a grid, four across */
   .months {
@@ -77,7 +88,7 @@
   .grid .wd { font-size: 10px; color: var(--faint); text-align: center; }
   .grid .d {
     position: relative;
-    height: 26px;
+    height: 24px;
     display: grid;
     place-items: center;
     font-size: var(--text-2xs);
@@ -110,7 +121,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 14px;
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
     font-size: var(--text-xs);
     color: var(--faint);
   }
@@ -135,7 +146,7 @@
     grid-template-columns: 40px 1fr auto;
     gap: var(--space-3);
     align-items: center;
-    padding: 14px 14px;
+    padding: 12px;
     @media (min-width: 641px) { grid-template-columns: 48px 1fr auto; gap: var(--space-4); padding: 14px 18px; }
   }
   .trip > summary::-webkit-details-marker { display: none; }
@@ -152,7 +163,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    padding: var(--space-1) 14px var(--space-4);
+    padding: var(--space-1) 12px var(--space-4);
     @media (min-width: 641px) { padding: var(--space-1) 18px 18px 82px; }
   }
 
@@ -183,10 +194,12 @@
 
   /* price grid: a row per place, a column per departure day (your dates outlined) */
   .pgrid-wrap { overflow-x: auto; margin: 0 -2px; padding: 0 2px; }
-  .pgrid { min-width: calc(var(--n) * 40px); }
+  .pgrid {
+    @media (min-width: 641px) { min-width: calc(var(--n) * 40px); }
+  }
   .prow {
     display: grid;
-    grid-template-columns: repeat(var(--n), minmax(38px, 1fr));
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
     align-items: stretch;
     gap: 3px;
     padding: var(--space-2) 0;
@@ -199,11 +212,18 @@
   .pdest {
     grid-column: 1 / -1;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
+    align-items: baseline;
+    gap: var(--space-2);
     min-width: 0;
     padding-bottom: 2px;
-    @media (min-width: 641px) { grid-column: auto; padding: 0 var(--space-3) 0 0; }
+    @media (min-width: 641px) {
+      grid-column: auto;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      gap: 0;
+      padding: 0 var(--space-3) 0 0;
+    }
   }
   .phead { border-top: 0; padding: 0 0 var(--space-1); }
   .phead .pdest {
@@ -223,6 +243,12 @@
     white-space: nowrap;
   }
   .ph .phw { font-size: 10px; color: var(--faint); }
+  /* nine or more days across a phone: a little tighter so they all fit */
+  @media (max-width: 640px) {
+    .wide .prow { gap: 2px; }
+    .wide .pc { font-size: 11px; letter-spacing: -0.02em; }
+    .wide .ph .phd { font-size: 11px; }
+  }
   .ph .phd { font-size: var(--text-xs); color: var(--muted); font-weight: 500; }
   .ph.past { opacity: 0.45; }
   .ph.zero { background: var(--hover); }
@@ -258,7 +284,13 @@
   .pkey .k.zero { box-shadow: inset 0 0 0 1.5px var(--muted); }
   .pkey .k.deal { background: color-mix(in srgb, var(--book) 30%, transparent); }
   .pkey .k.top { background: var(--book); }
-  .dest { display: flex; flex-direction: column; min-width: 0; }
+  .dest {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+    @media (min-width: 641px) { flex-direction: column; align-items: stretch; gap: 0; }
+  }
   .dn { color: var(--fg); font-weight: 500; }
   .dc { font-size: var(--text-xs); color: var(--faint); }
   .mv { font-weight: 500; }
@@ -283,7 +315,7 @@
   .st-head span { font-weight: 400; }
   .st-place {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: var(--space-1) var(--space-4);
     align-items: start;
     @media (min-width: 641px) { grid-template-columns: 120px 1fr 1fr; }

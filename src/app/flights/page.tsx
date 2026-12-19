@@ -91,14 +91,14 @@ export default async function FlightsPage() {
   );
 }
 
-// "3 hours ago": the page renders per request, so the server's clock is the
-// viewer's moment
+// "3h ago", short enough to sit beside settings on a phone: the page renders
+// per request, so the server's clock is the viewer's moment
 function ago(iso: string): string {
-  const mins = (Date.now() - Date.parse(iso)) / 60000;
-  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  if (mins < 60) return rtf.format(-Math.round(mins), "minute");
-  if (mins < 60 * 36) return rtf.format(-Math.round(mins / 60), "hour");
-  return rtf.format(-Math.round(mins / 1440), "day");
+  const mins = Math.max((Date.now() - Date.parse(iso)) / 60000, 0);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${Math.round(mins)}m ago`;
+  if (mins < 60 * 36) return `${Math.round(mins / 60)}h ago`;
+  return `${Math.round(mins / 1440)}d ago`;
 }
 
 function healthText(h: Health): string {
@@ -249,12 +249,17 @@ function Month({
   const mo = month.getUTCMonth();
   const n = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
   const lead = (month.getUTCDay() + 6) % 7; // Monday first
-  const cells: React.ReactNode[] = Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />);
+  // a week whose Sunday has gone by: phones leave it out to save the rows
+  const over = (d: number) => isoOf(Date.UTC(y, mo, d + 6 - ((lead + d - 1) % 7))) < today;
+  const cells: React.ReactNode[] = Array.from({ length: lead }, (_, i) => (
+    <span key={`b${i}`} className={over(1) ? "gone" : undefined} />
+  ));
   for (let d = 1; d <= n; d++) {
     const iso = isoOf(Date.UTC(y, mo, d));
     const m = marks.get(iso);
     const cls = [
       "d",
+      over(d) && "gone",
       iso < today && "past",
       iso === today && "today",
       iso > pricedUntil && "beyond",
@@ -437,7 +442,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
   const top = w.cheapest?.price_num;
   return (
     <div className="pgrid-wrap">
-      <div className="pgrid" style={{ "--n": shifts.length } as React.CSSProperties}>
+      <div className={`pgrid${shifts.length > 7 ? " wide" : ""}`} style={{ "--n": shifts.length } as React.CSSProperties}>
         <div className="prow phead">
           <span className="pdest">leave</span>
           {shifts.map((s, i) => {
