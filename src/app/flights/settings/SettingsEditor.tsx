@@ -1,22 +1,197 @@
 "use client";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { flash } from "@/components/Flash";
+import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
-import { liftAboveKeyboard } from "@/lib/hooks";
+import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
+
+// Flights settings, in the shape of the bookshelf: a plain list of trips, each
+// opening in place to a small form with its own save. Places are chips. The
+// deal rules work fine as they are, so they're folded away at the bottom.
+// Every save goes straight to the scanner (which starts a fresh scan).
 
 const HAULS: Haul[] = ["short", "medium", "long"];
 
 const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
-const weeks = (d: number) => (d >= 60 ? `${Math.round(d / 30)} mo` : `${Math.round(d / 7)} wk`);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// What's open, at most one thing: a new trip at the top, or one trip by its
+// place in travel_windows.
+type Panel = { kind: "new"; key: number } | { kind: "trip"; index: number } | null;
 
 export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
   const [saved, setSaved] = useState(initial);
-  const [s, setS] = useState<FlightSettings>(initial.settings);
+  const [panel, setPanel] = useState<Panel>(null);
+  const s = saved.settings;
+  const places = s.destinations.curated;
+  const nameOf = (code: string) => places.find(p => p.code === code)?.name ?? code;
+
+  // Save a whole new settings object: null if the scanner took it, else why not.
+  async function commit(next: FlightSettings, done = "saved · scanning soon"): Promise<string | null> {
+    try {
+      setSaved(await api<SettingsPayload>("/api/flights/settings", { method: "PUT", body: next }));
+      flash(done);
+      return null;
+    } catch (e) {
+      return errorMessage(e, "couldn't save");
+    }
+  }
+
+  // A trip form's save: its new places join your places too.
+  async function saveTrip(index: number | null, trip: TravelWindow, added: Destination[]) {
+    const known = new Set(places.map(p => p.code));
+    const curated = [...places, ...added.filter(p => !known.has(p.code) && trip.destinations.includes(p.code))];
+    const travel_windows =
+      index === null ? [...s.travel_windows, trip] : s.travel_windows.map((w, i) => (i === index ? trip : w));
+    const err = await commit({ ...s, destinations: { curated }, travel_windows }, index === null ? "trip added · scanning soon" : undefined);
+    if (!err) setPanel(null);
+    return err;
+  }
+
+  async function removeTrip(index: number) {
+    const err = await commit({ ...s, travel_windows: s.travel_windows.filter((_, i) => i !== index) }, "trip removed");
+    if (err) flash(err);
+    else setPanel(null);
+  }
+
+  function startAdd() {
+    setPanel({ kind: "new", key: Date.now() });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const order = s.travel_windows
+    .map((w, i) => [w, i] as const)
+    .sort(([a], [b]) => a.depart.localeCompare(b.depart));
+
+  // the next trip starts two weeks after your last one comes home
+  const last = order.at(-1)?.[0];
+  const newDepart = last ? addDays(last.return_on, 14) : addDays(isoOf(Date.now()), 60);
+  const blank: TravelWindow = {
+    name: "",
+    depart: newDepart,
+    return_on: addDays(newDepart, 5),
+    destinations: [],
+    max_stops: 1,
+    flex_days: 2,
+    pto: [],
+    wfh: [],
+  };
+
+  return (
+    <>
+      <TopBar title="settings" parent={{ href: "/flights", label: "flights" }}>
+        <button type="button" className="btn primary add" onClick={startAdd}>
+          + trip
+        </button>
+      </TopBar>
+
+      <main className="settings form">
+        <section>
+          <h2 className="shead">trips</h2>
+          {panel?.kind === "new" && (
+            <div className="addslot">
+              <TripForm
+                key={panel.key}
+                initial={blank}
+                places={places}
+                hauls={saved.hauls}
+                isNew
+                onSave={(t, added) => saveTrip(null, t, added)}
+                onCancel={() => setPanel(null)}
+              />
+            </div>
+          )}
+          {order.length === 0 && panel?.kind !== "new" && <p className="bare">no trips yet. + trip to add one.</p>}
+          <div className="rows">
+            {order.map(([w, i]) => {
+              const open = panel?.kind === "trip" && panel.index === i;
+              const nights = daysBetween(w.depart, w.return_on);
+              return (
+                <article key={`${i}-${w.depart}`} className={open ? "entry open" : "entry"}>
+                  <button
+                    type="button"
+                    className="row"
+                    aria-expanded={open}
+                    onClick={() => setPanel(open ? null : { kind: "trip", index: i })}
+                  >
+                    <span className="r-title">{w.name || "untitled trip"}</span>
+                    <span className="r-meta">
+                      {wmd(w.depart)} → {wmd(w.return_on)} · {plural(nights, "night")}
+                      {w.flex_days > 0 && ` · ±${plural(w.flex_days, "day")}`}
+                    </span>
+                    <span className="r-excerpt">{w.destinations.map(nameOf).join(", ") || "no places yet"}</span>
+                  </button>
+                  {open && (
+                    <TripForm
+                      initial={w}
+                      places={places}
+                      hauls={saved.hauls}
+                      onSave={(t, added) => saveTrip(i, t, added)}
+                      onCancel={() => setPanel(null)}
+                      onDelete={() => removeTrip(i)}
+                    />
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <Places settings={s} hauls={saved.hauls} commit={commit} />
+
+        <Rules settings={s} hauls={saved.hauls} currency={saved.currency} commit={commit} />
+
+        <p className="foot">
+          flying from {saved.origin} · prices in {saved.currency}
+        </p>
+      </main>
+
+      {!panel && (
+        <button type="button" className="btn primary addbar" onClick={startAdd}>
+          + trip
+        </button>
+      )}
+    </>
+  );
+}
+
+// ---- one trip: name, dates, places, then the optional bits ----
+function TripForm({
+  initial,
+  places,
+  hauls,
+  isNew,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  initial: TravelWindow;
+  places: Destination[];
+  hauls: Record<string, Haul>;
+  isNew?: boolean;
+  onSave: (t: TravelWindow, added: Destination[]) => Promise<string | null>;
+  onCancel: () => void;
+  onDelete?: () => void;
+}) {
+  const [w, setTrip] = useState(initial);
+  // any change clears the last complaint
+  const setW = (t: TravelWindow) => {
+    setTrip(t);
+    setError(null);
+  };
+  // places picked here that aren't yours yet: they're added on save
+  const [added, setAdded] = useState<Destination[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dirty = useMemo(() => JSON.stringify(s) !== JSON.stringify(saved.settings), [s, saved]);
+  const [armed, setArmed] = useState(false);
+  const name = useRef<HTMLInputElement>(null);
+  const dirty = JSON.stringify(w) !== JSON.stringify(initial);
+
+  useEffect(() => {
+    if (isNew) name.current?.focus({ preventScroll: true });
+  }, [isNew]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -25,429 +200,407 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  async function save() {
-    // the scanner refuses these too, but its message doesn't say which trip
-    const empty = s.travel_windows.find(w => !w.destinations.length);
-    if (empty) return setError(`add a place to “${empty.name || "untitled"}” (or remove it)`);
+  const all = [...places, ...added];
+  const byCode = new Map(all.map(p => [p.code, p]));
+  const nights = daysBetween(w.depart, w.return_on);
+  const ok = nights >= 1 && nights <= 60;
+
+  function setDates(depart: string, return_on: string) {
+    // keeping the trip's length when the leaving day moves is what you'd want
+    // nearly every time; the coming-home day can still be changed after
+    if (depart !== w.depart && ok) return_on = addDays(depart, nights);
+    const inside = (d: string) => d >= depart && d <= return_on;
+    setW({ ...w, depart, return_on, pto: w.pto.filter(inside), wfh: w.wfh.filter(inside) });
+  }
+
+  function cycle(d: string) {
+    if (w.pto.includes(d)) setW({ ...w, pto: w.pto.filter(x => x !== d), wfh: [...w.wfh, d].sort() });
+    else if (w.wfh.includes(d)) setW({ ...w, wfh: w.wfh.filter(x => x !== d) });
+    else setW({ ...w, pto: [...w.pto, d].sort() });
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!w.name.trim()) return setError("give the trip a name");
+    if (!ok) return setError("a trip is 1 to 60 nights");
+    if (!w.destinations.length) return setError("add at least one place");
     setBusy(true);
     setError(null);
-    try {
-      const next = await api<SettingsPayload>("/api/flights/settings", { method: "PUT", body: s });
-      setSaved(next);
-      setS(next.settings);
-      flash("saved · scanning soon");
-    } catch (e) {
-      setError(errorMessage(e, "couldn't save"));
-    } finally {
-      setBusy(false);
-    }
+    const err = await onSave({ ...w, name: w.name.trim() }, added);
+    setBusy(false);
+    if (err) setError(err);
   }
 
-  const places = s.destinations.curated;
-  const setPlaces = (curated: Destination[]) => setS({ ...s, destinations: { curated } });
-  const setTrips = (travel_windows: TravelWindow[]) => setS({ ...s, travel_windows });
-  // a few of your places per haul, so the limits read as "Mexico, Hawaii…" not "medium"
-  const byHaul = Object.fromEntries(
-    HAULS.map(h => {
-      const mine = places.filter(p => (p.haul ?? saved.hauls[p.code]) === h).map(p => p.name);
-      return [h, mine.length ? mine.slice(0, 3).join(", ") + (mine.length > 3 ? ` +${mine.length - 3}` : "") : ""];
-    }),
-  ) as Record<Haul, string>;
-  const usage = (code: string) => s.travel_windows.filter(w => w.destinations.includes(code)).length;
-
-  function removePlace(code: string) {
-    setS({
-      ...s,
-      destinations: { curated: places.filter(p => p.code !== code) },
-      travel_windows: s.travel_windows.map(w => ({ ...w, destinations: w.destinations.filter(c => c !== code) })),
-    });
-  }
-
-  const [fresh, setFresh] = useState<number | null>(null); // the trip just added opens
-  function addTrip() {
-    setFresh(s.travel_windows.length);
-    const last = [...s.travel_windows].sort((a, b) => a.depart.localeCompare(b.depart)).at(-1);
-    const depart = last ? addDays(last.return_on, 14) : addDays(isoOf(Date.now()), 60);
-    setTrips([
-      ...s.travel_windows,
-      { name: "New trip", depart, return_on: addDays(depart, 5), destinations: [], max_stops: 1, flex_days: 3, pto: [], wfh: [] },
-    ]);
-  }
-
-  const order = s.travel_windows
-    .map((w, i) => [w, i] as const)
-    .sort(([a], [b]) => a.depart.localeCompare(b.depart));
+  const days = ok ? Array.from({ length: nights + 1 }, (_, i) => addDays(w.depart, i)) : [];
 
   return (
-    <div className="settings form">
-      <section>
-        <h2 className="shead">
-          trips <span>{s.travel_windows.length}</span>
-          <button type="button" className="btn add" onClick={addTrip}>
-            + trip
-          </button>
-        </h2>
-        <div className="trips">
-          {order.map(([w, i]) => (
-            <TripEditor
-              key={i}
-              trip={w}
-              open={i === fresh}
-              places={places}
-              hauls={saved.hauls}
-              onChange={t => setTrips(s.travel_windows.map((x, j) => (j === i ? t : x)))}
-              onRemove={() => {
-                setFresh(null);
-                setTrips(s.travel_windows.filter((_, j) => j !== i));
-              }}
-              onAddPlace={a => {
-                setS({
-                  ...s,
-                  destinations: { curated: [...places, { code: a.iata, name: a.city || a.name }] },
-                  travel_windows: s.travel_windows.map((x, j) =>
-                    j === i ? { ...x, destinations: [...x.destinations, a.iata] } : x,
-                  ),
-                });
-              }}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="shead">
-          places <span>{places.length}</span>
-        </h2>
-        <AddPlace
-          known={new Set(places.map(p => p.code))}
-          onAdd={a => setPlaces([...places, { code: a.iata, name: a.city || a.name }])}
+    <form className="tripform" onSubmit={submit} onKeyDown={submitOnModEnter}>
+      <label className="frow full">
+        <span className="label">name</span>
+        <input
+          ref={name}
+          value={w.name}
+          placeholder="e.g. spring long weekend"
+          onChange={e => setW({ ...w, name: e.target.value })}
         />
-        <div className="places">
-          {places.map((p, i) => (
-            <div key={p.code} className="place">
-              <span className="code" title={saved.airports[p.code] ?? undefined}>
-                {p.code}
-              </span>
-              <input
-                className="pname"
-                value={p.name}
-                aria-label={`${p.code} name`}
-                onChange={e => setPlaces(places.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-              />
-              <select
-                value={p.haul ?? ""}
-                aria-label={`${p.code} haul`}
-                onChange={e =>
-                  setPlaces(places.map((x, j) => (j === i ? { ...x, haul: (e.target.value || null) as Haul | null } : x)))
-                }
+      </label>
+
+      <label className="frow">
+        <span className="label">leave</span>
+        <input type="date" value={w.depart} onChange={e => e.target.value && setDates(e.target.value, w.return_on)} />
+      </label>
+      <label className="frow">
+        <span className="label">come home</span>
+        <input type="date" value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
+        <span className="hint">{ok ? plural(nights, "night") : "a trip is 1 to 60 nights"}</span>
+      </label>
+
+      <div className="frow full">
+        <span className="label">where to</span>
+        <div className="dests">
+          {w.destinations.map(code => (
+            <span key={code} className="dsel">
+              {byCode.get(code)?.name ?? code}
+              <button
+                type="button"
+                aria-label={`remove ${byCode.get(code)?.name ?? code}`}
+                onClick={() => setW({ ...w, destinations: w.destinations.filter(c => c !== code) })}
               >
-                <option value="">{saved.hauls[p.code] ? `auto · ${saved.hauls[p.code]}` : "auto"}</option>
-                {HAULS.map(h => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-              <span className="uses" title="trips using this place">
-                {usage(p.code) || ""}
-              </span>
-              <button type="button" className="x" aria-label={`remove ${p.code}`} onClick={() => removePlace(p.code)}>
                 ×
               </button>
+            </span>
+          ))}
+          <PlacePicker
+            places={all}
+            chosen={w.destinations}
+            haulOf={p => p.haul ?? hauls[p.code] ?? null}
+            onPick={code => setW({ ...w, destinations: [...w.destinations, code] })}
+            onNew={a => {
+              setAdded([...added, { code: a.iata, name: a.city || a.name }]);
+              setW({ ...w, destinations: [...w.destinations, a.iata] });
+            }}
+          />
+        </div>
+      </div>
+
+      <label className="frow">
+        <span className="label">dates are</span>
+        <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>
+          <option value={0}>exact</option>
+          {[1, 2, 3, 4, 5, 6, 7].map(n => (
+            <option key={n} value={n}>
+              flexible by {plural(n, "day")}
+            </option>
+          ))}
+        </select>
+        {w.flex_days > 0 && ok && (
+          <span className="hint">
+            also checks leaving {fmt(addDays(w.depart, -w.flex_days), { month: "short", day: "numeric" })} to{" "}
+            {fmt(addDays(w.depart, w.flex_days), { month: "short", day: "numeric" })}
+          </span>
+        )}
+      </label>
+      <label className="frow">
+        <span className="label">stops</span>
+        <select value={w.max_stops} onChange={e => setW({ ...w, max_stops: Number(e.target.value) })}>
+          <option value={0}>nonstop only</option>
+          <option value={1}>up to 1 stop</option>
+          <option value={2}>up to 2 stops</option>
+        </select>
+      </label>
+
+      {days.length > 0 && (
+        <details className="frow full fold" open={w.pto.length + w.wfh.length > 0 || undefined}>
+          <summary>
+            days off
+            {w.pto.length + w.wfh.length > 0 && (
+              <span className="hint">
+                {" "}
+                · {[w.pto.length && `${w.pto.length} pto`, w.wfh.length && `${w.wfh.length} wfh`].filter(Boolean).join(", ")}
+              </span>
+            )}
+          </summary>
+          <div className="daystrip" role="group" aria-label="tap a day to mark it pto, wfh or off">
+            {days.map(d => {
+              const wk = new Date(ms(d)).getUTCDay();
+              const kind = w.pto.includes(d) ? "pto" : w.wfh.includes(d) ? "wfh" : "";
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  className={`day ${kind}${wk === 0 || wk === 6 ? " we" : ""}`}
+                  onClick={() => cycle(d)}
+                  title={`${kind || "off"} · tap to change`}
+                >
+                  <span className="dw">{fmt(d, { weekday: "narrow" })}</span>
+                  <span className="dn">{fmt(d, { day: "numeric" })}</span>
+                  <span className="dk">{kind}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span className="hint">optional, just for your own counting. tap a day: pto, then wfh, then off.</span>
+        </details>
+      )}
+
+      {error && <p className="frow full err">{error}</p>}
+
+      <div className="form-actions">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? "saving…" : isNew ? "add trip" : "save"}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          cancel
+        </button>
+        {onDelete && (
+          <button
+            type="button"
+            className={armed ? "btn armed del" : "btn del"}
+            disabled={busy}
+            onClick={() => (armed ? onDelete() : setArmed(true))}
+          >
+            {armed ? "remove?" : "delete"}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+// ---- places: every place you watch, as chips ----
+// Trips add their places here on their own. These are also checked on any
+// dates, for "other fares".
+function Places({
+  settings: s,
+  hauls,
+  commit,
+}: {
+  settings: FlightSettings;
+  hauls: Record<string, Haul>;
+  commit: (next: FlightSettings, done?: string) => Promise<string | null>;
+}) {
+  const [armed, setArmed] = useState<string | null>(null);
+  const places = s.destinations.curated;
+  const tripsWith = (code: string) => s.travel_windows.filter(w => w.destinations.includes(code));
+
+  async function remove(code: string) {
+    const using = tripsWith(code);
+    const only = using.find(w => w.destinations.length === 1);
+    if (only) return flash(`it's the only place on “${only.name}”: change the trip first`);
+    if (using.length && armed !== code) return setArmed(code);
+    setArmed(null);
+    const err = await commit(
+      {
+        ...s,
+        destinations: { curated: places.filter(p => p.code !== code) },
+        travel_windows: s.travel_windows.map(w => ({ ...w, destinations: w.destinations.filter(c => c !== code) })),
+      },
+      "removed",
+    );
+    if (err) flash(err);
+  }
+
+  async function add(a: Airport) {
+    const err = await commit({ ...s, destinations: { curated: [...places, { code: a.iata, name: a.city || a.name }] } }, "added · scanning soon");
+    if (err) flash(err);
+  }
+
+  return (
+    <section>
+      <h2 className="shead">places</h2>
+      <p className="sub">watched on any dates, as well as on your trips. a good fare to one shows under other fares.</p>
+      <div className="dests places">
+        {places.map(p => {
+          const n = tripsWith(p.code).length;
+          const isArmed = armed === p.code;
+          return (
+            <span
+              key={p.code}
+              className={isArmed ? "dsel armed" : "dsel"}
+              title={`${p.code} · ${p.haul ?? hauls[p.code] ?? "?"} haul${n ? ` · on ${plural(n, "trip")}` : ""}`}
+            >
+              {isArmed ? `remove from ${plural(n, "trip")} too?` : p.name}
+              <button type="button" aria-label={`remove ${p.name}`} onClick={() => remove(p.code)}>
+                {isArmed ? "✓" : "×"}
+              </button>
+            </span>
+          );
+        })}
+        <PlacePicker
+          places={[]}
+          known={places.map(p => p.code)}
+          chosen={[]}
+          haulOf={() => null}
+          onPick={() => {}}
+          onNew={add}
+        />
+      </div>
+    </section>
+  );
+}
+
+// ---- deal rules: per haul, when it's a deal and when to book ----
+function Rules({
+  settings: s,
+  hauls,
+  currency,
+  commit,
+}: {
+  settings: FlightSettings;
+  hauls: Record<string, Haul>;
+  currency: string;
+  commit: (next: FlightSettings, done?: string) => Promise<string | null>;
+}) {
+  // only the numbers: trips and places save on their own
+  const pick = (x: FlightSettings) => ({ thresholds: x.thresholds, dashboard: x.dashboard });
+  const [r, setR] = useState(() => pick(s));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = JSON.stringify(r) !== JSON.stringify(pick(s));
+
+  // a few of your places per haul, so the rows read as "Mexico City, Cancún…" not "medium"
+  const examples = (h: Haul) => {
+    const mine = s.destinations.curated.filter(p => (p.haul ?? hauls[p.code]) === h).map(p => p.name);
+    return mine.length ? mine.slice(0, 3).join(", ") + (mine.length > 3 ? ` +${mine.length - 3}` : "") : "none of your places";
+  };
+  const price = (n: number | undefined) => (n == null ? "–" : n.toLocaleString("en"));
+  const setT = (t: Partial<FlightSettings["thresholds"]>) => setR({ ...r, thresholds: { ...r.thresholds, ...t } });
+  const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, dashboard: { ...r.dashboard, ...d } });
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const err = await commit({ ...s, ...r });
+    setBusy(false);
+    if (err) setError(err);
+  }
+
+  return (
+    <details className="rules">
+      <summary>
+        <span className="shead">deal rules</span>
+        <span className="sub">
+          a deal is under {HAULS.map(h => price(s.thresholds.max_price[h])).join(" / ")} {currency}, or {s.thresholds.below_median_pct}% under the usual price
+        </span>
+      </summary>
+
+      <div className="rtable">
+        {HAULS.map(h => {
+          const range = r.dashboard.sweet_spot[h] ?? { min: 0, max: 0 };
+          const setRange = (k: "min" | "max", v: number | null) =>
+            setD({ sweet_spot: { ...r.dashboard.sweet_spot, [h]: { ...range, [k]: v ?? 0 } } });
+          return (
+            <div key={h} className="rrow">
+              <span className="rl">
+                {h} flights
+                <i>{examples(h)}</i>
+              </span>
+              <span className="rline">
+                a deal under
+                <Num
+                  value={r.thresholds.max_price[h] ?? null}
+                  step={10}
+                  label={`${h} deal price`}
+                  onChange={v => {
+                    const max_price = { ...r.thresholds.max_price };
+                    if (v === null) delete max_price[h];
+                    else max_price[h] = v;
+                    setT({ max_price });
+                  }}
+                />
+                {currency}
+              </span>
+              <span className="rline">
+                book
+                <Num value={range.max} label={`${h} book from`} onChange={v => setRange("max", v)} />
+                to
+                <Num value={range.min} label={`${h} book until`} onChange={v => setRange("min", v)} />
+                days before
+              </span>
             </div>
-          ))}
+          );
+        })}
+        <div className="rrow">
+          <span className="rl">any flight</span>
+          <span className="rline">
+            also a deal at
+            <Num value={r.thresholds.below_median_pct} label="percent under usual" onChange={v => setT({ below_median_pct: v ?? 25 })} />
+            % under its usual price
+          </span>
         </div>
-      </section>
+      </div>
 
-      <section>
-        <h2 className="shead">what counts as a deal</h2>
-        <div className="fields">
-          {HAULS.map(h => (
-            <Num
-              key={h}
-              label={`${h} haul · under`}
-              suffix={saved.currency}
-              hint={byHaul[h]}
-              value={s.thresholds.max_price[h] ?? null}
-              step={10}
-              onChange={v => {
-                const max_price = { ...s.thresholds.max_price };
-                if (v === null) delete max_price[h];
-                else max_price[h] = v;
-                setS({ ...s, thresholds: { ...s.thresholds, max_price } });
-              }}
+      <details className="fold">
+        <summary>fine-tuning</summary>
+        <div className="rtable">
+          <span className="rline">
+            the usual price needs
+            <Num value={r.thresholds.min_history_points} label="days of history" onChange={v => setT({ min_history_points: v ?? 5 })} />
+            days of prices
+          </span>
+          <span className="rline">
+            warn when the last scan is over
+            <Num value={r.dashboard.stale_after_hours} label="hours" onChange={v => setD({ stale_after_hours: v ?? 12 })} />
+            hours old
+          </span>
+          <span className="rline">
+            ignore price moves under
+            <Num value={r.dashboard.min_change} label="smallest move" onChange={v => setD({ min_change: v ?? 0 })} />
+            {currency}
+          </span>
+          <span className="rline">
+            call a price &ldquo;lowest&rdquo; after
+            <Num value={r.dashboard.lowest_after_scans} label="scans" onChange={v => setD({ lowest_after_scans: v ?? 3 })} />
+            scans
+          </span>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={r.thresholds.abs_requires_history_ok}
+              onChange={e => setT({ abs_requires_history_ok: e.target.checked })}
             />
-          ))}
-          <Num
-            label="or under its usual price by"
-            suffix="%"
-            value={s.thresholds.below_median_pct}
-            onChange={v => setS({ ...s, thresholds: { ...s.thresholds, below_median_pct: v ?? 25 } })}
-          />
+            a price under the limit isn&rsquo;t a deal if it&rsquo;s above its usual price
+          </label>
         </div>
-      </section>
-
-      <section>
-        <h2 className="shead">best time to book</h2>
-        <div className="fields col">
-          {HAULS.map(h => {
-            const r = s.dashboard.sweet_spot[h] ?? { min: 0, max: 0 };
-            const set = (k: "min" | "max", v: number | null) =>
-              setS({ ...s, dashboard: { ...s.dashboard, sweet_spot: { ...s.dashboard.sweet_spot, [h]: { ...r, [k]: v ?? 0 } } } });
-            return (
-              <div key={h} className="range">
-                <span className="rl">
-                  {h}
-                  {byHaul[h] && <i>{byHaul[h]}</i>}
-                </span>
-                <Num label="from" suffix="days before" value={r.max} onChange={v => set("max", v)} />
-                <Num label="until" suffix="days before" value={r.min} onChange={v => set("min", v)} />
-                <span className="rhint">{weeks(r.max)} → {weeks(r.min)} out</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <details className="advanced">
-        <summary>more settings</summary>
-        <div className="fields">
-          <Num
-            label="usual price needs"
-            suffix="days of history"
-            value={s.thresholds.min_history_points}
-            onChange={v => setS({ ...s, thresholds: { ...s.thresholds, min_history_points: v ?? 5 } })}
-          />
-          <Num label="stale after" suffix="h" value={s.dashboard.stale_after_hours} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, stale_after_hours: v ?? 12 } })} />
-          <Num label="ignore moves under" suffix={saved.currency} value={s.dashboard.min_change} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, min_change: v ?? 0 } })} />
-          <Num label="“low” after" suffix="prices" value={s.dashboard.lowest_after_scans} onChange={v => setS({ ...s, dashboard: { ...s.dashboard, lowest_after_scans: v ?? 3 } })} />
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={s.thresholds.abs_requires_history_ok}
-            onChange={e => setS({ ...s, thresholds: { ...s.thresholds, abs_requires_history_ok: e.target.checked } })}
-          />
-          a price under the limit isn’t a deal if it’s above its usual price
-        </label>
       </details>
 
-      <div className={`savebar${dirty ? " show" : ""}`}>
-        <span className={error ? "msg err" : "msg"}>{error ?? "unsaved changes"}</span>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={() => {
-            setS(saved.settings);
-            setError(null);
-          }}
-        >
-          discard
-        </button>
-        <button type="button" className="btn primary" disabled={busy} onClick={save}>
-          {busy ? "saving…" : "save"}
-        </button>
-      </div>
-    </div>
+      {error && <p className="err">{error}</p>}
+      {dirty && (
+        <div className="form-actions">
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            {busy ? "saving…" : "save rules"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => (setR(pick(s)), setError(null))}>
+            cancel
+          </button>
+        </div>
+      )}
+    </details>
   );
 }
 
 function Num({
-  label,
   value,
   onChange,
-  suffix,
-  hint,
+  label,
   step = 1,
 }: {
-  label: string;
   value: number | null;
   onChange: (v: number | null) => void;
-  suffix?: string;
-  hint?: string;
+  label: string;
   step?: number;
 }) {
   return (
-    <label className="num">
-      <span className="nl">{label}</span>
-      <span className="nbox">
-        <input
-          type="number"
-          inputMode="decimal"
-          step={step}
-          value={value ?? ""}
-          onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
-        />
-        {suffix && <span className="sfx">{suffix}</span>}
-      </span>
-      {hint && <span className="nhint">{hint}</span>}
-    </label>
-  );
-}
-
-function TripEditor({
-  trip: w,
-  open,
-  places,
-  hauls,
-  onChange,
-  onRemove,
-  onAddPlace,
-}: {
-  trip: TravelWindow;
-  open: boolean;
-  places: Destination[];
-  hauls: Record<string, Haul>;
-  onChange: (t: TravelWindow) => void;
-  onRemove: () => void;
-  onAddPlace: (a: Airport) => void;
-}) {
-  const nights = daysBetween(w.depart, w.return_on);
-  const ok = nights >= 1 && nights <= 60;
-  const flex = ok ? w.flex_days : 0;
-  // the trip's days, plus its flex days either side (prices are also checked
-  // for leaving that many days earlier or later, same number of nights)
-  const days = ok ? Array.from({ length: nights + 1 + flex * 2 }, (_, i) => addDays(w.depart, i - flex)) : [];
-
-  function setDates(depart: string, return_on: string) {
-    const inside = (d: string) => d >= depart && d <= return_on;
-    onChange({ ...w, depart, return_on, pto: w.pto.filter(inside), wfh: w.wfh.filter(inside) });
-  }
-
-  function cycle(d: string) {
-    if (w.pto.includes(d)) onChange({ ...w, pto: w.pto.filter(x => x !== d), wfh: [...w.wfh, d].sort() });
-    else if (w.wfh.includes(d)) onChange({ ...w, wfh: w.wfh.filter(x => x !== d) });
-    else onChange({ ...w, pto: [...w.pto, d].sort() });
-  }
-
-  const setFlex = (n: number) => onChange({ ...w, flex_days: Math.min(Math.max(n, 0), 7) });
-  const byCode = new Map(places.map(p => [p.code, p]));
-  const haulOf = (p: Destination) => p.haul ?? hauls[p.code] ?? null;
-
-  return (
-    <details className="tedit" open={open}>
-      <summary>
-        <span className="tsum-name">{w.name || "untitled"}</span>
-        <span className="tsum">
-          <span>
-            {wmd(w.depart)} → {wmd(w.return_on)}
-          </span>
-          {ok && <span>{nights}n</span>}
-          {w.flex_days > 0 && <span>±{w.flex_days}d</span>}
-          {w.pto.length > 0 && <span>{w.pto.length} pto</span>}
-          <span className={w.destinations.length ? "" : "warn"}>
-            {w.destinations.length ? w.destinations.join(" ") : "no places"}
-          </span>
-        </span>
-      </summary>
-
-      <div className="tbody-edit">
-        <div className="trow">
-          <input className="tname" value={w.name} aria-label="trip name" onChange={e => onChange({ ...w, name: e.target.value })} />
-          <button type="button" className="x" aria-label={`remove ${w.name}`} onClick={onRemove}>
-            ×
-          </button>
-        </div>
-        <div className="trow dates-row">
-          <label className="num">
-            <span className="nl">leave</span>
-            <input type="date" value={w.depart} onChange={e => e.target.value && setDates(e.target.value, w.return_on)} />
-          </label>
-          <label className="num">
-            <span className="nl">fly home</span>
-            <input type="date" value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
-          </label>
-          <div className="num">
-            <span className="nl">flexible by</span>
-            <span className="stepper">
-              <button type="button" aria-label="less flexible" disabled={w.flex_days <= 0} onClick={() => setFlex(w.flex_days - 1)}>
-                −
-              </button>
-              <span>{w.flex_days ? `±${w.flex_days} days` : "exact"}</span>
-              <button type="button" aria-label="more flexible" disabled={w.flex_days >= 7} onClick={() => setFlex(w.flex_days + 1)}>
-                +
-              </button>
-            </span>
-          </div>
-          <label className="num">
-            <span className="nl">stops</span>
-            <select value={w.max_stops} onChange={e => onChange({ ...w, max_stops: Number(e.target.value) })}>
-              <option value={0}>nonstop</option>
-              <option value={1}>≤ 1</option>
-              <option value={2}>≤ 2</option>
-            </select>
-          </label>
-        </div>
-        {!ok && <p className="terr">a trip is 1–60 nights</p>}
-        {days.length > 0 && (
-          <div className="daystrip-wrap">
-            <div className="daystrip" role="group" aria-label="your days: tap a trip day to mark pto, wfh or off">
-              {days.map(d => {
-                const wk = new Date(ms(d)).getUTCDay();
-                const we = wk === 0 || wk === 6 ? " we" : "";
-                if (d < w.depart || d > w.return_on) {
-                  return (
-                    <span key={d} className={`day flex${we}`} title="flex: a shifted trip could cover this day">
-                      <span className="dw">{fmt(d, { weekday: "narrow" })}</span>
-                      <span className="dn">{fmt(d, { day: "numeric" })}</span>
-                      <span className="dk" />
-                    </span>
-                  );
-                }
-                const kind = w.pto.includes(d) ? "pto" : w.wfh.includes(d) ? "wfh" : "";
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    className={`day ${kind}${we}`}
-                    onClick={() => cycle(d)}
-                    title={`${kind || "off"} · tap to change`}
-                  >
-                    <span className="dw">{fmt(d, { weekday: "narrow" })}</span>
-                    <span className="dn">{fmt(d, { day: "numeric" })}</span>
-                    <span className="dk">{kind}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="dhint">
-              tap a day: pto → wfh → off
-              {flex > 0 && (
-                <>
-                  {" "}
-                  · also prices leaving {wmd(addDays(w.depart, -flex))} – {wmd(addDays(w.depart, flex))}, {nights} nights each
-                </>
-              )}
-            </p>
-          </div>
-        )}
-        <div className="dests">
-          {w.destinations.map(code => {
-            const p = byCode.get(code);
-            return (
-              <span key={code} className="dsel">
-                {p?.name ?? code} <i>{code}</i>
-                <button
-                  type="button"
-                  aria-label={`remove ${p?.name ?? code}`}
-                  onClick={() => onChange({ ...w, destinations: w.destinations.filter(c => c !== code) })}
-                >
-                  ×
-                </button>
-              </span>
-            );
-          })}
-          <PlacePicker
-            places={places}
-            chosen={w.destinations}
-            haulOf={haulOf}
-            onPick={code => onChange({ ...w, destinations: [...w.destinations, code] })}
-            onNew={onAddPlace}
-          />
-        </div>
-      </div>
-    </details>
+    <input
+      className="num"
+      type="number"
+      inputMode="numeric"
+      min={0}
+      step={step}
+      aria-label={label}
+      value={value ?? ""}
+      onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
+    />
   );
 }
 
@@ -475,15 +628,19 @@ function useAirportSearch(q: string) {
   return { results: q.trim().length < 2 ? [] : results, err };
 }
 
-// "+ add" on a trip: your places first (by name), then any airport.
+// "+ add": your places first (by name), then any airport. `known` is every
+// code you already have, so an airport is only "new" if it isn't one of them
+// (else picking it would add it twice).
 function PlacePicker({
   places,
+  known = places.map(p => p.code),
   chosen,
   haulOf,
   onPick,
   onNew,
 }: {
   places: Destination[];
+  known?: string[];
   chosen: string[];
   haulOf: (p: Destination) => Haul | null;
   onPick: (code: string) => void;
@@ -500,10 +657,7 @@ function PlacePicker({
     .filter(p => !chosen.includes(p.code))
     .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name));
-  // every place you have, chosen for this trip or not: only airports that
-  // aren't places yet are "new" (else picking one adds it twice)
-  const known = new Set(places.map(p => p.code));
-  const others = results.filter(a => !known.has(a.iata));
+  const others = results.filter(a => !known.includes(a.iata));
   const done = () => pop.current?.hidePopover();
   const unlift = useRef<(() => void) | null>(null);
   useEffect(() => () => unlift.current?.(), []);
@@ -542,7 +696,7 @@ function PlacePicker({
           } else setQ("");
         }}
       >
-        <input ref={input} type="search" placeholder="city or code" value={q} onChange={e => setQ(e.target.value)} />
+        <input ref={input} type="search" placeholder="city or airport code" value={q} onChange={e => setQ(e.target.value)} />
         <div className="plist">
           {mine.map(p => (
             <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
@@ -553,7 +707,7 @@ function PlacePicker({
           {others.map(a => (
             <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
               {a.city || a.name} <i>{a.iata}</i>
-              <span>new · {a.country}</span>
+              <span>{a.country}</span>
             </button>
           ))}
           {!mine.length && !others.length && (
@@ -561,47 +715,13 @@ function PlacePicker({
               {err ??
                 (needle.length < 2
                   ? "type a city"
-                  : results.some(a => chosen.includes(a.iata))
-                    ? "already on this trip"
+                  : results.length
+                    ? "already added"
                     : "no match")}
             </p>
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function AddPlace({ known, onAdd }: { known: Set<string>; onAdd: (a: Airport) => void }) {
-  const [q, setQ] = useState("");
-  const { results, err } = useAirportSearch(q);
-  return (
-    <div className="addplace">
-      <input
-        type="search"
-        placeholder="+ add a place: city or airport code"
-        value={q}
-        onChange={e => setQ(e.target.value)}
-        aria-label="add a place"
-      />
-      {err && <span className="err">{err}</span>}
-      {results.length > 0 && (
-        <div className="results">
-          {results.map(a => (
-            <button
-              key={a.iata}
-              type="button"
-              disabled={known.has(a.iata)}
-              onClick={() => {
-                onAdd(a);
-                setQ("");
-              }}
-            >
-              <b>{a.iata}</b> {a.city} <span>{a.name} · {a.country}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
