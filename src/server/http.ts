@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
+import { hostOf, SITE } from "./hosts";
 
 // Throw from a route to answer with that status and a JSON { error } body.
 export class HttpError extends Error {
@@ -67,6 +68,15 @@ export const yearCookie = (req: NextRequest) => ({
   path: "/",
   maxAge: YEAR,
 });
+
+// The same, but for every ishamehta.ca address at once (the site, deals.,
+// utils., wiki.): the log-in and the friend link, so one covers them all.
+// Every one of those addresses is this app. Elsewhere (localhost) it's just
+// this host's.
+export const siteWideCookie = (req: NextRequest) => {
+  const host = hostOf(req.headers);
+  return { ...yearCookie(req), ...(host === SITE || host.endsWith(`.${SITE}`) ? { domain: SITE } : {}) };
+};
 
 // "Go here next" after a log-in or link, from the query string. Only a path on
 // this site: "//x" and "/\x" would leave it.
