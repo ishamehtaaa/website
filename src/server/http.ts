@@ -55,7 +55,7 @@ export function clientIp(req: NextRequest): string {
   return forwarded?.split(",").pop()?.trim() || "local";
 }
 
-export const isHttps = (req: NextRequest) => req.headers.get("x-forwarded-proto") === "https";
+const isHttps = (req: NextRequest) => req.headers.get("x-forwarded-proto") === "https";
 
 export const YEAR = 365 * 24 * 60 * 60; // seconds
 

@@ -8,7 +8,7 @@ import { HttpError, numberIn, optionalText, requiredText } from "./http";
 import { imageDataUrl } from "./images";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
-export function toItem({ boardId, createdAt, ...item }: ScrapItem): Item {
+function toItem({ boardId, createdAt, ...item }: ScrapItem): Item {
   return { ...item, content: item.type === "image" ? `/api/items/${item.id}/image` : item.content };
 }
 
