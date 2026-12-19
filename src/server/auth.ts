@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { HttpError, YEAR } from "./http";
+import { HttpError, route, YEAR, type Handler } from "./http";
 
 // One owner, one password (SITE_PASSWORD). Logging in sets a signed session
 // cookie; there's no sessions table. The signing key is derived from the
@@ -96,3 +96,10 @@ export const randomToken = () => crypto.randomBytes(18).toString("base64url");
 export async function requireOwner() {
   if (!(await isOwner())) throw new HttpError(401, "log in first");
 }
+
+// route(), for routes only I can use: anyone else gets the 401 first.
+export const ownerRoute = <P = Record<string, never>>(fn: Handler<P>) =>
+  route<P>(async (req, params) => {
+    await requireOwner();
+    return fn(req, params);
+  });

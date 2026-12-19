@@ -1,17 +1,15 @@
-import { requireOwner } from "@/server/auth";
-import { idParam, readJson, route } from "@/server/http";
+import { ownerRoute } from "@/server/auth";
+import { idParam, readJson } from "@/server/http";
 import { deleteExpense, editExpense, moneyState } from "@/server/money";
 
 // Expenses added by hand: change one ({ date, description, amount, paidBy? })
 // or remove it. Both answer with everything.
-export const PUT = route<{ id: string }>(async (req, { id }) => {
-  await requireOwner();
+export const PUT = ownerRoute<{ id: string }>(async (req, { id }) => {
   editExpense(idParam(id), await readJson(req, 10_000));
   return Response.json(moneyState());
 });
 
-export const DELETE = route<{ id: string }>(async (_req, { id }) => {
-  await requireOwner();
+export const DELETE = ownerRoute<{ id: string }>(async (_req, { id }) => {
   deleteExpense(idParam(id));
   return Response.json(moneyState());
 });
