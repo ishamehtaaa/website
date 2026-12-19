@@ -23,21 +23,7 @@
   .ut-summary { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
   .ut-summary b { color: var(--strong); font-weight: 600; }
 
-  .ut-drop {
-    display: grid;
-    gap: var(--space-1);
-    justify-items: center;
-    text-align: center;
-    padding: var(--space-6) var(--space-4);
-    border: 1px dashed var(--edge);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    color: var(--fg);
-    overflow-wrap: anywhere;
-  }
-  .ut-drop.over,
-  .ut-drop:focus-within { border-color: var(--accent); background: var(--active); }
-  .ut-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .ut-drop { padding: var(--space-6) var(--space-4); }
 
   .ut-video {
     display: block;
