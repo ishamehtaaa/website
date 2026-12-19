@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-// The summary's best price links to #w-<date>; open that trip when it's clicked
+// Calendar days link to #w-<date>; open that trip's card when they're clicked
 // (a closed <details> doesn't open itself on navigation).
 export function OpenOnHash() {
   useEffect(() => {
