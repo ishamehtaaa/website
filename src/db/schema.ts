@@ -180,6 +180,8 @@ export const posts = sqliteTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
+    // the picture I'm writing to, as a data URL (served by /api/thoughts/[id]/image)
+    image: text("image"),
     // null = draft, only I can see it
     publishedAt: text("published_at"),
     createdAt: createdAt(),

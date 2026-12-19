@@ -76,7 +76,8 @@ The bookshelf installs as a home-screen app ("notes"). On Android, sharing a lin
 `/thoughts` is a blog: anyone can read it. Logged in, **+ write** starts a new one, and **edit** on a thought changes or deletes it.
 
 - **link**: the address (`/thoughts/<link>`). It follows the title until you change it yourself. Changing it later breaks old links to that thought.
-- **published**: unticked, it's a draft only you can see (it shows in your list marked *draft*). Publishing stamps the date; edits keep it. Unpublishing and publishing again stamps a new one.
+- **+ picture**: one picture to write to, shown above the thought (and as a thumbnail in the list). It's shrunk to 1600px before upload. **remove picture** takes it off on the next save. A draft's picture is private too.
+- **published**: unticked, it's a draft only you can see (it shows in your list marked *draft*, with when you last edited it). Publishing stamps the date and time; edits keep it. Unpublishing and publishing again stamps a new one.
 - **preview** shows how it'll look. `Cmd/Ctrl+Enter` saves.
 
 Writing is plain text with a little markdown:

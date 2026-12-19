@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LocalDate } from "@/components/LocalDate";
 import { TopBar } from "@/components/TopBar";
 import { excerpt } from "@/lib/markup";
 import { isOwner } from "@/server/auth";
 import { listThoughts } from "@/server/thoughts";
+import { thoughtImageUrl } from "./picture";
+import { ThoughtMeta } from "./ThoughtMeta";
 import "./thoughts.css";
 
 export const metadata: Metadata = { title: "thoughts" };
@@ -27,12 +28,13 @@ export default async function ThoughtsPage() {
           <ul className="thought-list">
             {thoughts.map(post => (
               <li key={post.id}>
-                <Link href={`/thoughts/${post.slug}`}>
-                  <h2>{post.title}</h2>
-                  <p className="thought-meta">
-                    {post.publishedAt ? <LocalDate value={post.publishedAt} options={{ dateStyle: "long" }} /> : <span className="chip accent">draft</span>}
-                  </p>
-                  {excerpt(post.body) && <p className="thought-excerpt">{excerpt(post.body)}</p>}
+                <Link href={`/thoughts/${post.slug}`} className={post.hasImage ? "with-picture" : undefined}>
+                  <div>
+                    <h2>{post.title}</h2>
+                    <ThoughtMeta post={post} />
+                    {excerpt(post.body) && <p className="thought-excerpt">{excerpt(post.body)}</p>}
+                  </div>
+                  {post.hasImage && <img className="thought-thumb" src={thoughtImageUrl(post)} alt="" loading="lazy" />}
                 </Link>
               </li>
             ))}

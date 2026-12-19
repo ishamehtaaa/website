@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LocalDate } from "@/components/LocalDate";
 import { TopBar } from "@/components/TopBar";
 import { excerpt, Markup } from "@/lib/markup";
 import { isOwner } from "@/server/auth";
 import { getThought } from "@/server/thoughts";
+import { thoughtImageUrl } from "../picture";
+import { ThoughtMeta } from "../ThoughtMeta";
 import "../thoughts.css";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -44,9 +45,8 @@ export default async function ThoughtPage({ params }: Props) {
       <main>
         <article className="thought">
           <h2 className="thought-title">{post.title}</h2>
-          <p className="thought-meta">
-            {post.publishedAt ? <LocalDate value={post.publishedAt} options={{ dateStyle: "long" }} /> : <span className="chip accent">draft: only you can see this</span>}
-          </p>
+          <ThoughtMeta post={post} draftNote="draft: only you can see this" />
+          {post.hasImage && <img className="thought-picture" src={thoughtImageUrl(post)} alt="" />}
           <div className="thought-body">
             <Markup text={post.body} />
           </div>
