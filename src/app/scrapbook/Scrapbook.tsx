@@ -9,7 +9,7 @@ import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { BoardControls } from "./BoardControls";
 import { ItemView, type Pos } from "./ItemView";
-import { downscale } from "./photos";
+import { downscale } from "@/lib/photos";
 
 type Point = { x: number; y: number };
 

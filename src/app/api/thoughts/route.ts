@@ -4,6 +4,6 @@ import { createThought } from "@/server/thoughts";
 
 export const POST = route(async req => {
   await requireOwner();
-  const { slug } = createThought(await readJson(req, 500_000));
+  const { slug } = createThought(await readJson(req));
   return Response.json({ slug }, { status: 201 });
 });

@@ -4,7 +4,7 @@ import { deleteThought, updateThought } from "@/server/thoughts";
 
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   await requireOwner();
-  const { slug } = updateThought(idParam(id), await readJson(req, 500_000));
+  const { slug } = updateThought(idParam(id), await readJson(req));
   return Response.json({ slug });
 });
 

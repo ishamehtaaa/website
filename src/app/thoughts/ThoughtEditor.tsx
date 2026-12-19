@@ -2,21 +2,28 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { Markup } from "@/lib/markup";
+import { downscale } from "@/lib/photos";
 import { slugify } from "@/lib/slug";
-import type { Post } from "@/db/schema";
+import type { Thought } from "@/server/thoughts";
+import { thoughtImageUrl } from "./picture";
 
-// Writing a thought. The link follows the title until you change it yourself.
+// Writing a thought, optionally to a picture that sits above it. The link
+// follows the title until you change it yourself.
 
-export function ThoughtEditor({ post }: { post?: Post }) {
+export function ThoughtEditor({ post }: { post?: Thought }) {
   const router = useRouter();
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(!!post);
   const [body, setBody] = useState(post?.body ?? "");
   const [published, setPublished] = useState(post ? post.publishedAt !== null : false);
+  // undefined: the picture is as saved; null: taken away; a data URL: a new one
+  const [image, setImage] = useState<string | null | undefined>(undefined);
+  const [picking, setPicking] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -30,6 +37,17 @@ export function ThoughtEditor({ post }: { post?: Post }) {
   }, [armed]);
 
   const link = slugEdited ? slug : slugify(title);
+  const picture = image === undefined ? (post?.hasImage ? thoughtImageUrl(post) : null) : image;
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setPicking(true);
+    setError("");
+    const dataUrl = await downscale(file, 1600);
+    setPicking(false);
+    if (dataUrl) setImage(dataUrl);
+    else setError("couldn’t read that picture");
+  }
 
   async function save(event?: FormEvent) {
     event?.preventDefault();
@@ -37,7 +55,7 @@ export function ThoughtEditor({ post }: { post?: Post }) {
     setBusy(true);
     setError("");
     try {
-      const data = { title, slug: link, body, published };
+      const data = { title, slug: link, body, published, image };
       const { slug: saved } = post
         ? await api<{ slug: string }>(`/api/thoughts/${post.id}`, { method: "PUT", body: data })
         : await api<{ slug: string }>("/api/thoughts", { body: data });
@@ -71,6 +89,29 @@ export function ThoughtEditor({ post }: { post?: Post }) {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(e);
       }}
     >
+      <div className="thought-picture-field">
+        {picture && <img className="thought-picture" src={picture} alt="" />}
+        <div className="thought-picture-actions">
+          <button type="button" className="btn" disabled={picking} onClick={() => fileInput.current?.click()}>
+            {picking ? "reading…" : picture ? "change picture" : "+ picture"}
+          </button>
+          {picture && (
+            <button type="button" className="btn" onClick={() => setImage(null)}>
+              remove picture
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={e => {
+            pick(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
       <label>
         <span className="label">title</span>
         <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required autoFocus={!post} />
