@@ -4,7 +4,7 @@ import { flash } from "@/components/Flash";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
 import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
-import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, TravelWindow } from "@/server/flights";
+import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
 
 // Flights settings, in the shape of the bookshelf: a plain list of trips, each
@@ -140,6 +140,10 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
         </section>
 
         <Places settings={s} hauls={saved.hauls} commit={commit} />
+
+        {s.stays && (
+          <Stays settings={s} stays={s.stays} used={saved.stays_used ?? 0} hasKey={saved.stays_key ?? false} commit={commit} />
+        )}
 
         <Rules settings={s} hauls={saved.hauls} currency={saved.currency} commit={commit} />
 
@@ -571,6 +575,84 @@ function Rules({
             {busy ? "saving…" : "save rules"}
           </button>
           <button type="button" className="btn" disabled={busy} onClick={() => (setR(pick(s)), setError(null))}>
+            cancel
+          </button>
+        </div>
+      )}
+    </details>
+  );
+}
+
+// ---- stays: hotels and rentals, rationed to SerpApi's monthly searches ----
+function Stays({
+  settings: s,
+  stays,
+  used,
+  hasKey,
+  commit,
+}: {
+  settings: FlightSettings;
+  stays: StaySettings;
+  used: number;
+  hasKey: boolean;
+  commit: (next: FlightSettings, done?: string) => Promise<string | null>;
+}) {
+  const [r, setR] = useState(stays);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = JSON.stringify(r) !== JSON.stringify(stays);
+  const set = (x: Partial<StaySettings>) => setR({ ...r, ...x });
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const err = await commit({ ...s, stays: r });
+    setBusy(false);
+    if (err) setError(err);
+  }
+
+  return (
+    <details className="rules">
+      <summary>
+        <span className="shead">stays</span>
+        <span className="sub">
+          {!stays.enabled
+            ? "off"
+            : !hasKey
+              ? "add SERPAPI_KEY to the scanner's .env to turn these on"
+              : `hotels and rentals for ${plural(stays.guests, "guest")} · ${used} of ${stays.monthly_searches} searches this month`}
+        </span>
+      </summary>
+
+      <div className="rtable">
+        <label className="check">
+          <input type="checkbox" checked={r.enabled} onChange={e => set({ enabled: e.target.checked })} />
+          look up hotels and rentals for each trip&rsquo;s places
+        </label>
+        <span className="rline">
+          for
+          <Num value={r.guests} label="guests" onChange={v => set({ guests: Math.min(Math.max(v ?? 2, 1), 6) })} />
+          {r.guests === 1 ? "guest" : "guests"}
+        </span>
+        <span className="rline">
+          check again every
+          <Num value={r.refresh_days} label="days between checks" onChange={v => set({ refresh_days: Math.max(v ?? 3, 1) })} />
+          days
+        </span>
+        <span className="rline">
+          use at most
+          <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
+          searches a month (the free plan has 250)
+        </span>
+      </div>
+
+      {error && <p className="err">{error}</p>}
+      {dirty && (
+        <div className="form-actions">
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            {busy ? "saving…" : "save stays"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => (setR(stays), setError(null))}>
             cancel
           </button>
         </div>

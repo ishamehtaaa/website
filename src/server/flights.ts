@@ -46,6 +46,30 @@ export type Fare = {
   flex?: FlexPoint[];
 };
 
+/** One hotel or vacation rental, on the trip's own dates. */
+export type Stay = {
+  name: string;
+  type: string | null;
+  night: string;
+  night_num: number;
+  total: string;
+  total_num: number;
+  rating: number | null;
+  reviews: number | null;
+  thumbnail: string | null;
+  link: string;
+};
+
+/** The last hotel (or rental) search for one of a trip's places, cheapest first. */
+export type StayGroup = {
+  dest: string;
+  dest_name: string;
+  kind: "hotel" | "rental";
+  searched_at: string;
+  guests: number;
+  items: Stay[];
+};
+
 export type Trip = {
   name: string;
   id: string;
@@ -62,6 +86,8 @@ export type Trip = {
   cheapest: (FlexPoint & { dest: string; dest_name: string }) | null;
   fares: Fare[];
   missing: { dest: string; dest_name: string }[];
+  /** hotels and rentals; absent from scanners that don't search them */
+  stays?: StayGroup[];
 };
 
 export type Health =
@@ -146,6 +172,15 @@ export type FlightSettings = {
     min_change: number;
     lowest_after_scans: number;
   };
+  /** hotels and rentals for your trips; absent from scanners that don't search them */
+  stays?: StaySettings;
+};
+
+export type StaySettings = {
+  enabled: boolean;
+  guests: number;
+  refresh_days: number;
+  monthly_searches: number;
 };
 
 export type SettingsPayload = {
@@ -154,6 +189,10 @@ export type SettingsPayload = {
   airports: Record<string, string | null>;
   origin: string;
   currency: string;
+  /** SerpApi searches spent this calendar month */
+  stays_used?: number;
+  /** whether the scanner has a SerpApi key */
+  stays_key?: boolean;
 };
 
 export type Airport = { iata: string; name: string; city: string; country: string };
