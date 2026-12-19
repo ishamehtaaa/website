@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { useArmed } from "@/lib/hooks";
+import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { downscale } from "@/lib/photos";
 import { slugify } from "@/lib/slug";
@@ -45,8 +45,8 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
     else setError("couldn’t read that picture");
   }
 
-  async function save(event?: FormEvent) {
-    event?.preventDefault();
+  async function save(event: FormEvent) {
+    event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
@@ -81,9 +81,7 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
     <form
       className="thought-editor form"
       onSubmit={save}
-      onKeyDown={e => {
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save(e);
-      }}
+      onKeyDown={submitOnModEnter}
       // a pasted or dropped image becomes the picture; pasted text pastes as usual
       onPaste={e => {
         const file = imageIn(e.clipboardData);

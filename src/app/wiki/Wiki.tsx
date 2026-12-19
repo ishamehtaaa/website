@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { RewriteEvent } from "@/server/wiki";
 import { findMatches, STANCE, type Match } from "@/wiki/stance";
@@ -211,9 +212,7 @@ export function Wiki() {
             e.preventDefault();
             analyze();
           }}
-          onKeyDown={e => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) analyze();
-          }}
+          onKeyDown={submitOnModEnter}
         >
           <textarea
             value={input}
