@@ -456,11 +456,8 @@ function Rules({
   commit: (next: FlightSettings, done?: string) => Promise<string | null>;
 }) {
   // only the numbers: trips and places save on their own
-  const pick = (x: FlightSettings) => ({ thresholds: x.thresholds, dashboard: x.dashboard });
-  const [r, setR] = useState(() => pick(s));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const dirty = JSON.stringify(r) !== JSON.stringify(pick(s));
+  const section = useSection({ thresholds: s.thresholds, dashboard: s.dashboard }, r => commit({ ...s, ...r }));
+  const { draft: r, setDraft: setR } = section;
 
   // a few of your places per haul, so the rows read as "Mexico City, Cancún…" not "medium"
   const examples = (h: Haul) => {
@@ -470,14 +467,6 @@ function Rules({
   const price = (n: number | undefined) => (n == null ? "–" : n.toLocaleString("en"));
   const setT = (t: Partial<FlightSettings["thresholds"]>) => setR({ ...r, thresholds: { ...r.thresholds, ...t } });
   const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, dashboard: { ...r.dashboard, ...d } });
-
-  async function save() {
-    setBusy(true);
-    setError(null);
-    const err = await commit({ ...s, ...r });
-    setBusy(false);
-    if (err) setError(err);
-  }
 
   return (
     <details className="rules">
@@ -568,17 +557,7 @@ function Rules({
         </div>
       </details>
 
-      {error && <p className="err">{error}</p>}
-      {dirty && (
-        <div className="form-actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={save}>
-            {busy ? "saving…" : "save rules"}
-          </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => (setR(pick(s)), setError(null))}>
-            cancel
-          </button>
-        </div>
-      )}
+      <SectionSave section={section} label="save rules" />
     </details>
   );
 }
@@ -597,19 +576,9 @@ function Stays({
   hasKey: boolean;
   commit: (next: FlightSettings, done?: string) => Promise<string | null>;
 }) {
-  const [r, setR] = useState(stays);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const dirty = JSON.stringify(r) !== JSON.stringify(stays);
-  const set = (x: Partial<StaySettings>) => setR({ ...r, ...x });
-
-  async function save() {
-    setBusy(true);
-    setError(null);
-    const err = await commit({ ...s, stays: r });
-    setBusy(false);
-    if (err) setError(err);
-  }
+  const section = useSection(stays, r => commit({ ...s, stays: r }));
+  const r = section.draft;
+  const set = (x: Partial<StaySettings>) => section.setDraft({ ...r, ...x });
 
   return (
     <details className="rules">
@@ -646,18 +615,53 @@ function Stays({
         </span>
       </div>
 
-      {error && <p className="err">{error}</p>}
-      {dirty && (
+      <SectionSave section={section} label="save stays" />
+    </details>
+  );
+}
+
+// A folded section's own copy of its settings, saved together or put back.
+// `saved` is what the scanner has now.
+function useSection<T>(saved: T, save: (draft: T) => Promise<string | null>) {
+  const [draft, setDraft] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return {
+    draft,
+    setDraft,
+    busy,
+    error,
+    dirty: JSON.stringify(draft) !== JSON.stringify(saved),
+    async save() {
+      setBusy(true);
+      setError(null);
+      const err = await save(draft);
+      setBusy(false);
+      if (err) setError(err);
+    },
+    cancel() {
+      setDraft(saved);
+      setError(null);
+    },
+  };
+}
+
+// The section's complaint, and save / cancel once something's changed.
+function SectionSave({ section, label }: { section: Omit<ReturnType<typeof useSection>, "draft" | "setDraft">; label: string }) {
+  return (
+    <>
+      {section.error && <p className="err">{section.error}</p>}
+      {section.dirty && (
         <div className="form-actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={save}>
-            {busy ? "saving…" : "save stays"}
+          <button type="button" className="btn primary" disabled={section.busy} onClick={section.save}>
+            {section.busy ? "saving…" : label}
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => (setR(stays), setError(null))}>
+          <button type="button" className="btn" disabled={section.busy} onClick={section.cancel}>
             cancel
           </button>
         </div>
       )}
-    </details>
+    </>
   );
 }
 
