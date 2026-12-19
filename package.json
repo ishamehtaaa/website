@@ -2,7 +2,7 @@
   "name": "isha-house",
   "version": "2.0.0",
   "private": true,
-  "description": "isha's house: scrapbook, bookshelf and guestbook",
+  "description": "isha's house: scrapbook, bookshelf, guestbook and the rest",
   "engines": {
     "node": ">=24"
   },
@@ -13,9 +13,12 @@
     "typecheck": "tsc --noEmit --incremental false",
     "db:generate": "drizzle-kit generate",
     "backup": "node scripts/backup.mjs",
-    "reset-count": "node scripts/reset-count.mjs"
+    "reset-count": "node scripts/reset-count.mjs",
+    "wiki:evals": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env src/wiki/evals/run.ts",
+    "wiki:promote": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/wiki/evals/promote.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@mediabunny/aac-encoder": "^1.66.7",
     "@use-gesture/react": "^10.3.1",
     "better-sqlite3": "^13.2.0",
