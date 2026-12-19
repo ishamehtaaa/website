@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState } from "react";
+import { FileDrop } from "@/components/FileDrop";
 import { Field, Modal } from "@/components/Modal";
 import {
   amountText,
@@ -34,7 +35,6 @@ export function UploadDialog({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
 
   async function load(file: File | undefined) {
     if (!file) return;
@@ -61,12 +61,6 @@ export function UploadDialog({
     setBusy(false);
   }
 
-  const drop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    load(e.dataTransfer.files[0]);
-  };
-
   return (
     <Modal
       title="add a statement"
@@ -84,19 +78,10 @@ export function UploadDialog({
       }
     >
       <div className="mn-upload">
-        <label
-          className={`mn-drop${over ? " over" : ""}`}
-          onDragOver={e => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={drop}
-        >
-          <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onChange={e => load(e.target.files?.[0])} />
+        <FileDrop className="mn-drop" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onFile={load}>
           <b>{loaded ? loaded.file : "choose a file"}</b>
           <span className="note">{loaded ? "or drop another" : "or drop it here · CSV"}</span>
-        </label>
+        </FileDrop>
         {error && <p className="mn-error">{error}</p>}
 
         {table && mapping && <Columns table={table} mapping={mapping} onChange={setMapping} />}

@@ -130,21 +130,6 @@
     @media (min-width: 641px) { width: min(560px, calc(100vw - 32px)); }
   }
   .mn-upload { display: grid; gap: var(--space-3); }
-  .mn-drop {
-    position: relative;
-    display: grid;
-    gap: var(--space-1);
-    justify-items: center;
-    text-align: center;
-    padding: var(--space-5) var(--space-4);
-    border: 1px dashed var(--edge);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    overflow-wrap: anywhere;
-  }
-  .mn-drop.over,
-  .mn-drop:focus-within { border-color: var(--accent); background: var(--active); }
-  .mn-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .mn-drop .note { font-size: var(--text-sm); }
 
   .mn-columns { display: grid; gap: var(--space-3); }

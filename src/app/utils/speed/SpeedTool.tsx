@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { FileDrop } from "@/components/FileDrop";
 import { flash } from "@/components/Flash";
 import { useHydrated } from "@/lib/hooks";
 import type { Probe } from "./convert";
@@ -253,34 +254,11 @@ export function SpeedTool() {
 }
 
 function FilePicker({ file, onPick, disabled }: { file: File | null; onPick: (f: File | undefined) => void; disabled: boolean }) {
-  const [over, setOver] = useState(false);
-  const drop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    if (!disabled) onPick(e.dataTransfer.files[0]);
-  };
   return (
-    <label
-      className={`ut-drop${over ? " over" : ""}`}
-      onDragOver={e => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={drop}
-    >
-      <input
-        type="file"
-        accept="video/*"
-        disabled={disabled}
-        onChange={e => {
-          onPick(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
+    <FileDrop className="ut-drop" accept="video/*" disabled={disabled} onFile={onPick}>
       <span>{file ? file.name : "choose a video"}</span>
       <span className="ut-hint">{file ? "tap to pick another" : "or drop one here · it stays on this device"}</span>
-    </label>
+    </FileDrop>
   );
 }
 

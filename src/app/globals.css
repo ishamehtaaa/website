@@ -428,6 +428,24 @@ dialog.sidenav::backdrop {
   @media (min-width: 641px) { display: none; }
 }
 
+/* a box to tap for a file or drop one on (components/FileDrop.tsx) */
+.drop {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.drop.over,
+.drop:focus-within { border-color: var(--accent); background: var(--active); }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
 /* text fields, one look everywhere: .input on its own, or every field inside
    a .form (dialogs, the bookshelf form, flight settings). :where keeps it weak,
    so a page's own field rules (sizes, the guestbook's paper) always win. */
