@@ -460,10 +460,9 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
           const low = Math.min(...(f.flex ?? []).map(p => p.price_num));
           return (
             <div key={`${f.origin}-${f.dest}`} className="prow">
-              <span className="pdest" title={`${f.origin}–${f.dest}${f.airline ? ` · ${f.airline}` : ""}`}>
+              <span className="pdest" title={`${f.origin}–${f.dest}`}>
                 <span className="dn">{f.dest_name}</span>
                 <span className="dc">
-                  {f.stops !== null && (f.stops === 0 ? "nonstop" : `${f.stops} stop`)}
                   <Moves f={f} />
                 </span>
               </span>

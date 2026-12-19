@@ -34,8 +34,6 @@ export type Fare = {
   depart: string;
   return: string;
   nights: number;
-  stops: number | null;
-  airline: string | null;
   price: string;
   /** % under the route's usual price (negative = over); null without history */
   vs_median: number | null;
