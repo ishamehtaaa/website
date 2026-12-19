@@ -542,11 +542,6 @@ function Rules({
             <Num value={r.dashboard.min_change} label="smallest move" onChange={v => setD({ min_change: v ?? 0 })} />
             {currency}
           </span>
-          <span className="rline">
-            call a price &ldquo;lowest&rdquo; after
-            <Num value={r.dashboard.lowest_after_scans} label="scans" onChange={v => setD({ lowest_after_scans: v ?? 3 })} />
-            scans
-          </span>
           <label className="check">
             <input
               type="checkbox"

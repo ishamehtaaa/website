@@ -168,6 +168,7 @@ export type FlightSettings = {
     sweet_spot: Partial<Record<Haul, Range>>;
     stale_after_hours: number;
     min_change: number;
+    /** unused since the page stopped showing "lowest"; kept so saves round-trip */
     lowest_after_scans: number;
   };
   /** hotels and rentals for your trips; absent from scanners that don't search them */
