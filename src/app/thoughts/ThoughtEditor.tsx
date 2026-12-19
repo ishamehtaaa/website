@@ -113,7 +113,7 @@ export function ThoughtEditor({ post }: { post?: Post }) {
       </div>
       <label className="check">
         <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
-        published (anyone can read it; unticked, it’s a draft only you can see)
+        published
       </label>
       {error && <p className="thought-error" role="alert">{error}</p>}
       <div className="thought-actions">

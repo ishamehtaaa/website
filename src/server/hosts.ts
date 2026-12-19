@@ -1,9 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
+import { SITE } from "@/lib/site";
 
 // The site and the subdomains the same app serves at their own root (see the
 // host rewrites in next.config.ts).
-export const SITE = "ishamehta.ca";
+export { SITE };
 export const DEALS_HOST = `deals.${SITE}`;
 export const UTILS_HOST = `utils.${SITE}`;
 
