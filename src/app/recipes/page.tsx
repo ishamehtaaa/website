@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { recipeIngredientTerms } from "@/lib/recipe-filters";
+import { plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
 import { listIngredientNames, listRecipes, type RecipeWorkFilter } from "@/server/recipes";
 import { IngredientFilters } from "./IngredientFilters";
@@ -55,7 +56,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         <div className="recipes-header">
           <h2>{archived ? "Archived recipes" : "Recipe collection"}</h2>
           <div className="recipes-header-actions">
-            <p>{recipes.length} {recipes.length === 1 ? "recipe" : "recipes"}{filtered && " found"}</p>
+            <p>{plural(recipes.length, "recipe")}{filtered && " found"}</p>
             {owner && (
               <Link className="btn" href={filterHref(work ?? "", !archived)}>
                 {archived ? "Recipe collection" : "View archive"}
@@ -89,9 +90,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
                 <Link className="recipe-card" href={`/recipes/${recipe.id}`}>
                   <h3>{recipe.title}</h3>
                   <div className="recipe-card-meta">
-                    <span>{recipe.ingredientCount
-                      ? `${recipe.ingredientCount} ${recipe.ingredientCount === 1 ? "ingredient" : "ingredients"}`
-                      : "No ingredients"}</span>
+                    <span>{recipe.ingredientCount ? plural(recipe.ingredientCount, "ingredient") : "No ingredients"}</span>
                     {!recipe.hasMethod && <span>No directions</span>}
                   </div>
                 </Link>

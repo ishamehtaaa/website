@@ -4,6 +4,7 @@ import { flash } from "@/components/Flash";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
 import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
+import { plural } from "@/lib/text";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
 
@@ -15,7 +16,6 @@ import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
 const HAULS: Haul[] = ["short", "medium", "long"];
 
 const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // What's open, at most one thing: a new trip at the top, or one trip by its
 // place in travel_windows.

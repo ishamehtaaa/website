@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
-import { amountText, dayText, formatMoney, plural } from "@/lib/statements";
+import { amountText, dayText, formatMoney } from "@/lib/statements";
+import { plural } from "@/lib/text";
 import type { PaidBack, ReportLine } from "@/lib/types";
 import { friendReport } from "@/server/money";
 import { StatementRecord } from "../../money/StatementRecord";

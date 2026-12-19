@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
+import { plural } from "@/lib/text";
 import type { RewriteEvent } from "@/server/wiki";
 import { findMatches, STANCE, type Match } from "@/wiki/stance";
 
@@ -35,7 +36,6 @@ type Verdict = { tier: "high" | "mid" | "low" | "none"; badge: string; label: st
 
 const pct = (x: number) => Math.round(x * 100);
 const words = (s: string) => (s.match(/[A-Za-z0-9’'-]+/g) || []).length;
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 function verdictFrom(r: Detection, flagged: string): Verdict {
   const tier = r.verdict.startsWith("AI-typical") ? "high" : r.verdict === "human-typical" ? "low" : "mid";

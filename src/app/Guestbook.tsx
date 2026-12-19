@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { LocalDate } from "@/components/LocalDate";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
+import { plural } from "@/lib/text";
 import type { GuestbookNote } from "@/lib/types";
 
 const NAME_KEY = "guestbook:name";
@@ -79,9 +80,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
       <h2 id="gb-title">
         guestbook
         {notes.length > 0 && (
-          <span className="gb-total">
-            {notes.length} {notes.length === 1 ? "note" : "notes"}
-          </span>
+          <span className="gb-total">{plural(notes.length, "note")}</span>
         )}
       </h2>
       <form className="gb-form" autoComplete="off" onSubmit={sign} onKeyDown={submitOnModEnter}>

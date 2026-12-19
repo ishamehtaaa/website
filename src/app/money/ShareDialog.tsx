@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
-import { amountText, formatMoney, parseAmount, plural } from "@/lib/statements";
+import { amountText, formatMoney, parseAmount } from "@/lib/statements";
+import { plural } from "@/lib/text";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
 import { StatementRecord } from "./StatementRecord";
 
