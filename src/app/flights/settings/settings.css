@@ -126,7 +126,7 @@
   /* the place picker: a popover, so it sits in the top layer. Its list has a
      fixed height, so results coming and going never resize it: a popover that
      changes size re-runs its flip and jumps. Phones: a bottom sheet, lifted
-     above the keyboard (SettingsEditor.tsx). Desktop: pinned under "+ add". */
+     above the keyboard (PlacePicker.tsx). Desktop: pinned under "+ add". */
   .pop {
     flex-direction: column;
     color: var(--fg);
