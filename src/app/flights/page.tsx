@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
-import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
@@ -13,7 +13,6 @@ import "./flights.css";
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 
 const OTHER_SHOWN = 10; // other fares listed before "+N"
-const OPEN: Level[] = ["book", "soon"]; // trip cards open on load
 
 export default async function FlightsPage() {
   const who = await requireViewer("friend", "/flights");
@@ -61,23 +60,26 @@ export default async function FlightsPage() {
         </div>
       )}
 
-      <Summary data={data} />
-      {windows.length > 0 && <Calendar data={data} />}
-
       {windows.length > 0 && (
         <section className="trips">
-          <PriceKey />
           {windows.map(w => (
-            <TripCard key={w.id} trip={w} open={OPEN.includes(w.level)} today={meta.today} />
+            <TripCard key={w.id} trip={w} today={meta.today} />
           ))}
         </section>
       )}
 
+      {windows.length > 0 && (
+        <details className="sect">
+          <summary className="shead">calendar</summary>
+          <Calendar data={data} />
+        </details>
+      )}
+
       {other.length > 0 && (
-        <section className="other">
-          <h2 className="shead">
+        <details className="sect" open={!windows.length}>
+          <summary className="shead">
             {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
-          </h2>
+          </summary>
           <OtherList fares={other.slice(0, OTHER_SHOWN)} />
           {other.length > OTHER_SHOWN && (
             <details className="more">
@@ -85,7 +87,7 @@ export default async function FlightsPage() {
               <OtherList fares={other.slice(OTHER_SHOWN)} />
             </details>
           )}
-        </section>
+        </details>
       )}
     </div>
   );
@@ -106,47 +108,6 @@ function healthText(h: Health): string {
   const priced = h.planned - h.failed - h.empty;
   const shown = h.kind === "no_prices" && h.shown_at ? ` · showing ${md(h.shown_at)}` : "";
   return `${priced}/${h.planned} priced · ${h.failed} failed · ${h.empty} empty${shown}`;
-}
-
-// One line instead of a row of tiles: what needs doing, then the best price.
-// Zero counts are left out.
-function Summary({ data }: { data: FlightsData }) {
-  const c = data.meta.counts;
-  const best = data.windows
-    .filter(w => w.cheapest)
-    .sort((a, b) => a.cheapest!.price_num - b.cheapest!.price_num)[0];
-  if (!c.book && !c.soon && !c.watch && !c.other_deals && !best) return null;
-  return (
-    <p className="summary">
-      {c.book > 0 && (
-        <span className="book">
-          <b>{c.book}</b> to book
-        </span>
-      )}
-      {c.soon > 0 && (
-        <span className="soon">
-          <b>{c.soon}</b> to decide soon
-        </span>
-      )}
-      {c.watch > 0 && (
-        <span className="watch">
-          <b>{c.watch}</b> watching
-        </span>
-      )}
-      {c.other_deals > 0 && (
-        <span>
-          <b>{c.other_deals}</b> other deals
-        </span>
-      )}
-      {best && (
-        <span>
-          <a href={`#${best.id}`}>
-            from <b>{best.cheapest!.price}</b> · {best.name}
-          </a>
-        </span>
-      )}
-    </p>
-  );
 }
 
 // ---- calendar: months ahead, trips painted on as coloured spans ----
@@ -181,9 +142,6 @@ function Calendar({ data }: { data: FlightsData }) {
   const months = Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1))).filter(
     (m, i) => i === 0 || busy.has(m.toISOString().slice(0, 7)),
   );
-  // the legend names only what's on the calendar
-  const levels = (["book", "soon", "watch", "closed"] as Level[]).filter(l => windows.some(w => w.level === l));
-  const has = { pto: windows.some(w => w.pto.length), wfh: windows.some(w => w.wfh.length) };
 
   return (
     <section className="calendar" aria-label="calendar">
@@ -199,32 +157,6 @@ function Calendar({ data }: { data: FlightsData }) {
             dealDays={dealDays}
           />
         ))}
-      </div>
-      <div className="legend">
-        {levels.map(l => (
-          <span key={l}>
-            <i className={`sw ${l}`} />
-            {LEVEL_LABEL[l]}
-          </span>
-        ))}
-        {has.pto && (
-          <span>
-            <i className="sw pto" />
-            pto
-          </span>
-        )}
-        {has.wfh && (
-          <span>
-            <i className="sw wfh" />
-            wfh
-          </span>
-        )}
-        {dealDays.size > 0 && (
-          <span>
-            <i className="sw dot" />
-            other deal
-          </span>
-        )}
       </div>
     </section>
   );
@@ -308,10 +240,10 @@ function Month({
 }
 
 // ---- trips ----
-function TripCard({ trip: w, open, today }: { trip: Trip; open: boolean; today: string }) {
+function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
   const c = w.cheapest;
   return (
-    <details className={`trip ${w.level}`} id={w.id} open={open}>
+    <details className={`trip ${w.level}`} id={w.id}>
       <summary>
         <span className="dates">
           <span className="m">{fmt(w.depart, { month: "short" })}</span>
@@ -357,8 +289,8 @@ function Stays({ groups }: { groups: StayGroup[] }) {
   const at = groups.map(g => g.searched_at).sort()[0];
   return (
     <div className="stays">
-      <div className="st-head">
-        stays <span>for {groups[0].guests} · checked {md(at)}</span>
+      <div className="st-head" title={`for ${groups[0].guests} · checked ${md(at)}`}>
+        stays
       </div>
       {places.map(([dest, name]) => (
         <div key={dest} className="st-place">
@@ -501,26 +433,6 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
           );
         })}
       </div>
-    </div>
-  );
-}
-
-// What the price grids' cells mean, once above all the trips.
-function PriceKey() {
-  return (
-    <div className="pkey" aria-hidden="true">
-      <span>
-        <i className="k zero" />
-        your dates
-      </span>
-      <span>
-        <i className="k deal" />
-        deal
-      </span>
-      <span>
-        <i className="k top" />
-        trip&apos;s cheapest
-      </span>
     </div>
   );
 }
