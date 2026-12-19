@@ -24,7 +24,7 @@ const NUMBER = /^\s*\d+[.)]\s+/;
 const IMAGE = /^!\[([^\]]*)\]\((\S+?)\)$/;
 
 // Links and images may only point at the web, an email, or this site.
-export function safeUrl(raw: string): string | null {
+function safeUrl(raw: string): string | null {
   if (/^\/(?![/\\])/.test(raw) || raw.startsWith("#")) return raw;
   try {
     const url = new URL(raw);

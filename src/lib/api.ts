@@ -1,6 +1,6 @@
 // fetch for the site's JSON API. Resolves to the parsed body; rejects with the
 // server's { error } message (or a generic one) so callers can show it.
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     public status: number,
     message: string,

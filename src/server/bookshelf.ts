@@ -8,7 +8,7 @@ export function listBooks(): Book[] {
   return getDb().select().from(t.bookshelf).orderBy(desc(t.bookshelf.createdAt), desc(t.bookshelf.id)).all();
 }
 
-export function findBook(id: number): Book | undefined {
+function findBook(id: number): Book | undefined {
   return getDb().select().from(t.bookshelf).where(eq(t.bookshelf.id, id)).get();
 }
 

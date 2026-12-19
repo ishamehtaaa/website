@@ -22,7 +22,7 @@ export const STANCE = (raw.categories as Category[]).map(cat => ({
 // Kept quotations are allowed to contain evaluative language. Blank them to
 // same-length filler, so only the article's own voice is checked and match
 // positions still line up with the original text.
-export const maskQuotes = (s: string) => s.replace(/[“"][^“”"]*[”"]/g, m => " ".repeat(m.length));
+const maskQuotes = (s: string) => s.replace(/[“"][^“”"]*[”"]/g, m => " ".repeat(m.length));
 
 export type Match = { start: number; end: number; cat: string };
 

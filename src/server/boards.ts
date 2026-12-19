@@ -70,7 +70,7 @@ export async function listBoards(): Promise<Board[]> {
 }
 
 // A url-safe slug from a title, unique among boards. "main" stays reserved.
-export function makeSlug(title: string): string {
+function makeSlug(title: string): string {
   let base = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")

@@ -54,7 +54,7 @@ function tokenValid(key: Buffer, token: string | undefined): boolean {
 }
 
 export const newSessionToken = () => signedToken(signingKey());
-export const sessionValid = (token: string | undefined) => loginEnabled() && tokenValid(signingKey(), token);
+const sessionValid = (token: string | undefined) => loginEnabled() && tokenValid(signingKey(), token);
 
 // ---- friends ----
 

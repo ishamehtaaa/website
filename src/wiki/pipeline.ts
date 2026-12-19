@@ -13,7 +13,7 @@ export type CallClaude = (system: string, user: string, onDelta?: (soFar: string
 
 // The critic replies with exactly "PASS" when the draft needs no correction;
 // anything longer is the corrected text.
-export const criticPassed = (review: string) => /^PASS\b/.test(review) && review.length < 10;
+const criticPassed = (review: string) => /^PASS\b/.test(review) && review.length < 10;
 
 // Runs rewrite then critic review. Callbacks may throw to abort (the route
 // uses this to stop a run whose visitor has gone, before paying for the
