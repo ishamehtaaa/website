@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flash } from "@/components/Flash";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
-import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
+import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
-import { addDays, daysBetween, fmt, isoOf, ms } from "../days";
+import { addDays, daysBetween, fmt, isoOf, md, ms } from "../days";
+import { PlacePicker } from "./PlacePicker";
 
 // Flights settings, in the shape of the bookshelf: a plain list of trips, each
 // opening in place to a small form with its own save. Places are chips. The
@@ -299,8 +300,8 @@ function TripForm({
         </select>
         {w.flex_days > 0 && ok && (
           <span className="hint">
-            also checks leaving {fmt(addDays(w.depart, -w.flex_days), { month: "short", day: "numeric" })} to{" "}
-            {fmt(addDays(w.depart, w.flex_days), { month: "short", day: "numeric" })}
+            also checks leaving {md(addDays(w.depart, -w.flex_days))} to{" "}
+            {md(addDays(w.depart, w.flex_days))}
           </span>
         )}
       </label>
@@ -687,127 +688,5 @@ function Num({
       value={value ?? ""}
       onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))}
     />
-  );
-}
-
-function useAirportSearch(q: string) {
-  const [results, setResults] = useState<Airport[]>([]);
-  const [err, setErr] = useState<string | null>(null);
-  const seq = useRef(0);
-  useEffect(() => {
-    const query = q.trim();
-    const n = ++seq.current;
-    if (query.length < 2) return;
-    const t = setTimeout(async () => {
-      try {
-        const r = await api<Airport[]>(`/api/flights/airports?q=${encodeURIComponent(query)}`);
-        if (n === seq.current) {
-          setResults(r);
-          setErr(null);
-        }
-      } catch (e) {
-        if (n === seq.current) setErr(errorMessage(e, "search failed"));
-      }
-    }, 200);
-    return () => clearTimeout(t);
-  }, [q]);
-  return { results: q.trim().length < 2 ? [] : results, err };
-}
-
-// "+ add": your places first (by name), then any airport. `known` is every
-// code you already have, so an airport is only "new" if it isn't one of them
-// (else picking it would add it twice).
-function PlacePicker({
-  places,
-  known = places.map(p => p.code),
-  chosen,
-  haulOf,
-  onPick,
-  onNew,
-}: {
-  places: Destination[];
-  known?: string[];
-  chosen: string[];
-  haulOf: (p: Destination) => Haul | null;
-  onPick: (code: string) => void;
-  onNew: (a: Airport) => void;
-}) {
-  const [q, setQ] = useState("");
-  const pop = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
-  const { results, err } = useAirportSearch(q);
-
-  const needle = q.trim().toLowerCase();
-  const mine = places
-    .filter(p => !chosen.includes(p.code))
-    .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const others = results.filter(a => !known.includes(a.iata));
-  const done = () => pop.current?.hidePopover();
-  const unlift = useRef<(() => void) | null>(null);
-  useEffect(() => () => unlift.current?.(), []);
-
-  // a popover: the browser closes it on Escape or a tap elsewhere. A bottom
-  // sheet on phones, pinned under "+ add" on desktop (settings.css). Its list
-  // has a fixed height, so typing never resizes (and so never moves) it.
-  return (
-    <div className="picker" style={{ "--a": `--pick${id.replace(/[^\w-]/g, "")}` } as React.CSSProperties}>
-      <button
-        type="button"
-        className="dadd"
-        popoverTarget={id}
-        onClick={e => {
-          // open and focus inside the tap itself: iOS only raises the
-          // keyboard for a focus during a user gesture, not in onToggle
-          const el = pop.current;
-          if (!el || el.matches(":popover-open")) return; // the default closes it
-          e.preventDefault();
-          el.showPopover();
-          input.current?.focus({ preventScroll: true });
-        }}
-      >
-        + add
-      </button>
-      <div
-        id={id}
-        ref={pop}
-        popover="auto"
-        className="pop"
-        onToggle={e => {
-          unlift.current?.();
-          unlift.current = null;
-          if (e.newState === "open") {
-            if (window.matchMedia("(max-width: 640px)").matches) unlift.current = liftAboveKeyboard(e.currentTarget);
-          } else setQ("");
-        }}
-      >
-        <input ref={input} type="search" placeholder="city or airport code" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="plist">
-          {mine.map(p => (
-            <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
-              {p.name} <i>{p.code}</i>
-              <span>{haulOf(p) ?? ""}</span>
-            </button>
-          ))}
-          {others.map(a => (
-            <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
-              {a.city || a.name} <i>{a.iata}</i>
-              <span>{a.country}</span>
-            </button>
-          ))}
-          {!mine.length && !others.length && (
-            <p className="none">
-              {err ??
-                (needle.length < 2
-                  ? "type a city"
-                  : results.length
-                    ? "already added"
-                    : "no match")}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }
