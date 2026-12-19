@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { LocalDate } from "@/components/LocalDate";
 import { api, errorMessage } from "@/lib/api";
-import { submitOnModEnter } from "@/lib/hooks";
+import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { GuestbookNote } from "@/lib/types";
 
@@ -19,20 +19,13 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState<number | null>(null);
+  const [armed, setArmed] = useArmed<number>();
   const [fresh, setFresh] = useState<number | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
   // remember who you are from last time
   useEffect(() => setName(localStorage.getItem(NAME_KEY) || ""), []);
-
-  // an armed delete that isn't confirmed quietly disarms
-  useEffect(() => {
-    if (armed === null) return;
-    const t = setTimeout(() => setArmed(null), 3000);
-    return () => clearTimeout(t);
-  }, [armed]);
 
   async function sign(e?: FormEvent) {
     e?.preventDefault();

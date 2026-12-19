@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 // True when the media query matches. False on the server and during hydration,
 // then the real value.
@@ -28,6 +28,18 @@ export function useLatest<T>(value: T) {
     ref.current = value;
   });
   return ref;
+}
+
+// A delete waiting for its second tap: what's armed (or null). One that isn't
+// confirmed quietly disarms after a few seconds.
+export function useArmed<T>() {
+  const [armed, setArmed] = useState<T | null>(null);
+  useEffect(() => {
+    if (armed === null) return;
+    const timer = setTimeout(() => setArmed(null), 3000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  return [armed, setArmed] as const;
 }
 
 // True when a keypress belongs to a text field or an open dialog rather than
