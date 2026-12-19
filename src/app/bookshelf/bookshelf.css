@@ -1,24 +1,10 @@
 /* bookshelf: a reading log. A plain list of things read (and to read), each
-   opening in place to its notes. Shell, title, tabs, chips and buttons are the
-   shared ones in globals.css. */
+   opening in place to its notes. Shell, title, tabs, chips, buttons and the
+   list itself (.rows, .addbar) are the shared ones in globals.css. */
 
 .bookshelf-page {
   /* room under the last entry for the phone's add button */
   main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
-
-  /* "+ add": in the top bar on desktop; on phones, pinned to the bottom of the
-     screen within thumb reach, wherever you've scrolled to */
-  .topbar .add { @media (max-width: 640px) { display: none; } }
-  .addbar {
-    position: fixed;
-    z-index: 50;
-    left: 50%;
-    bottom: calc(var(--space-5) + var(--safe-bottom));
-    translate: -50% 0;
-    padding-inline: var(--space-6);
-    box-shadow: 0 8px 24px var(--shadow);
-    @media (min-width: 641px) { display: none; }
-  }
 
   .filters { margin: calc(-1 * var(--space-2)) 0 var(--space-2) calc(-1 * var(--space-3)); }
   .tab.clear { color: var(--accent); }
@@ -27,36 +13,13 @@
 
   /* an entry: title, a quiet line under it, the notes' first words; the same
      shape as the thoughts list. Tapping it opens the rest in place. */
-  .entry { border-bottom: 1px solid var(--line); }
-  .entry .row {
-    width: 100%;
-    display: grid;
-    gap: var(--space-1);
-    font: inherit;
-    color: inherit;
-    text-align: left;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: var(--space-4) 0;
-    cursor: pointer;
-  }
-  .entry .row:active { transform: none; }
-
-  .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; overflow-wrap: anywhere; }
   .r-fav { color: var(--accent); font-size: var(--text-md); }
-  @media (hover: hover) {
-    .entry .row:hover .r-title { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
-  }
-  .entry.open .r-title { color: var(--strong); }
-  .r-meta { color: var(--muted); font-size: var(--text-sm); }
   .r-meta .chip { margin-right: var(--space-2); }
-  .r-excerpt { color: var(--muted); }
 
   /* an open entry: the notes, read like a thought */
   .panel {
     padding: 0 0 var(--space-5);
-    animation: book-open 0.16s ease;
+    animation: open-in 0.16s ease;
   }
   .panel-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); color: var(--muted); font-size: var(--text-sm); }
   .panel-top .love { color: var(--love); }
@@ -195,5 +158,4 @@
   }
 }
 
-@keyframes book-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes form-open { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
