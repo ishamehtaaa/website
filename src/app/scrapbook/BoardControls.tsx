@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { flash } from "@/components/Flash";
+import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, type useDialogs } from "@/components/Modal";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { VISIBILITIES, type BoardSummary, type Visibility } from "@/lib/types";
 
 type Dialogs = ReturnType<typeof useDialogs>;
@@ -51,31 +51,24 @@ export function BoardControls({
       </Modal>
     ));
     if (!answer?.title) return;
-    try {
+    await attempt("couldn't create that board", async () => {
       const created = await api<BoardSummary>("/api/boards", { body: answer });
       window.location.href = `/scrapbook/${created.slug}`;
-    } catch (err) {
-      flash(errorMessage(err, "couldn't create that board"));
-    }
+    });
   }
 
-  async function setVisibility(visibility: Visibility) {
-    try {
+  const setVisibility = (visibility: Visibility) =>
+    attempt("couldn't change that", async () => {
       await api(`/api/boards/${board.slug}`, { method: "PATCH", body: { visibility } });
       window.location.reload();
-    } catch (err) {
-      flash(errorMessage(err, "couldn't change that"));
-    }
-  }
+    });
 
   async function deleteBoard() {
     if (!(await confirm(`delete "${board.title}" and everything on it?`, "delete"))) return;
-    try {
+    await attempt("couldn't delete that board", async () => {
       await api(`/api/boards/${board.slug}`, { method: "DELETE" });
       window.location.href = "/scrapbook";
-    } catch (err) {
-      flash(errorMessage(err, "couldn't delete that board"));
-    }
+    });
   }
 
   async function newShareLink() {
@@ -87,12 +80,8 @@ export function BoardControls({
   // Anyone with the link can look at this board (not change it). Showing the
   // link again doesn't change it; "new link" turns the old one off.
   async function showShare(known?: string) {
-    let url = known ?? share;
-    try {
-      url ??= await newShareLink();
-    } catch (err) {
-      return flash(errorMessage(err, "couldn't make a share link"));
-    }
+    const url = known ?? share ?? (await attempt("couldn't make a share link", newShareLink));
+    if (!url) return;
     const full = `${window.location.origin}${url}`;
     navigator.clipboard?.writeText(full).then(
       () => flash("link copied"),
@@ -124,7 +113,7 @@ export function BoardControls({
       </Modal>
     ));
 
-    try {
+    await attempt("couldn't change the share link", async () => {
       if (choice === "rotate") {
         showShare(await newShareLink());
       } else if (choice === "stop") {
@@ -132,9 +121,7 @@ export function BoardControls({
         setShare(null);
         flash("the share link is off");
       }
-    } catch (err) {
-      flash(errorMessage(err, "couldn't change the share link"));
-    }
+    });
   }
 
   // one "board" button holding everything, so the toolbar stays short. It's a

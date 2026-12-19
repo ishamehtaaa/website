@@ -1,9 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { flash } from "@/components/Flash";
+import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { TopBar } from "@/components/TopBar";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { amountText, dayText, formatMoney, monthText } from "@/lib/statements";
 import { plural } from "@/lib/text";
 import type { ExpenseInput, MoneyFriend, MoneySplit, MoneyState, MoneyTransaction, ShareInput, StatementRow } from "@/lib/types";
@@ -32,15 +32,6 @@ function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
   const m = new Map<K, T[]>();
   for (const x of items) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
   return m;
-}
-
-// A change sent to the server; if it fails, say so (fail: what to say).
-async function attempt<T>(fail: string, change: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await change();
-  } catch (err) {
-    flash(errorMessage(err, fail));
-  }
 }
 
 export function Money({ initial }: { initial: MoneyState }) {
