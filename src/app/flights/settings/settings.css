@@ -91,7 +91,7 @@
     border: 1px solid var(--line);
   }
   .dsel.armed { color: var(--danger); border-color: var(--danger); background: none; }
-  .dsel button {
+  .dsel > button {
     width: 24px;
     height: 24px;
     padding: 0;
@@ -104,9 +104,9 @@
     line-height: 1;
     cursor: pointer;
   }
-  .dsel.armed button { color: var(--danger); }
+  .dsel.armed > button { color: var(--danger); }
   @media (hover: hover) {
-    .dsel button:hover { color: var(--danger); background: var(--active, var(--hover)); }
+    .dsel > button:not(.dname):hover { color: var(--danger); background: var(--active, var(--hover)); }
   }
   .dadd {
     anchor-name: var(--a);
@@ -197,6 +197,58 @@
     .plist button:hover { background: var(--hover); }
   }
   .plist .none { padding: var(--space-2); font-size: var(--text-xs); color: var(--faint); }
+
+  /* ---- places by haul: a row each for short, medium and long. A place's
+     name is a button that opens .haulpop to move it. ---- */
+  .hauls { display: flex; flex-direction: column; margin-bottom: var(--space-3); border-top: 1px solid var(--line); }
+  .haulrow {
+    display: grid;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+    @media (min-width: 641px) { grid-template-columns: 80px 1fr; align-items: baseline; }
+  }
+  .hl { font-weight: 500; color: var(--fg); font-size: var(--text-sm); }
+  .dsel .dname {
+    width: auto;
+    height: auto;
+    border-radius: var(--radius-pill);
+    margin: -2px 0 -2px calc(-1 * var(--space-2));
+    padding: 2px var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--fg);
+    text-decoration: underline dotted var(--faint);
+    text-underline-offset: 3px;
+    /* phones: a comfortable thing to tap */
+    @media (max-width: 640px) { padding: 6px var(--space-2); margin-block: -6px; }
+  }
+  @media (hover: hover) {
+    .dsel .dname:hover { color: var(--strong); background: var(--active, var(--hover)); }
+  }
+
+  .haulpop { gap: var(--space-3); }
+  .haulpop .hp-head { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+  .haulpop .hp-head b { color: var(--fg); font-weight: 600; }
+  .haulpop .hp-head i { font-style: normal; font-size: var(--text-xs); color: var(--faint); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .seg button, .haulpop .bydist {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .haulpop .bydist { min-height: 40px; color: var(--muted); font-size: var(--text-xs); }
+  .haulpop .bydist.on { border-style: dashed; }
+  :is(.seg button, .haulpop .bydist):disabled { opacity: 0.6; cursor: default; }
+  @media (hover: hover) {
+    .seg button:not(.on):hover, .haulpop .bydist:not(.on):hover { background: var(--hover); }
+  }
+  .haulpop :is(.hint, .err) { margin: 0; }
 
   /* ---- deal rules: folded, each line reads as a sentence ---- */
   .rules > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: var(--space-1); }

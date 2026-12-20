@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { flash } from "@/components/Flash";
 import { TopBar } from "@/components/TopBar";
 import { api, errorMessage } from "@/lib/api";
@@ -410,27 +410,57 @@ function Places({
     if (err) flash(err);
   }
 
+  // the scanner's hauls already include your own picks; a place it hasn't
+  // seen yet counts as medium, as it does there
+  const haulOf = (p: Destination): Haul => p.haul ?? hauls[p.code] ?? "medium";
+
   return (
     <section>
       <h2 className="shead">places</h2>
-      <p className="sub">watched on any dates, as well as on your trips. a good fare to one shows under other fares.</p>
-      <div className="dests places">
-        {places.map(p => {
-          const n = tripsWith(p.code).length;
-          const isArmed = armed === p.code;
+      <p className="sub">
+        watched on any dates, as well as on your trips. a good fare to one shows under other fares. tap a place to move
+        it between short, medium and long: that decides which deal price it gets.
+      </p>
+      <div className="hauls">
+        {HAULS.map(h => {
+          const here = places.filter(p => haulOf(p) === h);
           return (
-            <span
-              key={p.code}
-              className={isArmed ? "dsel armed" : "dsel"}
-              title={`${p.code} · ${p.haul ?? hauls[p.code] ?? "?"} haul${n ? ` · on ${plural(n, "trip")}` : ""}`}
-            >
-              {isArmed ? `remove from ${plural(n, "trip")} too?` : p.name}
-              <button type="button" aria-label={`remove ${p.name}`} onClick={() => remove(p.code)}>
-                {isArmed ? "✓" : "×"}
-              </button>
-            </span>
+            <div key={h} className="haulrow">
+              <span className="hl">{h}</span>
+              <div className="dests">
+                {here.map(p => {
+                  const n = tripsWith(p.code).length;
+                  const isArmed = armed === p.code;
+                  return (
+                    <span key={p.code} className={isArmed ? "dsel armed" : "dsel"}>
+                      {isArmed ? (
+                        `remove from ${plural(n, "trip")} too?`
+                      ) : (
+                        <HaulPicker
+                          place={p}
+                          haul={h}
+                          trips={n}
+                          onPick={haul =>
+                            commit(
+                              { ...s, destinations: { curated: places.map(x => (x.code === p.code ? { ...x, haul } : x)) } },
+                              haul ? `${p.name} is ${haul} haul now` : `${p.name} goes by distance now`,
+                            )
+                          }
+                        />
+                      )}
+                      <button type="button" aria-label={`remove ${p.name}`} onClick={() => remove(p.code)}>
+                        {isArmed ? "✓" : "×"}
+                      </button>
+                    </span>
+                  );
+                })}
+                {!here.length && <span className="hint">none</span>}
+              </div>
+            </div>
           );
         })}
+      </div>
+      <div className="dests">
         <PlacePicker
           places={[]}
           known={places.map(p => p.code)}
@@ -441,6 +471,91 @@ function Places({
         />
       </div>
     </section>
+  );
+}
+
+// A place chip's name: tap it for short / medium / long. A popover, so a
+// bottom sheet on phones and pinned under the chip on desktop, like "+ add".
+// Picking saves straight away.
+function HaulPicker({
+  place: p,
+  haul,
+  trips,
+  onPick,
+}: {
+  place: Destination;
+  haul: Haul;
+  trips: number;
+  onPick: (h: Haul | null) => Promise<string | null>;
+}) {
+  const pop = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const anchor = `--haul${id.replace(/[^\w-]/g, "")}`;
+
+  async function pick(h: Haul | null) {
+    // already so: nothing to save (tapping the highlighted one just closes)
+    if (h === (p.haul ?? null) || (h === haul && !p.haul)) return pop.current?.hidePopover();
+    setBusy(true);
+    setError(null);
+    const err = await onPick(h);
+    setBusy(false);
+    if (err) setError(err);
+    else pop.current?.hidePopover();
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="dname"
+        popoverTarget={id}
+        aria-label={`${p.name}: ${haul} haul${p.haul ? "" : " by distance"}. change`}
+        title={`${p.code} · ${haul} haul${p.haul ? " (your pick)" : " by distance"} · tap to change`}
+        style={{ anchorName: anchor } as React.CSSProperties}
+      >
+        {p.name}
+      </button>
+      <div
+        id={id}
+        ref={pop}
+        popover="auto"
+        className="pop haulpop"
+        style={{ "--a": anchor } as React.CSSProperties}
+        onToggle={e => e.newState === "closed" && setError(null)}
+      >
+        <p className="hp-head">
+          <b>{p.name}</b> <i>{p.code}</i>
+          {trips > 0 && <span> · on {plural(trips, "trip")}</span>}
+        </p>
+        <div className="seg" role="group" aria-label={`${p.name} is a`}>
+          {HAULS.map(h => (
+            <button
+              key={h}
+              type="button"
+              className={h === haul ? "on" : undefined}
+              aria-pressed={h === haul}
+              disabled={busy}
+              onClick={() => pick(h)}
+            >
+              {h}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={p.haul ? "bydist" : "bydist on"}
+          aria-pressed={!p.haul}
+          disabled={busy}
+          onClick={() => pick(null)}
+        >
+          {p.haul ? "go back to by distance" : `${haul}, by distance from home`}
+        </button>
+        {busy && <p className="hint">saving…</p>}
+        {error && <p className="err">{error}</p>}
+      </div>
+    </>
   );
 }
 
