@@ -3,7 +3,7 @@ import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { daysBetween, DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
+import { DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
@@ -267,7 +267,6 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
       </summary>
 
       <div className="tbody">
-        <BookingLine trip={w} today={today} />
         {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
           <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
@@ -338,39 +337,6 @@ function TripDay({ iso }: { iso: string }) {
       <span className="dd">{fmt(iso, { day: "numeric" })}</span>
       <span className="w">{wd(iso)}</span>
     </span>
-  );
-}
-
-// When to book, on one line: the best-booking window as a span on a track
-// that runs from today (or the window's start) to departure (the track's end).
-function BookingLine({ trip: w, today }: { trip: Trip; today: string }) {
-  const { sweet_from: from, sweet_to: to, opens } = w.booking;
-  const start = [today, from].sort()[0];
-  const span = Math.max(daysBetween(start, w.depart), 1);
-  const pos = (iso: string) => Math.min(Math.max((daysBetween(start, iso) / span) * 100, 0), 100);
-  const a = pos(from);
-  const b = pos(to);
-  const now = pos(today);
-  const sale = opens > today ? pos(opens) : null;
-  const inWindow = sale === null && today >= from && today <= to;
-  const state =
-    sale !== null
-      ? `on sale ${md(opens)}`
-      : today < from
-        ? `best from ${md(from)}`
-        : inWindow
-          ? `best now · ${daysBetween(today, to)}d left`
-          : `best was by ${md(to)}`;
-  return (
-    <div className="booking" title={`best time to book: ${md(from)} – ${md(to)}`}>
-      <span className={`bk-state${inWindow ? " on" : ""}`}>{state}</span>
-      <span className="track">
-        {sale !== null && <span className="closed" style={{ left: `${now}%`, width: `${sale - now}%` }} />}
-        {b > a && <span className="sweet" style={{ left: `${a}%`, width: `${b - a}%` }} />}
-        {now > 0 && <span className="past" style={{ width: `${now}%` }} />}
-        <span className="now" style={{ left: `${now}%` }} />
-      </span>
-    </div>
   );
 }
 

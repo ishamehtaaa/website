@@ -1,5 +1,5 @@
 /* flights: the airplane scanner's read on upcoming trips. One closed row
-   per trip (when, best price, verdict); opening one shows its booking track,
+   per trip (when, best price, verdict); opening one shows its
    price grid (place × departure day) and stays. The calendar and other
    fares wait, closed, underneath. On a phone the calendar is a strip you swipe. */
 
@@ -140,31 +140,6 @@
     gap: var(--space-4);
     padding: var(--space-1) 12px var(--space-4);
     @media (min-width: 641px) { padding: var(--space-1) 18px 18px 82px; }
-  }
-
-  /* booking: one line, state · track (today → departure, best window shaded) */
-  .booking {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-xs);
-    color: var(--faint);
-  }
-  .bk-state { font-weight: 500; white-space: nowrap; }
-  .bk-state.on { color: var(--book); }
-  .booking .track { position: relative; height: 6px; border-radius: 3px; background: var(--line); }
-  .booking .track > span { position: absolute; top: 0; bottom: 0; }
-  .booking .closed { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--edge) 3px 4px); }
-  .booking .sweet { border-radius: 3px; background: color-mix(in srgb, var(--book) 60%, transparent); }
-  .booking .past { left: 0; border-radius: 3px 0 0 3px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
-  .booking .track > .now {
-    top: -4px;
-    bottom: -4px;
-    width: 2px;
-    margin-left: -1px;
-    border-radius: 1px;
-    background: var(--strong);
   }
 
   /* price grid: a row per place, a column per departure day (your dates outlined) */
