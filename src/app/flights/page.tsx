@@ -245,17 +245,15 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
   return (
     <details className={`trip ${w.level}`} id={w.id}>
       <summary>
-        <span className="dates">
-          <span className="m">{fmt(w.depart, { month: "short" })}</span>
-          <span className="dd">{fmt(w.depart, { day: "numeric" })}</span>
+        <span className="dates" aria-label={`${wd(w.depart)} ${md(w.depart)} to ${wd(w.return)} ${md(w.return)}`}>
+          <TripDay iso={w.depart} />
+          <span className="to" aria-hidden="true">–</span>
+          <TripDay iso={w.return} />
         </span>
         <span className="tmain">
           <span className="tname">{w.name}</span>
-          <span
-            className="tmeta"
-            title={`${wd(w.depart)} ${md(w.depart)} → ${wd(w.return)} ${md(w.return)} · in ${w.days_away}d${w.pto.length ? ` · ${w.pto.length} pto` : ""}${w.flex_days ? ` · ±${w.flex_days}d flex` : ""}`}
-          >
-            → {wd(w.return)} {md(w.return)} · {w.nights}n
+          <span className="tmeta" title={`in ${w.days_away}d${w.flex_days ? ` · ±${w.flex_days}d flex` : ""}`}>
+            {w.nights} nights{w.pto.length > 0 && ` · ${w.pto.length} pto`}
           </span>
         </span>
         <span className="tright">
@@ -329,6 +327,17 @@ function StayList({ kind, items, searched }: { kind: "hotel" | "rental"; items: 
         ))}
       </ul>
     </details>
+  );
+}
+
+// One end of a trip, like a ticket stub: month, day, weekday.
+function TripDay({ iso }: { iso: string }) {
+  return (
+    <span className="tday" aria-hidden="true">
+      <span className="m">{fmt(iso, { month: "short" })}</span>
+      <span className="dd">{fmt(iso, { day: "numeric" })}</span>
+      <span className="w">{wd(iso)}</span>
+    </span>
   );
 }
 

@@ -114,16 +114,20 @@
     list-style: none;
     cursor: pointer;
     display: grid;
-    grid-template-columns: 40px 1fr auto;
+    grid-template-columns: auto 1fr auto;
     gap: var(--space-3);
     align-items: center;
     padding: 12px;
-    @media (min-width: 641px) { grid-template-columns: 48px 1fr auto; gap: var(--space-4); padding: 14px 18px; }
+    @media (min-width: 641px) { gap: var(--space-4); padding: 14px 18px; }
   }
   .trip > summary::-webkit-details-marker { display: none; }
-  .dates { display: flex; flex-direction: column; align-items: center; line-height: 1; }
-  .dates .m { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--c); font-weight: 600; }
-  .dates .dd { font-size: 22px; font-weight: 600; color: var(--strong); margin-top: 3px; }
+  /* leave – back, each end a little stub: MONTH / day / weekday */
+  .dates { display: flex; align-items: center; gap: 2px; line-height: 1; }
+  .tday { display: flex; flex-direction: column; align-items: center; min-width: 30px; }
+  .tday .m { font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--c); font-weight: 600; }
+  .tday .dd { font-size: 22px; font-weight: 600; color: var(--strong); margin: 3px 0 4px; font-variant-numeric: tabular-nums; }
+  .tday .w { font-size: var(--text-2xs); color: var(--muted); }
+  .dates .to { color: var(--faint); font-size: var(--text-md); }
   .tmain { display: flex; flex-direction: column; min-width: 0; }
   .tname { font-size: var(--text-lg); font-weight: 600; color: var(--strong); letter-spacing: -0.01em; }
   .tmeta { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
