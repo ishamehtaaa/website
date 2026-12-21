@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
+import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
@@ -34,6 +35,8 @@ export default async function FlightsPage() {
 
   const data = loaded.data;
   const { meta, windows, other } = data;
+  // trip briefs: start making any that upcoming trips are missing
+  topUp(windows, meta.today);
   // a partial scan is normal (some routes have no fares): only the pip says so
   const alerts = meta.health.filter(h => h.level === "bad" || h.kind === "stale");
   const status = [`from ${meta.origins.join(" · ")}`, `${meta.queries} queries`, ...meta.health.map(healthText)].join(" · ");
@@ -272,8 +275,32 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
           <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
         )}
         {w.stays && w.stays.length > 0 && <Stays groups={w.stays} />}
+        <Plans trip={w} />
       </div>
     </details>
+  );
+}
+
+// What to do: a link per place to its brief (what's on, a day-by-day plan
+// and things to do), with how far along it is.
+const PLAN_STATE = { none: "not started", pending: "queued", working: "making…", ready: "", failed: "didn't work" } as const;
+
+function Plans({ trip }: { trip: Trip }) {
+  const places = tripPlaces(trip).map(p => ({ ...p, brief: briefFor(trip, p.code) }));
+  if (!briefsEnabled() && places.every(p => p.brief.status === "none")) return null;
+  return (
+    <div className="plans">
+      <div className="st-head">plans</div>
+      <div className="pl-list">
+        {places.map(p => (
+          <Link key={p.code} href={`/flights/brief/${encodeURIComponent(trip.id)}/${p.code}`} className={`pl ${p.brief.status}`}>
+            {p.name}
+            {p.brief.status !== "ready" && <span>{PLAN_STATE[p.brief.status]}</span>}
+            <span aria-hidden="true">→</span>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }
 

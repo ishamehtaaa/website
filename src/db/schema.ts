@@ -191,3 +191,46 @@ export const posts = sqliteTable(
 );
 
 export type Post = typeof posts.$inferSelect;
+
+// ---- trip briefs (server/briefs.ts): what to do in a place, made by Claude
+// with web search. A place's guide is made once and shared by every trip
+// there; each trip adds what's on during its dates and a day-by-day plan.
+// Bodies are JSON (the shapes are in server/briefs.ts). status: pending →
+// working → ready | failed; `attempt_at` is when work last started, so a job
+// a restart cut off can be picked up again.
+export const travelGuides = sqliteTable("travel_guides", {
+  code: text("code").primaryKey(), // IATA, as the scanner has it
+  name: text("name").notNull(),
+  status: text("status", { enum: ["pending", "working", "ready", "failed"] }).notNull().default("pending"),
+  body: text("body"),
+  error: text("error"),
+  attemptAt: text("attempt_at"),
+  madeAt: text("made_at"),
+});
+
+export const travelTripBriefs = sqliteTable(
+  "travel_trip_briefs",
+  {
+    tripId: text("trip_id").notNull(),
+    code: text("code").notNull(),
+    // the trip's dates when this was made: new dates mean a new brief
+    depart: text("depart").notNull(),
+    returnOn: text("return_on").notNull(),
+    status: text("status", { enum: ["pending", "working", "ready", "failed"] }).notNull().default("pending"),
+    events: text("events"), // what's on during the dates (web search)
+    itinerary: text("itinerary"), // day by day (no search; redone when interests change)
+    // the interests the itinerary was made for, sorted and comma-joined
+    madeFor: text("made_for"),
+    error: text("error"),
+    attemptAt: text("attempt_at"),
+    madeAt: text("made_at"),
+  },
+  t => [uniqueIndex("idx_trip_brief").on(t.tripId, t.code)],
+);
+
+// What I want from a place: food, outdoors, neighbourhoods, slow. A place
+// with no row gets the defaults (server/briefs.ts).
+export const travelPlacePrefs = sqliteTable("travel_place_prefs", {
+  code: text("code").primaryKey(),
+  interests: text("interests").notNull(), // JSON array
+});
