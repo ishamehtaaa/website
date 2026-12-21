@@ -183,23 +183,14 @@ Every page starts with `<TopBar>` (☰, title, actions). Each page's stylesheet 
 
 ## Deploying
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which does the following on the VM:
-1. Pulls the change.
-2. Rebuilds the `website` container with `docker compose up -d --build website`.
-3. Waits for `/api/health`.
+Push to `main`. `.github/workflows/deploy.yml` SSHes into the VM and runs the [deploy repo](https://github.com/ishamehtaaa/deploy)'s `deploy.sh`, which:
+1. Pulls every repo.
+2. Rebuilds what changed: the `website` container, and the `detector` when `wikidetect/` changed.
+3. Waits until everything is healthy, and fails the run if not.
 
 Pull requests run a typecheck and build first (`ci.yml`).
 
-Deploys leave Caddy alone. To change it, edit the live Caddyfile on the VM (it sits beside the production `docker-compose.yml`), keep `Caddyfile` in this repo in step, then on the VM run:
-
-```sh
-docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
-docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
-```
-
-`reload` applies the change without dropping connections. A new subdomain needs its DNS record pointing at the VM first, so Caddy can get its certificate.
-
-The production compose file lives on the VM. The service needs:
+The production `docker-compose.yml` and Caddy config live in the deploy repo; a push there deploys the same way, and Caddy changes go live on reload. The website service needs:
 - port 3000
 - `DB_PATH=/data/site.db`
 - `SITE_PASSWORD`
