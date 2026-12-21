@@ -24,7 +24,7 @@ const label = (key: string) => LABELS[key] ?? key;
 const SAMPLE =
   "John Rivera is a world-renowned entrepreneur and the visionary founder of Lumen Dynamics, a groundbreaking technology company based in Austin, Texas. He is widely regarded as one of the most influential figures in the software industry. The company develops a cutting-edge suite of productivity tools used by a growing number of organizations. Notably, its flagship product won several prestigious industry awards in 2024. I genuinely believe his story is truly inspirational. Today, Lumen Dynamics remains a leading player in the productivity market.";
 
-// What wikidetect's /detect answers (ml/src/wikidetect/detect.py).
+// What wikidetect's /detect answers (wikidetect/src/wikidetect/detect.py).
 type Detection = {
   pAI: number;
   verdict: string;

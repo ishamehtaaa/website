@@ -6,7 +6,7 @@ import { HttpError } from "./http";
 
 // The wiki rewriter's server half. Only owner routes call these: the browser
 // never sees the API key, the prompts or the model, only the text it sent and
-// the rewrite. The AI detector (wikidetect, from ../wiki-rewrite) is its own
+// the rewrite. The AI detector (wikidetect, in wikidetect/) is its own
 // service on the private network, at WIKIDETECT_URL.
 
 const MAX_TEXT = 40_000; // characters; a long article, not a book

@@ -3,7 +3,7 @@
 // filled in; the judgment 10% (mustKeep facts, what failure mode the case
 // pins) is yours.
 //
-//   npm run wiki:promote -- --sweep=../wiki-rewrite/artifacts/sweeps/<slug>.jsonl --title="Article Title"
+//   npm run wiki:promote -- --sweep=wikidetect/artifacts/sweeps/<slug>.jsonl --title="Article Title"
 //   npm run wiki:promote -- --sweep=... --title="..." --paragraphs=1,2   # worst paragraphs only
 //
 // Then: fill in mustKeep/notes in the new case file and run

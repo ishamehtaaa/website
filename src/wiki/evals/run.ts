@@ -143,7 +143,7 @@ async function detectorScores() {
     await fetch(`${DETECTOR_URL}/health`, { signal: AbortSignal.timeout(500) });
   } catch {
     if (flags.has("--detector")) {
-      console.error(`--detector: no wikidetect server at ${DETECTOR_URL}; start one with: cd ../wiki-rewrite/ml && uv run wikidetect serve`);
+      console.error(`--detector: no wikidetect server at ${DETECTOR_URL}; start one with: cd wikidetect && uv run wikidetect serve`);
       process.exit(1);
     }
     return false;

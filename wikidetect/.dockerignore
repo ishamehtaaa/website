@@ -1,0 +1,10 @@
+.venv
+data
+artifacts/runs
+artifacts/sweeps
+corpus-v0
+manifests
+tests
+**/__pycache__
+.pytest_cache
+*.log
