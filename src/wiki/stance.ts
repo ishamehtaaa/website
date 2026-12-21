@@ -2,7 +2,7 @@
 // only) and what the evals assert never survives a rewrite. It is never
 // prompt material (rules.ts explains why the prompts work from a principle,
 // not a list). To tighten what the evals catch, edit stance.json; the
-// detector's Python side (../wiki-rewrite/ml, stance.py) reads the same file.
+// detector's Python side (wikidetect/, stance.py) reads the same file.
 
 import raw from "./stance.json" with { type: "json" };
 

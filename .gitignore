@@ -6,3 +6,13 @@ next-env.d.ts
 .env*.local
 data/
 .DS_Store
+
+# wikidetect (Python): venv, corpus texts + score cache (data/, above),
+# sweeps and training runs; artifacts/thresholds.json is committed
+wikidetect/.venv/
+wikidetect/artifacts/sweeps/
+wikidetect/artifacts/runs/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
