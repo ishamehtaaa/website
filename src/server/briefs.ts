@@ -419,6 +419,11 @@ const COMMON = {
 
 // Research with web search: returns Claude's notes, plus every URL its
 // searches turned up, so sources can be checked against what was really found.
+//
+// Cached twice: the system prompt and tools (the same for every guide search
+// the worker runs back to back, and likewise for events), and, with the top-level
+// cache_control, the whole conversation so far, which a paused turn sends
+// again with the search results it has gathered.
 async function research(system: string, prompt: string, maxSearches: number) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   const urls = new Set<string>();
@@ -428,12 +433,17 @@ async function research(system: string, prompt: string, maxSearches: number) {
       ...COMMON,
       max_tokens: 16000,
       output_config: { effort: "medium" },
-      system,
+      cache_control: { type: "ephemeral" },
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       tools: [{ type: "web_search_20260318", name: "web_search", max_uses: maxSearches }],
       messages,
       ...(container ? { container } : {}),
     });
     container = res.container?.id ?? container;
+    const u = res.usage;
+    console.log(
+      `brief: research turn ${turn + 1}: ${u.input_tokens} in, ${u.cache_read_input_tokens ?? 0} from cache, ${u.cache_creation_input_tokens ?? 0} cached, ${u.output_tokens} out`,
+    );
     for (const block of res.content) {
       if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
         for (const r of block.content) urls.add(r.url);
