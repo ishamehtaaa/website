@@ -46,7 +46,7 @@ export function BriefControls({
     setBusy(true);
     try {
       await api(`/api/flights/briefs/${code}`, { method: "PUT", body: { interests: next } });
-      flash("saved · redoing the plan");
+      flash("saved · re-plans in a minute");
       router.refresh();
     } catch (e) {
       setOn(on);

@@ -218,8 +218,8 @@ export const travelTripBriefs = sqliteTable(
     returnOn: text("return_on").notNull(),
     status: text("status", { enum: ["pending", "working", "ready", "failed"] }).notNull().default("pending"),
     events: text("events"), // what's on during the dates (web search)
-    itinerary: text("itinerary"), // day by day (no search; redone when interests change)
-    // the interests the itinerary was made for, sorted and comma-joined
+    itinerary: text("itinerary"), // day by day; redone when what it was made from changes
+    // what the itinerary was made from (JSON; see Inputs in server/briefs.ts)
     madeFor: text("made_for"),
     error: text("error"),
     attemptAt: text("attempt_at"),

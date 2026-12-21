@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
-import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type Source } from "@/server/briefs";
+import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type DayKind, type Itinerary, type Source } from "@/server/briefs";
 import { loadFlights } from "@/server/flights";
 import { fmt, md, wd } from "../../../days";
 import { BriefControls } from "./BriefControls";
@@ -65,36 +65,13 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
 
         {g && <p className="b-sum">{g.summary}</p>}
 
-        {b.itinerary && b.itinerary.days.length > 0 && (
-          <section>
-            <h2 className="shead">the plan</h2>
-            <ol className="days">
-              {b.itinerary.days.map(d => (
-                <li key={d.date}>
-                  <div className="d-head">
-                    <span className="d-date">
-                      {fmt(d.date, { weekday: "short" })} {fmt(d.date, { day: "numeric" })}
-                    </span>
-                    <span className="d-title">{d.title}</span>
-                  </div>
-                  <ul>
-                    {d.plan.map((p, i) => (
-                      <li key={i}>
-                        <span className="d-when">{p.when}</span>
-                        {p.what}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+        {b.itinerary && b.itinerary.days.length > 0 && <Plan it={b.itinerary} plannedAt={b.plannedAt} />}
 
         {b.events && (
           <section>
             <h2 className="shead">what&rsquo;s on</h2>
             <p className="b-season">{b.events.season}</p>
+            {b.events.weather && <p className="b-season">forecast: {b.events.weather}</p>}
             {b.events.events.length === 0 ? (
               <p className="note">nothing big on those dates.</p>
             ) : (
@@ -119,7 +96,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
 
         {g && (
           <section>
-            <h2 className="shead">things to do</h2>
+            <h2 className="shead">{b.itinerary ? "more ideas" : "things to do"}</h2>
             <ul className="cards">
               {items.map(i => (
                 <li key={i.title}>
@@ -127,7 +104,8 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
                     <summary>
                       <span className="c-title">{i.title}</span>
                       <span className="c-meta">
-                        {CATEGORY_LABEL[i.category]} · {i.time_needed}
+                        {i.area} · {CATEGORY_LABEL[i.category]} · {i.time_needed}
+                        {i.book_ahead && ` · book ${i.book_ahead} ahead`}
                       </span>
                       <span className="c-why">{i.why}</span>
                     </summary>
@@ -146,7 +124,13 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
             <dl>
               <dt>stay in</dt>
               <dd>
-                <b>{g.stay.area}</b>: {g.stay.why}
+                <ul>
+                  {g.bases.map(x => (
+                    <li key={x.area}>
+                      <b>{x.area}</b>: {x.why} <span className="faint">({x.good_for})</span>
+                    </li>
+                  ))}
+                </ul>
               </dd>
               <dt>getting around</dt>
               <dd>{g.getting_around}</dd>
@@ -175,6 +159,90 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         )}
       </main>
     </div>
+  );
+}
+
+// The plan: where to sleep, what to book now, then a card per day with
+// rough times, the exact spot and the practical how.
+const KIND_LABEL: Record<DayKind, string> = { arrive: "arrive", off: "", wfh: "work day", leave: "fly home" };
+
+function Plan({ it, plannedAt }: { it: Itinerary; plannedAt: string | null }) {
+  return (
+    <section>
+      <h2 className="shead">the plan</h2>
+      {plannedAt && (
+        <p className="b-state">
+          {it.reason ? `re-planned ${md(plannedAt.slice(0, 10))}: ${it.reason}` : `planned ${md(plannedAt.slice(0, 10))}`}
+        </p>
+      )}
+      {it.bases.length > 0 && (
+        <p className="p-bases">
+          <span className="d-when">sleep</span>
+          {it.bases.map((x, i) => (
+            <span key={i} title={x.why}>
+              {i > 0 && " → "}
+              <b>{x.area}</b> {md(x.from)}–{md(x.to)}
+            </span>
+          ))}
+        </p>
+      )}
+      {it.book_now.length > 0 && (
+        <div className="p-book">
+          <span className="d-when">book</span>
+          <ul>
+            {it.book_now.map((x, i) => (
+              <li key={i}>
+                <b>{x.what}</b> <span className="faint">· {x.by}</span> · {x.why}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ol className="days">
+        {it.days.map(d => (
+          <li key={d.date} className={d.kind}>
+            <div className="d-head">
+              <span className="d-date">
+                {fmt(d.date, { weekday: "short" })} {fmt(d.date, { day: "numeric" })}
+              </span>
+              <span className="d-title">{d.title}</span>
+              <span className="d-base">
+                {KIND_LABEL[d.kind] && <span className="d-kind">{KIND_LABEL[d.kind]}</span>}
+                {d.base}
+              </span>
+            </div>
+            <ul>
+              {d.slots.map((x, i) => (
+                <li key={i}>
+                  <span className="d-time">{x.time}</span>
+                  <span className="d-slot">
+                    <b>{x.what}</b>
+                    {x.where && <span className="faint"> · {x.where}</span>}
+                    <span className="d-how">
+                      {x.how}
+                      {x.source && (
+                        <>
+                          {" "}
+                          <a href={x.source} target="_blank" rel="noopener noreferrer">
+                            source
+                          </a>
+                        </>
+                      )}
+                    </span>
+                  </span>
+                </li>
+              ))}
+              {d.rainy && (
+                <li className="d-rainy">
+                  <span className="d-time">if wet</span>
+                  <span className="d-slot">{d.rainy}</span>
+                </li>
+              )}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
