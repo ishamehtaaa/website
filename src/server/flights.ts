@@ -194,7 +194,20 @@ export type SettingsPayload = {
   stays_key?: boolean;
 };
 
-export type Airport = { iata: string; name: string; city: string; country: string };
+// From the scanner's airport search. served: how many airports it has
+// flights to (-1 when unknown); size: next to the others the search found,
+// "main" for the busiest, "big" for any near it, "small" for few routes.
+export type Airport = {
+  iata: string;
+  name: string;
+  city: string;
+  country: string;
+  region?: string;
+  served?: number;
+  size?: "main" | "big" | "small" | null;
+  /** what to call the place: the city, or the country for an island with one airport */
+  place?: string;
+};
 
 // Talking to the scanner's API. Failures are HttpErrors, so routes pass them
 // straight on (a 400 is the scanner refusing the settings; anything else is 502).

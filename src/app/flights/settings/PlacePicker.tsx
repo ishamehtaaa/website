@@ -30,6 +30,12 @@ function useAirportSearch(q: string) {
   return { results: q.trim().length < 2 ? [] : results, err };
 }
 
+// what to call a picked airport as a place
+export const placeName = (a: Airport) => a.place || a.city || a.name;
+
+// how big an airport is next to the others found: so you know which to fly into
+const SIZE_LABEL = { main: "main airport", big: "big", small: "small" } as const;
+
 // "+ add": your places first (by name), then any airport. `known` is every
 // code you already have, so an airport is only "new" if it isn't one of them
 // (else picking it would add it twice).
@@ -98,7 +104,7 @@ export function PlacePicker({
           } else setQ("");
         }}
       >
-        <input ref={input} type="search" placeholder="city or airport code" value={q} onChange={e => setQ(e.target.value)} />
+        <input ref={input} type="search" placeholder="city, country or airport code" value={q} onChange={e => setQ(e.target.value)} />
         <div className="plist">
           {mine.map(p => (
             <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
@@ -108,8 +114,9 @@ export function PlacePicker({
           ))}
           {others.map(a => (
             <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
-              {a.city || a.name} <i>{a.iata}</i>
-              <span>{a.country}</span>
+              {placeName(a)} <i>{a.iata}</i>
+              {a.size && <b className={`size ${a.size}`}>{SIZE_LABEL[a.size]}</b>}
+              <span>{[a.city !== placeName(a) && a.city, a.region, a.country].filter(Boolean).join(", ")}</span>
             </button>
           ))}
           {!mine.length && !others.length && (

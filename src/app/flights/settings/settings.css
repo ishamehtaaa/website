@@ -122,6 +122,23 @@
   @media (hover: hover) {
     .dadd:hover { color: var(--strong); border-color: var(--muted); }
   }
+  /* "copy from a trip…": dressed like + add, but a plain select underneath */
+  .form .dests .dcopy {
+    width: auto;
+    max-width: 14rem;
+    min-height: 0;
+    font: inherit;
+    font-size: var(--text-sm);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    border: 1px dashed var(--edge);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    text-overflow: ellipsis;
+    /* iOS zooms into a focused control under 16px */
+    @media (max-width: 640px) { font-size: var(--control-font); }
+  }
 
   /* the place picker: a popover, so it sits in the top layer. Its list has a
      fixed height, so results coming and going never resize it: a popover that
@@ -192,6 +209,10 @@
     cursor: pointer;
   }
   .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
+  /* an airport's size next to the others found: the main one stands out */
+  .plist .size { font-weight: 500; font-size: var(--text-2xs); color: var(--faint); padding: 0 6px; border-radius: var(--radius-pill); border: 1px solid var(--line); }
+  .plist .size.main { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+  .plist .size.big { color: var(--fg); }
   .plist button span { margin-left: auto; font-size: var(--text-2xs); color: var(--faint); }
   @media (hover: hover) {
     .plist button:hover { background: var(--hover); }

@@ -7,7 +7,7 @@ import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, md, ms } from "../days";
-import { PlacePicker } from "./PlacePicker";
+import { PlacePicker, placeName } from "./PlacePicker";
 
 // Flights settings, in the shape of the bookshelf: a plain list of trips, each
 // opening in place to a small form with its own save. Places are chips. The
@@ -97,6 +97,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                 key={panel.key}
                 initial={blank}
                 places={places}
+                others={s.travel_windows}
                 hauls={saved.hauls}
                 isNew
                 onSave={(t, added) => saveTrip(null, t, added)}
@@ -128,6 +129,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                     <TripForm
                       initial={w}
                       places={places}
+                      others={s.travel_windows.filter((_, j) => j !== i)}
                       hauls={saved.hauls}
                       onSave={(t, added) => saveTrip(i, t, added)}
                       onCancel={() => setPanel(null)}
@@ -162,10 +164,51 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
   );
 }
 
+// "copy from a trip…": adds another trip's places that this one doesn't have
+// yet. Only trips with something left to add are offered.
+function CopyPlaces({
+  trips,
+  chosen,
+  nameOf,
+  onCopy,
+}: {
+  trips: TravelWindow[];
+  chosen: string[];
+  nameOf: (code: string) => string;
+  onCopy: (codes: string[]) => void;
+}) {
+  const offers = trips
+    .map(t => ({ t, codes: t.destinations.filter(c => !chosen.includes(c)) }))
+    .filter(o => o.codes.length)
+    .sort((a, b) => b.t.depart.localeCompare(a.t.depart));
+  if (!offers.length) return null;
+  return (
+    <select
+      className="dcopy"
+      aria-label="copy places from another trip"
+      value=""
+      onChange={e => {
+        const o = offers[Number(e.target.value)];
+        if (o) onCopy(o.codes);
+      }}
+    >
+      <option value="" disabled>
+        copy from a trip…
+      </option>
+      {offers.map((o, i) => (
+        <option key={i} value={i}>
+          {o.t.name || "untitled trip"}: {o.codes.map(nameOf).join(", ")}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 // ---- one trip: name, dates, places, then the optional bits ----
 function TripForm({
   initial,
   places,
+  others,
   hauls,
   isNew,
   onSave,
@@ -174,6 +217,8 @@ function TripForm({
 }: {
   initial: TravelWindow;
   places: Destination[];
+  /** the other trips, to copy places from */
+  others: TravelWindow[];
   hauls: Record<string, Haul>;
   isNew?: boolean;
   onSave: (t: TravelWindow, added: Destination[]) => Promise<string | null>;
@@ -281,9 +326,15 @@ function TripForm({
             haulOf={p => p.haul ?? hauls[p.code] ?? null}
             onPick={code => setW({ ...w, destinations: [...w.destinations, code] })}
             onNew={a => {
-              setAdded([...added, { code: a.iata, name: a.city || a.name }]);
+              setAdded([...added, { code: a.iata, name: placeName(a) }]);
               setW({ ...w, destinations: [...w.destinations, a.iata] });
             }}
+          />
+          <CopyPlaces
+            trips={others}
+            chosen={w.destinations}
+            nameOf={code => byCode.get(code)?.name ?? code}
+            onCopy={codes => setW({ ...w, destinations: [...w.destinations, ...codes] })}
           />
         </div>
       </div>
@@ -406,7 +457,7 @@ function Places({
   }
 
   async function add(a: Airport) {
-    const err = await commit({ ...s, destinations: { curated: [...places, { code: a.iata, name: a.city || a.name }] } }, "added · scanning soon");
+    const err = await commit({ ...s, destinations: { curated: [...places, { code: a.iata, name: placeName(a) }] } }, "added · scanning soon");
     if (err) flash(err);
   }
 
