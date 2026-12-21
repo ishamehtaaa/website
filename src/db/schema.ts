@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { RecipeDetails } from "../lib/recipe-draft";
-import { VISIBILITIES } from "../lib/types";
+import { POST_KINDS, PROJECT_STATUSES, VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
 const createdAt = () =>
@@ -171,8 +171,8 @@ export const recipeIngredients = sqliteTable("recipe_ingredients", {
   index("idx_recipe_ingredient_lookup").on(t.ingredientId, t.recipeId),
 ]);
 
-// ---- blog: posts I write on the site. Body is plain text with a little
-// markdown (see lib/markup.tsx).
+// ---- blog: posts I write on the site, thoughts or projects (see POST_KINDS).
+// Body is plain text with a little markdown (see lib/markup.tsx).
 export const posts = sqliteTable(
   "posts",
   {
@@ -180,14 +180,18 @@ export const posts = sqliteTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
-    // the picture I'm writing to, as a data URL (served by /api/thoughts/[id]/image)
+    // the picture I'm writing to, as a data URL (served by /api/posts/[id]/image)
     image: text("image"),
+    kind: text("kind", { enum: POST_KINDS }).notNull().default("thought"),
+    // projects only: how it's going, and where it lives (repo, demo, paper)
+    status: text("status", { enum: PROJECT_STATUSES }),
+    link: text("link"),
     // null = draft, only I can see it
     publishedAt: text("published_at"),
     createdAt: createdAt(),
     updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
   },
-  t => [index("idx_posts_published").on(t.publishedAt)],
+  t => [index("idx_posts_published").on(t.publishedAt), index("idx_posts_kind").on(t.kind)],
 );
 
 export type Post = typeof posts.$inferSelect;

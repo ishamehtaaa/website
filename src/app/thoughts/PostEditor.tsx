@@ -8,16 +8,21 @@ import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { downscale } from "@/lib/photos";
 import { slugify } from "@/lib/slug";
-import type { Thought } from "@/server/thoughts";
-import { thoughtImageUrl } from "./picture";
+import { POST_KINDS, POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
+import type { PostView } from "@/server/posts";
+import { postImageUrl } from "./picture";
 
-// Writing a thought, optionally to a picture that sits above it. The link
-// follows the title until you change it yourself.
+// Writing a thought or a project, optionally to a picture that sits above
+// it. The link follows the title until you change it yourself. A project
+// also gets a status and an optional link out (repo, demo, paper).
 
 const imageIn = (data: DataTransfer) => Array.from(data.files).find(f => f.type.startsWith("image/"));
 
-export function ThoughtEditor({ post }: { post?: Thought }) {
+export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: PostView }) {
   const router = useRouter();
+  const [kind, setKind] = useState<PostKind>(post?.kind ?? startKind);
+  const [status, setStatus] = useState<ProjectStatus>(post?.status ?? "ongoing");
+  const [projectLink, setProjectLink] = useState(post?.link ?? "");
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(!!post);
@@ -33,7 +38,7 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
   const [error, setError] = useState("");
 
   const link = slugEdited ? slug : slugify(title);
-  const picture = image === undefined ? (post?.hasImage ? thoughtImageUrl(post) : null) : image;
+  const picture = image === undefined ? (post?.hasImage ? postImageUrl(post) : null) : image;
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -51,11 +56,12 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
     setBusy(true);
     setError("");
     try {
-      const data = { title, slug: link, body, published, image };
-      const { slug: saved } = post
-        ? await api<{ slug: string }>(`/api/thoughts/${post.id}`, { method: "PUT", body: data })
-        : await api<{ slug: string }>("/api/thoughts", { body: data });
-      router.replace(`/thoughts/${saved}`);
+      const data = { kind, status, link: projectLink, title, slug: link, body, published, image };
+      type Saved = { kind: PostKind; slug: string };
+      const saved = post
+        ? await api<Saved>(`/api/posts/${post.id}`, { method: "PUT", body: data })
+        : await api<Saved>("/api/posts", { body: data });
+      router.replace(`${POST_PLACES[saved.kind].path}/${saved.slug}`);
       router.refresh();
     } catch (err) {
       setBusy(false);
@@ -68,8 +74,8 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
     if (!armed) return setArmed(true);
     setBusy(true);
     try {
-      await api(`/api/thoughts/${post.id}`, { method: "DELETE" });
-      router.replace("/thoughts");
+      await api(`/api/posts/${post.id}`, { method: "DELETE" });
+      router.replace(POST_PLACES[post.kind].path);
       router.refresh();
     } catch (err) {
       setBusy(false);
@@ -123,6 +129,13 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
           }}
         />
       </div>
+      <div className="tabs" role="radiogroup" aria-label="this is a">
+        {POST_KINDS.map(k => (
+          <button key={k} type="button" role="radio" aria-checked={k === kind} className={`tab${k === kind ? " active" : ""}`} onClick={() => setKind(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
       <label>
         <span className="label">title</span>
         <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required autoFocus={!post} />
@@ -130,7 +143,7 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
       <label>
         <span className="label">link</span>
         <span className="thought-slug">
-          <span>/thoughts/</span>
+          <span>{POST_PLACES[kind].path}/</span>
           <input
             value={link}
             onChange={e => {
@@ -143,6 +156,24 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
           />
         </span>
       </label>
+      {kind === "project" && (
+        <div className="post-project-fields">
+          <label>
+            <span className="label">status</span>
+            <select value={status} onChange={e => setStatus(e.target.value as ProjectStatus)}>
+              {PROJECT_STATUSES.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="label">link (optional)</span>
+            <input type="url" value={projectLink} onChange={e => setProjectLink(e.target.value)} maxLength={2000} placeholder="https://github.com/…" />
+          </label>
+        </div>
+      )}
       <div>
         <div className="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={!preview} className={`tab${preview ? "" : " active"}`} onClick={() => setPreview(false)}>
@@ -172,7 +203,7 @@ export function ThoughtEditor({ post }: { post?: Thought }) {
         <button type="submit" className="btn primary" disabled={busy}>
           {busy ? "saving…" : "save"}
         </button>
-        <Link className="btn" href={post ? `/thoughts/${post.slug}` : "/thoughts"}>
+        <Link className="btn" href={post ? `${POST_PLACES[post.kind].path}/${post.slug}` : POST_PLACES[startKind].path}>
           cancel
         </Link>
         {post && (

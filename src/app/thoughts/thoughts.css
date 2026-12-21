@@ -129,3 +129,19 @@
     .thought-delete { margin-left: auto; }
   }
 }
+
+/* ---- projects: how it's going, and where it lives ---- */
+.thoughts-page {
+  .chip.status-ongoing { --c: var(--accent); }
+  .chip.status-done { --c: var(--positive); }
+  .post-link { font-size: var(--text-md); overflow-wrap: anywhere; }
+  .post-link a { color: var(--link); }
+  .post-project-fields {
+    display: grid;
+    grid-template-columns: minmax(140px, auto) 1fr;
+    gap: var(--space-3);
+  }
+  @media (max-width: 520px) {
+    .post-project-fields { grid-template-columns: 1fr; }
+  }
+}

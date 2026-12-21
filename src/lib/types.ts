@@ -73,3 +73,15 @@ export type ReportLine = {
 // theirs to me (fromThem) or mine to them; amount is what was sent
 export type PaidBack = { transfer: { date: string; amount: number; fromThem: boolean } | null; lines: ReportLine[] };
 export type FriendReport = { name: string; open: ReportLine[]; paidBack: PaidBack[] };
+
+// Posts are thoughts (/thoughts) or projects (/projects): research, personal
+// projects and experiments. Projects also carry a status and an optional link.
+export const POST_KINDS = ["thought", "project"] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+export const PROJECT_STATUSES = ["ongoing", "paused", "done"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+// where each kind lives, and what to call it
+export const POST_PLACES: Record<PostKind, { path: string; plural: string }> = {
+  thought: { path: "/thoughts", plural: "thoughts" },
+  project: { path: "/projects", plural: "projects" },
+};

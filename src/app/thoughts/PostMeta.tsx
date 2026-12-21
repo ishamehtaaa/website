@@ -1,12 +1,18 @@
 import { LocalDate } from "@/components/LocalDate";
-import type { Thought } from "@/server/thoughts";
+import type { PostView } from "@/server/posts";
 
 const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short" };
 
-// When a thought went up, to the minute; a draft shows when I last touched it.
-export function ThoughtMeta({ post, draftNote = "draft" }: { post: Thought; draftNote?: string }) {
+// When a post went up, to the minute; a draft shows when I last touched it.
+// A project also says how it's going.
+export function PostMeta({ post, draftNote = "draft" }: { post: PostView; draftNote?: string }) {
   return (
     <p className="thought-meta">
+      {post.status && (
+        <>
+          <span className={`chip status-${post.status}`}>{post.status}</span>{" "}
+        </>
+      )}
       {post.publishedAt ? (
         <LocalDate value={post.publishedAt} options={WHEN} />
       ) : (

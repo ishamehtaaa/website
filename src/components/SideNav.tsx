@@ -18,7 +18,7 @@ export async function SideNav() {
     href: sub === key ? "/" : sub ? `https://${SITE}${path}` : path,
   });
 
-  const main = [link("home", "/"), link("scrapbook", "/scrapbook"), link("bookshelf", "/bookshelf"), link("thoughts", "/thoughts")];
+  const main = [link("home", "/"), link("scrapbook", "/scrapbook"), link("bookshelf", "/bookshelf"), link("thoughts", "/thoughts"), link("projects", "/projects")];
   const more = who ? [link("deals", "/flights"), link("utils", "/utils"), link("recipes", "/recipes")] : [];
   if (who === "owner") more.push(link("money", "/money"), link("wiki", "/wiki"));
   return <SideNavDrawer main={main} more={more} who={who} sub={sub} />;
