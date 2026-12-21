@@ -72,6 +72,11 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
             <h2 className="shead">what&rsquo;s on</h2>
             <p className="b-season">{b.events.season}</p>
             {b.events.weather && <p className="b-season">forecast: {b.events.weather}</p>}
+            {b.events.conditions.map(c => (
+              <p key={c.what} className="b-season">
+                heads up: {c.what}: {c.note}
+              </p>
+            ))}
             {b.events.events.length === 0 ? (
               <p className="note">nothing big on those dates.</p>
             ) : (
@@ -110,6 +115,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
                       <span className="c-why">{i.why}</span>
                     </summary>
                     <p className="c-how">{i.how}</p>
+                    {i.open && <p className="c-how">open: {i.open}</p>}
                     <Sources list={i.sources} />
                   </details>
                 </li>

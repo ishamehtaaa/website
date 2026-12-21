@@ -11,12 +11,16 @@ import { loadFlights, type Trip } from "./flights";
 // Claude with web search, in the background, so they're ready when I look.
 //
 // Three kinds of work, each saved in the database (db/schema.ts):
-//   guide      per place, shared by every trip there; redone every 6 months
-//   events     per trip and place: what's on during those dates, and the
-//              forecast once there is one. Searched when the brief is made,
-//              then again about 30, 7 and 3 days out.
-//   itinerary  per trip and place, from the guide and events, with its own
-//              searches to pin down the details.
+//   guide      per place, shared by every trip there; redone every 6 months.
+//              Holds everything that doesn't depend on dates, down to where
+//              to rent gear and which days a place is shut, so a trip never
+//              researches it again.
+//   events     per trip and place: only what depends on the dates. What's
+//              on, the season and forecast, and closures or conditions (a
+//              shut trail, a big swell) that touch the guide's picks.
+//              Searched when the brief is made, then about 30, 7 and 3 days out.
+//   itinerary  per trip and place, written from the guide and events alone:
+//              no searching of its own.
 //
 // A plan isn't redone on a timer. Every page view checks what it was made
 // from (dates, work days, interests, the guide, what's on) and re-plans only
@@ -39,6 +43,7 @@ export type GuideItem = {
   how: string;
   time_needed: string;
   book_ahead: string; // "" when there's nothing to book
+  open: string; // days and hours, or seasons; "" when it's always open
   sources: Source[];
 };
 export type Base = { area: string; why: string; good_for: string };
@@ -51,7 +56,8 @@ export type Guide = {
   skip: { what: string; why: string }[];
 };
 export type TripEvent = { title: string; when: string; what: string; how: string; sources: Source[] };
-export type Events = { season: string; weather: string; events: TripEvent[]; checked: string };
+export type Condition = { what: string; note: string }; // what: a guide item's title, or a trail, beach, road
+export type Events = { season: string; weather: string; events: TripEvent[]; conditions: Condition[]; checked: string };
 export type DayKind = "arrive" | "off" | "wfh" | "leave";
 export type Slot = { time: string; what: string; where: string; how: string; source: string };
 export type PlanDay = { date: string; kind: DayKind; base: string; title: string; slots: Slot[]; rainy: string };
@@ -64,8 +70,8 @@ export type Itinerary = {
 };
 
 // bump these to have every guide or plan made again in the new shape
-const GUIDE_VERSION = 2;
-const PLAN_VERSION = 2;
+const GUIDE_VERSION = 3;
+const PLAN_VERSION = 3;
 
 const MODEL = "claude-opus-5-5";
 const GUIDE_MAX_AGE_DAYS = 180;
@@ -103,6 +109,11 @@ const parseGuide = (json: string | null) => {
 const parsePlan = (json: string | null) => {
   const p = parse<Itinerary>(json);
   return p?.v === PLAN_VERSION ? p : null;
+};
+// events from before conditions were looked up are looked up again
+const parseEvents = (json: string | null) => {
+  const e = parse<Events>(json);
+  return Array.isArray(e?.conditions) ? e : null;
 };
 
 export function interestsFor(code: string): Interest[] {
@@ -160,7 +171,7 @@ export function briefFor(trip: Trip, code: string): BriefView {
     status,
     error: guide?.status === "failed" ? guide.error : sameDates && brief.status === "failed" ? brief.error : null,
     guide: parseGuide(guide?.body ?? null),
-    events: sameDates ? parse<Events>(brief.events) : null,
+    events: sameDates ? parseEvents(brief.events) : null,
     itinerary,
     interests: interestsFor(code),
     madeAt: guide?.madeAt ?? null,
@@ -183,7 +194,7 @@ export function tripPlaces(trip: Trip): { code: string; name: string }[] {
 type Inputs = { dates: string; work: string; interests: string; guide: string; events: string };
 
 function inputsFor(trip: Trip, code: string, guideMadeAt: string | null, events: Events): Inputs {
-  const what = JSON.stringify([events.weather ?? "", events.events.map(e => [e.title, e.when])]);
+  const what = JSON.stringify([events.weather, events.events.map(e => [e.title, e.when]), events.conditions]);
   return {
     dates: `${trip.depart}/${trip.return}`,
     work: [...trip.wfh].sort().join(","),
@@ -198,7 +209,7 @@ const CHANGED: Record<keyof Inputs, string> = {
   work: "work days changed",
   interests: "what it leans towards changed",
   guide: "the guide was redone",
-  events: "what's on or the forecast changed",
+  events: "what's on, the forecast or conditions changed",
 };
 
 function whatChanged(before: string | null, after: Inputs): string {
@@ -284,11 +295,13 @@ function plan(trips: Trip[], today: string) {
         continue;
       }
       if (b.status !== "ready") continue;
-      const events = parse<Events>(b.events);
-      if (events && trip.depart > today && stage(today, trip.depart) > stage(events.checked ?? "0000-01-01", trip.depart)) {
+      const events = parseEvents(b.events);
+      if (!events) {
+        db.update(t.travelTripBriefs).set({ status: "pending", events: null }).where(where).run();
+      } else if (trip.depart > today && stage(today, trip.depart) > stage(events.checked ?? "0000-01-01", trip.depart)) {
         // time to look at what's on again; the plan only changes if that did
         db.update(t.travelTripBriefs).set({ status: "pending", events: null }).where(where).run();
-      } else if (events && g?.status === "ready" && !settling(p.code)) {
+      } else if (g?.status === "ready" && !settling(p.code)) {
         const inputs = JSON.stringify(inputsFor(trip, p.code, g.madeAt, events));
         if (inputs !== b.madeFor || !parsePlan(b.itinerary))
           db.update(t.travelTripBriefs).set({ status: "pending" }).where(where).run();
@@ -371,15 +384,15 @@ async function makeTripBrief(
 ) {
   const db = getDb();
   const where = and(eq(t.travelTripBriefs.tripId, trip.id), eq(t.travelTripBriefs.code, code));
-  const had = parse<Events>(row.events);
+  const had = parseEvents(row.events);
   db.update(t.travelTripBriefs).set({ status: "working", attemptAt: now() }).where(where).run();
   try {
-    const events = had ?? (await researchEvents(name, trip));
+    const events = had ?? (await researchEvents(name, trip, guide));
     const inputs = inputsFor(trip, code, guideMadeAt, events);
     const madeFor = JSON.stringify(inputs);
     // a look at what's on that found nothing new keeps the plan as it is
     const kept = madeFor === row.madeFor ? parsePlan(row.itinerary) : null;
-    const itinerary = kept ?? (await planDays(name, trip, guide, events, interestsFor(code), whatChanged(row.madeFor, inputs)));
+    const itinerary = kept ?? planned(await planDays(name, trip, guide, events, interestsFor(code)), whatChanged(row.madeFor, inputs));
     db.update(t.travelTripBriefs)
       .set({
         status: "ready",
@@ -467,11 +480,16 @@ async function research(system: string, prompt: string, maxSearches: number) {
 }
 
 // Turns notes into JSON of a fixed shape (structured outputs: no tools here).
-async function shape<T>(system: string, prompt: string, schema: Record<string, unknown>, maxTokens = 16000): Promise<T> {
+async function shape<T>(
+  system: string,
+  prompt: string,
+  schema: Record<string, unknown>,
+  { maxTokens = 16000, effort = "low" as "low" | "medium" } = {},
+): Promise<T> {
   const res = await anthropic().beta.messages.create({
     ...COMMON,
     max_tokens: maxTokens,
-    output_config: { effort: "low", format: { type: "json_schema", schema } },
+    output_config: { effort, format: { type: "json_schema", schema } },
     system,
     messages: [{ role: "user", content: prompt }],
   });
@@ -487,41 +505,33 @@ async function shape<T>(system: string, prompt: string, schema: Record<string, u
 // Only links the searches actually returned: a made-up URL is worse than none.
 const keepFound = (sources: Source[], urls: Set<string>) => sources.filter(s => urls.has(s.url));
 
-const VOICE =
-  "Write like a well-travelled friend texting advice: plain, specific, short. No hype, no filler adjectives, no 'hidden gem', no 'nestled'.";
+const VOICE = "Write like a well-travelled friend texting advice: plain, specific, short. No hype, no filler.";
 
 // What I want from a trip, in every prompt that picks things to do.
-const TASTE = `What they want is things to do, each concrete enough to act on, not sights to look at. Famous places are fine as the setting for something to do, but say what to do there and how. For example: not "Waikiki Beach" but "snorkel off the quieter Diamond Head end of Waikiki; rent a mask and fins at (a named shop nearby) for about $15". Not "visit the night market" but which stall and what to order. Popular is fine when it's something you do and it's worth doing: a sunrise hike up Diamond Head (book the entry slot ahead) belongs in. What to leave out is the passive, packaged version of a place: tour-bus stops, drive-up photo spots, souvenir streets, dinner shows, bus tours. When part of a place is worth sleeping in for a couple of nights rather than day-tripping to (like Oahu's North Shore), say so.`;
+const TASTE = `They want things to do, each concrete enough to act on: not "Waikiki Beach" but "snorkel off the Diamond Head end of Waikiki; rent fins at (named shop), about $15". Popular is fine if it's worth doing; skip the packaged version of a place (tour buses, drive-up photo stops, souvenir streets, dinner shows).`;
 
-const RESEARCH_SYSTEM = `You research travel for someone planning a short getaway. They want to know what's actually worth doing, not what a tourist board says. Lean on what real people say: Reddit threads, local forums, locals' and travellers' personal blogs, recent reviews. Treat SEO listicles, "top 10" pages and sponsored content as weak evidence unless real people back them up. Prefer anything from the last two years, and say so when something may have changed or closed. Write your findings as notes, and put the URL of the page each point came from right after it.
+const RESEARCH_SYSTEM = `You research travel. Trust real people (Reddit, local forums, personal blogs, recent reviews) over listicles and sponsored pages, and prefer the last two years. Write notes with the source URL after each point.
 
 ${TASTE}`;
 
+// Everything about a place that doesn't depend on the dates. Made once and
+// shared by every trip there, so it carries the practical detail a plan needs.
 async function researchGuide(name: string, code: string): Promise<Guide> {
   const { notes, urls } = await research(
     RESEARCH_SYSTEM,
-    `Place: ${name} (the airport is ${code}).
-
-Find things to do there across:
-- food and drink: specific places locals go and what to order, markets (which stalls), cafés, bars
-- outdoors: hikes (trail name and trailhead), swims and snorkels (which spot, where to rent gear), surf, day trips into nature
-- neighbourhoods: areas to wander and what to actually do there, local life, culture
-
-For each, find the practical how: the exact spot, where to rent or buy what's needed and roughly what it costs, getting there, whether to book ahead and how far, the best time of day.
-
-Also: which areas are worth sleeping in (more than one if part of the place deserves its own nights, rather than a long day trip), how to get around (is a car needed?), and the tourist traps people say to skip.`,
+    `${name} (airport ${code}). Find the best things to do in food and drink, outdoors, and neighbourhoods. For each: the exact spot, gear and where to rent it with rough cost, getting there, opening days and hours (or season), whether to book and how far ahead, best time of day.
+Also: which areas to sleep in (and whether part of the place deserves its own nights), whether a car is needed, and the tourist traps to skip.`,
     14,
   );
   const guide = await shape<Omit<Guide, "v">>(
-    `You turn travel research notes into a short guide. ${VOICE}\n\n${TASTE}`,
-    `Turn these notes on ${name} into the guide.
-
-- summary: one or two sentences on what the place is like for a short trip.
-- bases: one to three areas to sleep in, best first. "why" in a sentence; good_for says what it's the base for and for how long, like "2–3 nights for surf and the North Shore food trucks".
-- getting_around: a sentence or two; say if a car is worth it and for which part.
-- items: 12 to 20 things to do across the three categories, the ones the notes back best. title is the thing to do, as an action ("Snorkel off Kaimana Beach", "Hike Ehukai Pillbox at sunrise", "Get the garlic shrimp at Giovanni's"), never just a place name. area is the part of the place it's in, so a day can stay in one area. "why" is what people like about it, in a sentence. "how" is the practical steps in one or two sentences: exact spot, gear and where to rent it, cost, getting there, best time. time_needed is like "2–3h" or "half a day". book_ahead is how far ahead to book, like "a week" or "on the day", or "" if there's nothing to book.
-- sources: for each pick, the pages from the notes that back it, using only URLs that appear in the notes. "who" says who's talking, like "r/Hawaii thread, 2025" or "local food blog".
-- skip: up to 5 tourist traps the notes warn about, with what to do instead in the "why".
+    `You turn research notes into a travel guide. ${VOICE}\n\n${TASTE}`,
+    `Write the guide for ${name} from these notes.
+- summary: a sentence or two.
+- bases: one to three areas to sleep in, best first; good_for like "2–3 nights for the North Shore".
+- getting_around: a sentence or two.
+- items: 12 to 20 things to do, best-backed first. title is an action ("Hike Ehukai Pillbox at sunrise"), never just a place. how is the practical steps. time_needed like "2–3h". book_ahead like "a week", or "". open is days and hours or season, or "" if always open.
+- sources: only URLs in the notes; who like "r/Hawaii, 2025".
+- skip: up to 5 traps, with what to do instead.
 
 Notes:
 ${notes}`,
@@ -530,28 +540,27 @@ ${notes}`,
   return { v: GUIDE_VERSION, ...guide, items: guide.items.map(i => ({ ...i, sources: keepFound(i.sources, urls) })) };
 }
 
-async function researchEvents(name: string, trip: Trip): Promise<Events> {
+// Only what depends on the trip's dates: the guide covers the rest.
+async function researchEvents(name: string, trip: Trip, guide: Guide): Promise<Events> {
   const today = now().slice(0, 10);
   const forecast = daysUntil(today, trip.depart) <= FORECAST_DAYS;
+  const outdoors = guide.items.filter(i => i.category === "outdoors").map(i => i.title);
   const { notes, urls } = await research(
     RESEARCH_SYSTEM,
-    `Place: ${name}. Dates: ${trip.depart} to ${trip.return}. Today is ${today}.
-
-What's on there during those dates? Festivals, public holidays, markets, concerts, sports, seasonal things (a bloom, a migration, a harvest, a big swell), and anything that changes plans: holidays that close things, big events that fill hotels, closures of trails or beaches. Look for this year's dates where they've been published, and say when a date isn't confirmed yet. Also what the weather and crowds are usually like then.${
-      forecast ? `\n\nThe trip is close: find the actual weather forecast for those dates (and surf or trail conditions, if they matter there).` : ""
-    }`,
+    `${name}, ${trip.depart} to ${trip.return}. Today is ${today}.
+- What's on then: festivals, holidays (and what they close), markets, concerts, sports, seasonal things. This year's dates where published.
+- Usual weather and crowds then.${forecast ? "\n- The actual forecast for those dates." : ""}
+- Closures or conditions then (trail or beach closures, permits, surf, roadworks) for these: ${outdoors.join("; ") || "the main outdoor spots"}.`,
     forecast ? 8 : 6,
   );
   const events = await shape<Omit<Events, "checked">>(
-    `You turn travel research notes into a short list. ${VOICE}`,
-    `Turn these notes into what's on in ${name} from ${trip.depart} to ${trip.return}.
-
-- season: one or two sentences on usual weather and crowds then.
-- weather: ${forecast ? "the forecast for those dates from the notes, day by day where it differs, in a sentence or two" : `"" (it's too early for a forecast)`}.
-- events: only things on during those dates (or that affect them), at most 6. "when" is the date or dates, marked "(unconfirmed)" when the notes say so. "how" is how to go: tickets, booking, where.
-- sources: only URLs that appear in the notes.
-
-If nothing is on, leave events empty.
+    `You turn research notes into a short list. ${VOICE}`,
+    `From these notes, for ${name} ${trip.depart} to ${trip.return}:
+- season: a sentence or two on weather and crowds.
+- weather: ${forecast ? "the forecast, in a sentence or two" : `""`}.
+- events: at most 6, only during (or affecting) those dates; mark "(unconfirmed)" dates. how is tickets/booking/where.
+- conditions: only real closures or conditions for those dates; what is the trail, beach or thing it affects. Empty if none.
+- sources: only URLs in the notes.
 
 Notes:
 ${notes}`,
@@ -566,73 +575,45 @@ ${notes}`,
 }
 
 const DAY_TEXT: Record<DayKind, string> = {
-  arrive: "arrival day, landing around midday: keep it light",
+  arrive: "arrive around midday, keep it light",
   off: "free all day",
-  wfh: "a work day: they work Vancouver (Pacific) office hours, so convert to local time and plan only before and after work, close to where they sleep, with good wifi",
-  leave: "leaving day, flying out around midday: keep it light, near the airport",
+  wfh: "work day on Vancouver (Pacific) hours: convert to local time, plan only around work, near the base, good wifi",
+  leave: "fly out around midday, keep it light, near the airport",
 };
 
-async function planDays(name: string, trip: Trip, guide: Guide, events: Events, interests: Interest[], reason: string): Promise<Itinerary> {
+// Written from the guide and events alone: they already hold the detail.
+async function planDays(name: string, trip: Trip, guide: Guide, events: Events, interests: Interest[]) {
   const slow = interests.includes("slow");
   const likes = interests.filter(i => i !== "slow");
   const days = tripDays(trip);
-  const brief = `Trip: ${name}, ${trip.depart} to ${trip.return} (${trip.nights} nights).
-
-The days:
-${days.map(d => `- ${d.date} (${d.weekday}): ${DAY_TEXT[d.kind]}`).join("\n")}
-
-They're keenest on: ${likes.length ? likes.join(", ") : "a bit of everything"}.
-Pace: ${slow ? "slow. One main thing a day, lots of downtime." : "relaxed but full. Two or three things a day, plus meals worth planning around."}
-
-Areas to sleep in: ${JSON.stringify(guide.bases)}
-Getting around: ${guide.getting_around}
-
-Things to do, from earlier research: ${JSON.stringify(guide.items.map(({ title, category, area, how, time_needed, book_ahead, sources }) => ({ title, category, area, how, time_needed, book_ahead, sources: sources.map(s => s.url) })))}
-
-What's on: ${JSON.stringify(events.events.map(({ title, when, what, how }) => ({ title, when, what, how })))}
-Season: ${events.season}
-${events.weather ? `Forecast: ${events.weather}` : ""}`;
-
-  const { notes, urls } = await research(
-    `You plan short trips day by day for one person, and check every detail against the web so the plan can be followed as written. ${TASTE}\n\nWrite your plan as notes, with the URL each fact came from right after it.`,
-    `${brief}
-
-Draft a day-by-day plan from the things to do and what's on, then search to make every part of it concrete and right for these exact dates:
-- decide where they sleep each night: one base, or a move partway (a couple of nights further out instead of long day trips), and how to get between bases
-- for each activity: the exact spot, where to rent or buy gear (a named shop, roughly what it costs), how to get there and how long it takes, the best time
-- for meals worth planning around: a named place and what to order
-- check each place is open on the weekday you put it on, and what needs booking and how far ahead
-- put each event on its date; with a forecast, put outdoor things on the good days
-- keep each day in one area, so they're not crossing back and forth`,
-    8,
-  );
-  for (const i of guide.items) for (const s of i.sources) urls.add(s.url);
-  for (const e of events.events) for (const s of e.sources) urls.add(s.url);
-
   const made = await shape<Omit<Itinerary, "v" | "reason">>(
-    `You write up trip plans. ${VOICE}\n\n${TASTE}`,
-    `Write up this plan for ${name} from the notes.
+    `You plan short trips day by day from a guide. ${VOICE}\n\n${TASTE}`,
+    `Plan ${name}, ${trip.depart} to ${trip.return}.
 
-- bases: where they sleep, in order: area, "from" (check-in date), "to" (check-out date), and why in a sentence. Only move when the notes say it's worth it.
-- book_now: what to book ahead, "by" when (like "now", "2 weeks before", "the day before"), and why. Empty if nothing needs it.
-- days: one per date, exactly these: ${days.map(d => `${d.date} (${d.kind})`).join(", ")}. kind as given. base is where they sleep that night (on the last day, where they leave from). title is a few words for the day.
-  - slots, in time order. time is a rough local time like "7:30" or "after work". what is the thing to do, as an action ("Snorkel off Kaimana Beach"). where is the specific spot or business. how is the practical bit in a sentence or two: gear and where to get it, getting there, booking, cost. source is one URL from the notes that backs it, or "".
-  - meals are slots when somewhere is worth planning around.
-  - rainy: a one-line backup for the day if the weather turns, or "" if it doesn't matter.
-- Use only places the notes name.
+Days:
+${days.map(d => `- ${d.date} (${d.weekday}, ${d.kind}): ${DAY_TEXT[d.kind]}`).join("\n")}
 
-Notes:
-${notes}`,
+Leaning: ${likes.join(", ") || "a bit of everything"}. Pace: ${slow ? "slow, one main thing a day" : "two or three things a day, plus meals worth planning around"}.
+
+Guide: ${JSON.stringify({ bases: guide.bases, getting_around: guide.getting_around, items: guide.items.map(({ why: _, sources, ...i }) => ({ ...i, source: sources[0]?.url ?? "" })) })}
+
+For these dates: ${JSON.stringify({ season: events.season, forecast: events.weather, events: events.events.map(({ sources, ...e }) => ({ ...e, source: sources[0]?.url ?? "" })), conditions: events.conditions })}
+
+- Use only things from the guide and events. Skip anything closed that weekday (see open) or ruled out by conditions; put events on their dates and, with a forecast, outdoor things on good days.
+- Keep each day in one area. Move base only if the guide says part of the place is worth its own nights.
+- bases: area, from (check-in), to (check-out), why.
+- book_now: what to book, by when ("now", "2 weeks before"), why. Empty if nothing.
+- days: exactly ${days.map(d => d.date).join(", ")}, kind as given. base is where they sleep that night (leaving day: where they leave from). title is a few words.
+- slots in time order: time like "7:30" or "after work"; what as an action; where the exact spot; how the practical bit; source the item's source URL, or "".
+- rainy: a one-line backup, or "".`,
     ITINERARY_SCHEMA,
-    32000,
+    { maxTokens: 32000, effort: "medium" },
   );
-  return {
-    v: PLAN_VERSION,
-    reason,
-    ...made,
-    days: made.days.map(d => ({ ...d, slots: d.slots.map(s => ({ ...s, source: urls.has(s.source) ? s.source : "" })) })),
-  };
+  const urls = new Set([...guide.items, ...events.events].flatMap(x => x.sources.map(s => s.url)));
+  return { ...made, days: made.days.map(d => ({ ...d, slots: d.slots.map(s => ({ ...s, source: urls.has(s.source) ? s.source : "" })) })) };
 }
+
+const planned = (made: Omit<Itinerary, "v" | "reason">, reason: string): Itinerary => ({ v: PLAN_VERSION, reason, ...made });
 
 // ---- the shapes, as JSON schema (structured outputs) ----
 
@@ -659,6 +640,7 @@ const GUIDE_SCHEMA = obj({
       how: str,
       time_needed: str,
       book_ahead: str,
+      open: str,
       sources: SOURCES,
     }),
   ),
@@ -669,6 +651,7 @@ const EVENTS_SCHEMA = obj({
   season: str,
   weather: str,
   events: arr(obj({ title: str, when: str, what: str, how: str, sources: SOURCES })),
+  conditions: arr(obj({ what: str, note: str })),
 });
 
 const ITINERARY_SCHEMA = obj({
