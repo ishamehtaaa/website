@@ -14,7 +14,7 @@
   /* an entry: title, a quiet line under it, the notes' first words; the same
      shape as the thoughts list. Tapping it opens the rest in place. */
   .r-fav { color: var(--accent); font-size: var(--text-md); }
-  .r-meta .chip { margin-right: var(--space-2); }
+  .r-meta .status { margin-right: var(--space-2); }
 
   /* an open entry: the notes, read like a thought */
   .panel {

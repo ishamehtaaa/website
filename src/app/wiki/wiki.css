@@ -52,8 +52,8 @@
     font-size: var(--text-sm);
     > span:first-child { color: var(--faint); }
   }
-  .counts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .counts .chip b { font-weight: 600; margin-left: 2px; }
+  .counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .counts .tag b { font-weight: 600; margin-left: 2px; }
 
   /* ---- the verdict ---- */
   .verdict {

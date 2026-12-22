@@ -338,20 +338,37 @@ dialog.sidenav::backdrop {
   .seg .btn:hover { position: relative; }
 }
 
-/* a small tinted label; set --c for its colour */
-.chip {
-  --c: var(--muted);
-  display: inline-block;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--c);
-  background: color-mix(in srgb, var(--c) 14%, transparent);
+/* a status: a little sun through its day and a plain word (Sun.tsx) */
+.status { white-space: nowrap; }
+.sun {
+  --sun: light-dark(#e3a92b, #f0c062);
+  --sunset: light-dark(#e0683f, #f08a5d);
+  --moon: light-dark(#b9b2a0, #cfc8b6);
+  --cloud: light-dark(#ffffff, #2a2a2a);
+  --rain: light-dark(#5b8fd6, #8fc7ff);
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.35em;
+  margin-right: 0.2em;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  .s-ground { stroke: var(--faint); stroke-width: 1; }
+  .s-sun { fill: var(--sun); }
+  .s-glow { fill: var(--sun); fill-opacity: 0.75; }
+  .s-ray { stroke: var(--sun); stroke-width: 1.2; }
+  .s-moon { fill: var(--moon); }
+  .s-star { stroke: var(--moon); stroke-width: 0.6; }
+  .s-cloud { fill: var(--cloud); stroke: var(--faint); stroke-width: 0.9; }
+  .s-rain { stroke: var(--rain); stroke-width: 1; }
+  .s-set { fill: var(--sunset); }
+  .s-water { stroke: var(--sunset); stroke-width: 0.9; }
+  .s-bird { stroke: var(--muted); stroke-width: 0.65; }
 }
-.chip.accent { --c: var(--accent); }
+
+/* a label that isn't a status (a tag, "by hand"): just small quiet words */
+.tag { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
 
 /* a row of filters or boards: borderless pills, the current one filled */
 .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }

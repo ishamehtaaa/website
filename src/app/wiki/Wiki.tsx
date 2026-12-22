@@ -260,7 +260,7 @@ export function Wiki() {
           {counts.length > 0 && (
             <div className="counts">
               {counts.map(c => (
-                <span key={c.key} className={`chip dot cat-${c.key}`}>
+                <span key={c.key} className={`tag dot cat-${c.key}`}>
                   {label(c.key)} <b>{c.n}</b>
                 </span>
               ))}

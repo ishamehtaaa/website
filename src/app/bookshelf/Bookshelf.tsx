@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Status } from "@/components/Sun";
 import { flash } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
 import { TopBar } from "@/components/TopBar";
@@ -255,7 +256,7 @@ function Entry({
           )}
         </span>
         <span className="r-meta">
-          {queued && <span className="chip accent">to read</span>}
+          {queued && <Status at="night">to read</Status>}
           {[b.author, b.medium || b.category].filter(Boolean).join(" · ")}
           {" · "}
           <LocalDate value={b.createdAt} options={{ month: "short", day: "numeric", year: "numeric" }} />
@@ -314,7 +315,7 @@ function Tags({ tags }: { tags: string | null }) {
   return (
     <div className="tags">
       {list.map((t, i) => (
-        <span key={i} className="chip">
+        <span key={i} className="tag">
           {t}
         </span>
       ))}

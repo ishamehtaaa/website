@@ -17,7 +17,7 @@
   .pip.warn { background: var(--accent); }
   .pip.bad { background: var(--danger); }
 
-  /* each verdict's colour, for whatever wears it (chips, calendar days,
+  /* each verdict's colour, for whatever wears it (calendar days,
      swatches, trip cards, the settings toggles) */
   :where(.d, .trip) { --c: var(--faint); }
   .book { --c: var(--book); }
@@ -28,14 +28,7 @@
 
   /* ---- health ---- */
   .health { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-  .hchip {
-    font-size: var(--text-sm);
-    padding: 3px var(--space-3);
-    border-radius: var(--radius-pill);
-    color: var(--fg);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
-  .hchip.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); }
+  .health { font-size: var(--text-sm); }
 
   /* ---- calendar: short rows, each trip one soft band in its verdict's
      colour (wfh a little deeper, pto deeper still) ---- */

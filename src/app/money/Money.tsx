@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { Status } from "@/components/Sun";
 import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { TopBar } from "@/components/TopBar";
@@ -391,24 +392,23 @@ export function Money({ initial }: { initial: MoneyState }) {
                           {tx.description}
                           {settledBy.has(tx.id) && (
                             <span className="mn-who">
-                              <span className="chip" title={tx.amount < 0 ? "paid you back" : "you paid them back"}>
-                                {tx.amount < 0 ? "from" : "to"} {nameOf.get(settledBy.get(tx.id)!)} ✓
-                              </span>
+                              <Status at="set" title={tx.amount < 0 ? "paid you back" : "you paid them back"}>
+                                {tx.amount < 0 ? "from" : "to"} {nameOf.get(settledBy.get(tx.id)!)}
+                              </Status>
                             </span>
                           )}
-                          {tx.documentId === null && <span className="chip mn-hidden">by hand</span>}
-                          {tx.hidden && show !== "hidden" && <span className="chip mn-hidden">hidden</span>}
+                          {tx.documentId === null && <span className="tag mn-hidden">by hand</span>}
+                          {tx.hidden && show !== "hidden" && <span className="tag mn-hidden">hidden</span>}
                           {sharesOf.has(tx.id) && (
                             <span className="mn-who">
                               {sharesOf.get(tx.id)!.map(s => (
-                                <span
+                                <Status
                                   key={s.id}
-                                  className={`chip${s.settledAt ? "" : " accent"}`}
+                                  at={s.settledAt ? "set" : "rise"}
                                   title={s.settledAt ? "settled" : s.amount < 0 ? "you owe them" : "owes you"}
                                 >
                                   {s.amount < 0 ? `you owe ${nameOf.get(s.friendId)} ${formatMoney(-s.amount)}` : `${nameOf.get(s.friendId)} ${formatMoney(s.amount)}`}
-                                  {s.settledAt && " ✓"}
-                                </span>
+                                </Status>
                               ))}
                             </span>
                           )}

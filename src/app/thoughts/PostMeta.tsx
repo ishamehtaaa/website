@@ -1,6 +1,10 @@
 import { LocalDate } from "@/components/LocalDate";
 import type { PostView } from "@/server/posts";
-import { SunMark } from "./SunMark";
+import { Status, type SunAt } from "@/components/Sun";
+import type { ProjectStatus } from "@/lib/types";
+
+// a project through its day
+const AT: Record<ProjectStatus, SunAt> = { ongoing: "rise", paused: "cloud", done: "set" };
 
 const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short" };
 
@@ -14,10 +18,7 @@ export function PostMeta({ post, draftNote = "unpublished" }: { post: PostView; 
         <>
           {post.status && (
             <>
-              <span className="post-stage">
-                <SunMark stage={post.status} />
-                {post.status}
-              </span>
+              <Status at={AT[post.status]}>{post.status}</Status>
               {" · "}
             </>
           )}
@@ -25,8 +26,7 @@ export function PostMeta({ post, draftNote = "unpublished" }: { post: PostView; 
         </>
       ) : (
         <span className="post-unpublished">
-          <SunMark stage="draft" />
-          {draftNote}
+          <Status at="night">{draftNote}</Status>
           {post.status && ` · ${post.status}`}, edited <LocalDate value={post.updatedAt} options={WHEN} />
         </span>
       )}

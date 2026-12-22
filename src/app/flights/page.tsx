@@ -4,7 +4,8 @@ import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { DAY, fmt, isoOf, LEVEL_LABEL, md, ms, wd } from "./days";
+import { Status } from "@/components/Sun";
+import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
@@ -56,9 +57,9 @@ export default async function FlightsPage() {
       {alerts.length > 0 && (
         <div className="health" role="status">
           {alerts.map((h, i) => (
-            <span key={i} className={`hchip ${h.level}`}>
+            <Status key={i} at={h.level === "bad" ? "rain" : "cloud"}>
               {healthText(h)}
-            </span>
+            </Status>
           ))}
         </div>
       )}
@@ -265,7 +266,7 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
               {c.price}
             </span>
           )}
-          <span className={`chip ${w.level}`}>{LEVEL_LABEL[w.level]}</span>
+          <Status at={LEVEL_AT[w.level]}>{LEVEL_LABEL[w.level]}</Status>
         </span>
       </summary>
 
@@ -477,7 +478,7 @@ function OtherList({ fares }: { fares: Fare[] }) {
           </span>
           <span className="dp">{f.price}</span>
           <span className="badges">
-            {f.is_deal && <span className="chip book">deal</span>}
+            {f.is_deal && <Status at="noon">deal</Status>}
             <Moves f={f} />
           </span>
           <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>

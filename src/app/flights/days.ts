@@ -1,3 +1,4 @@
+import type { SunAt } from "@/components/Sun";
 import type { Level } from "@/server/flights";
 
 // Shared by the flights page and its settings. Everything is a calendar day
@@ -18,4 +19,15 @@ export const LEVEL_LABEL: Record<Level, string> = {
   watch: "watch",
   closed: "not on sale",
   none: "no prices",
+};
+
+// each verdict as a time of day: not on sale yet is before dawn, watching is
+// sunrise, book now is noon, decide soon is sunset (time's nearly up), and no
+// prices is a cloud
+export const LEVEL_AT: Record<Level, SunAt> = {
+  book: "noon",
+  soon: "set",
+  watch: "rise",
+  closed: "night",
+  none: "cloud",
 };
