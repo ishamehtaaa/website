@@ -388,6 +388,8 @@ async function makeTripBrief(
   db.update(t.travelTripBriefs).set({ status: "working", attemptAt: now() }).where(where).run();
   try {
     const events = had ?? (await researchEvents(name, trip, guide));
+    // kept even if the plan fails, so a retry doesn't search again
+    if (!had) db.update(t.travelTripBriefs).set({ events: JSON.stringify(events) }).where(where).run();
     const inputs = inputsFor(trip, code, guideMadeAt, events);
     const madeFor = JSON.stringify(inputs);
     // a look at what's on that found nothing new keeps the plan as it is
@@ -407,7 +409,7 @@ async function makeTripBrief(
   } catch (err) {
     console.error(`brief: ${trip.id}/${code} failed:`, err);
     db.update(t.travelTripBriefs)
-      .set({ status: "failed", error: errorText(err), ...(had ? { events: JSON.stringify(had) } : {}) })
+      .set({ status: "failed", error: errorText(err) })
       .where(where)
       .run();
   }
@@ -423,6 +425,9 @@ function errorText(err: unknown): string {
 let client: Anthropic | undefined;
 const anthropic = () => (client ??= new Anthropic());
 
+// Every call streams and waits for the finished message: the SDK refuses a
+// plain request that could run past 10 minutes (about 21,000 max_tokens).
+//
 // Fallbacks: if the model declines, the API re-runs the request on another.
 const COMMON = {
   model: MODEL,
@@ -442,7 +447,7 @@ async function research(system: string, prompt: string, maxSearches: number) {
   const urls = new Set<string>();
   let container: string | undefined;
   for (let turn = 0; turn < 6; turn++) {
-    const res = await anthropic().beta.messages.create({
+    const res = await anthropic().beta.messages.stream({
       ...COMMON,
       max_tokens: 16000,
       output_config: { effort: "medium" },
@@ -451,7 +456,7 @@ async function research(system: string, prompt: string, maxSearches: number) {
       tools: [{ type: "web_search_20260318", name: "web_search", max_uses: maxSearches }],
       messages,
       ...(container ? { container } : {}),
-    });
+    }).finalMessage();
     container = res.container?.id ?? container;
     const u = res.usage;
     console.log(
@@ -486,13 +491,13 @@ async function shape<T>(
   schema: Record<string, unknown>,
   { maxTokens = 16000, effort = "low" as "low" | "medium" } = {},
 ): Promise<T> {
-  const res = await anthropic().beta.messages.create({
+  const res = await anthropic().beta.messages.stream({
     ...COMMON,
     max_tokens: maxTokens,
     output_config: { effort, format: { type: "json_schema", schema } },
     system,
     messages: [{ role: "user", content: prompt }],
-  });
+  }).finalMessage();
   if (res.stop_reason === "refusal") throw new Error("Claude declined to write this up");
   if (res.stop_reason === "max_tokens") throw new Error("the write-up ran out of room");
   const text = res.content
