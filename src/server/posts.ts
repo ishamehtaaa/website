@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, getTableColumns, isNotNull, ne, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import type { Post } from "@/db/schema";
+import type { Post, PostUpdate } from "@/db/schema";
 import { slugify } from "@/lib/slug";
 import { POST_KINDS, POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
@@ -14,16 +14,27 @@ import { imageBytes, imageDataUrl } from "@/server/images";
 
 // Everything but the picture's bytes, which only the image route reads.
 const { image: _image, ...columns } = getTableColumns(t.posts);
-const listed = { ...columns, hasImage: sql<boolean>`${t.posts.image} is not null`.mapWith(Boolean) };
-export type PostView = Omit<Post, "image"> & { hasImage: boolean };
+// lastUpdateAt: when the newest project update went up, if there is one
+const lastUpdateAt = sql<string | null>`(select max(${t.postUpdates.createdAt}) from ${t.postUpdates} where ${t.postUpdates.postId} = ${t.posts.id})`;
+const listed = {
+  ...columns,
+  hasImage: sql<boolean>`${t.posts.image} is not null`.mapWith(Boolean),
+  lastUpdateAt,
+};
+export type PostView = Omit<Post, "image"> & { hasImage: boolean; lastUpdateAt: string | null };
 
 export function listPosts(kind: PostKind, includeDrafts: boolean): PostView[] {
   return getDb()
     .select(listed)
     .from(t.posts)
     .where(and(eq(t.posts.kind, kind), includeDrafts ? undefined : isNotNull(t.posts.publishedAt)))
-    // drafts first (newest edited), then newest published
-    .orderBy(sql`${t.posts.publishedAt} is not null`, desc(t.posts.publishedAt), desc(t.posts.updatedAt))
+    // drafts first (newest edited), then the newest published, or the most
+    // recently updated: a project with fresh news comes back to the top
+    .orderBy(
+      sql`${t.posts.publishedAt} is not null`,
+      desc(sql`max(coalesce(${t.posts.publishedAt}, ''), coalesce(${lastUpdateAt}, ''))`),
+      desc(t.posts.updatedAt),
+    )
     .all();
 }
 
@@ -115,5 +126,69 @@ export function updatePost(id: number, data: Record<string, unknown>) {
 }
 
 export function deletePost(id: number) {
-  if (!getDb().delete(t.posts).where(eq(t.posts.id, id)).run().changes) throw notFound();
+  getDb().transaction(tx => {
+    tx.delete(t.postUpdates).where(eq(t.postUpdates.postId, id)).run();
+    if (!tx.delete(t.posts).where(eq(t.posts.id, id)).run().changes) throw notFound();
+  });
+}
+
+// ---- updates on a project, newest first ----
+
+export type UpdateView = Omit<PostUpdate, "image"> & { hasImage: boolean };
+const { image: _updateImage, ...updateColumns } = getTableColumns(t.postUpdates);
+const updateListed = { ...updateColumns, hasImage: sql<boolean>`${t.postUpdates.image} is not null`.mapWith(Boolean) };
+
+export function listUpdates(postId: number): UpdateView[] {
+  return getDb()
+    .select(updateListed)
+    .from(t.postUpdates)
+    .where(eq(t.postUpdates.postId, postId))
+    .orderBy(desc(t.postUpdates.createdAt), desc(t.postUpdates.id))
+    .all();
+}
+
+// The picture's bytes, type, and whether its project is published.
+export function updateImage(id: number): { mime: string; bytes: Buffer; published: boolean } | null {
+  const row = getDb()
+    .select({ image: t.postUpdates.image, publishedAt: t.posts.publishedAt })
+    .from(t.postUpdates)
+    .innerJoin(t.posts, eq(t.posts.id, t.postUpdates.postId))
+    .where(eq(t.postUpdates.id, id))
+    .get();
+  const image = row && imageBytes(row.image);
+  return image ? { ...image, published: row.publishedAt !== null } : null;
+}
+
+// An update needs words or a picture. `keptImage` is whether an edit leaves a
+// picture that's already there.
+function updateFields(data: Record<string, unknown>, keptImage = false) {
+  const body = optionalText(data.body, 50_000) ?? "";
+  const image = imageField(data.image);
+  if (!body && !image && !(keptImage && image === undefined)) throw new HttpError(400, "an update needs some words or a picture");
+  return { body, image };
+}
+
+export function addUpdate(postId: number, data: Record<string, unknown>) {
+  const post = getDb().select({ kind: t.posts.kind }).from(t.posts).where(eq(t.posts.id, postId)).get();
+  if (!post) throw notFound();
+  if (post.kind !== "project") throw new HttpError(400, "only projects have updates");
+  return getDb()
+    .insert(t.postUpdates)
+    .values({ postId, ...updateFields(data) })
+    .returning({ id: t.postUpdates.id })
+    .get();
+}
+
+export function editUpdate(id: number, data: Record<string, unknown>) {
+  const had = getDb().select({ hasImage: updateListed.hasImage }).from(t.postUpdates).where(eq(t.postUpdates.id, id)).get();
+  if (!had) throw notFound();
+  getDb()
+    .update(t.postUpdates)
+    .set({ ...updateFields(data, had.hasImage), updatedAt: sql`datetime('now')` })
+    .where(eq(t.postUpdates.id, id))
+    .run();
+}
+
+export function deleteUpdate(id: number) {
+  if (!getDb().delete(t.postUpdates).where(eq(t.postUpdates.id, id)).run().changes) throw notFound();
 }

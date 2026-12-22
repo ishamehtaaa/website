@@ -5,10 +5,11 @@ import { TopBar } from "@/components/TopBar";
 import { excerpt, Markup } from "@/lib/markup";
 import { POST_PLACES, type PostKind } from "@/lib/types";
 import { isOwner, requireViewer } from "@/server/auth";
-import { getPost, listPosts } from "@/server/posts";
+import { getPost, listPosts, listUpdates } from "@/server/posts";
 import { postImageUrl } from "./picture";
 import { PostEditor } from "./PostEditor";
 import { PostMeta } from "./PostMeta";
+import { ProjectUpdates } from "./ProjectUpdates";
 import "./thoughts.css";
 
 // The pages for a kind of post, shared by /thoughts and /projects. Each
@@ -106,6 +107,7 @@ export const PostPage = (kind: PostKind) =>
             <div className="thought-body">
               <Markup text={post.body} />
             </div>
+            {post.kind === "project" && <ProjectUpdates postId={post.id} updates={listUpdates(post.id)} owner={owner} />}
           </article>
         </main>
       </div>

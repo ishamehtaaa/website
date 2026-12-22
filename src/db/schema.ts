@@ -196,6 +196,26 @@ export const posts = sqliteTable(
 
 export type Post = typeof posts.$inferSelect;
 
+// Dated updates on a project, shown newest first under it. They're as public
+// as their project. Deleting the project deletes them (server/posts.ts).
+export const postUpdates = sqliteTable(
+  "post_updates",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    postId: integer("post_id")
+      .notNull()
+      .references(() => posts.id),
+    body: text("body").notNull().default(""),
+    // a picture, as a data URL (served by /api/updates/[id]/image)
+    image: text("image"),
+    createdAt: createdAt(),
+    updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
+  },
+  t => [index("idx_post_updates_post").on(t.postId, t.createdAt)],
+);
+
+export type PostUpdate = typeof postUpdates.$inferSelect;
+
 // ---- trip briefs (server/briefs.ts): what to do in a place, made by Claude
 // with web search. A place's guide is made once and shared by every trip
 // there; each trip adds what's on during its dates and a day-by-day plan.
