@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
@@ -377,7 +378,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
   const top = w.cheapest?.price_num;
   return (
     <div className="pgrid-wrap">
-      <div className={`pgrid${shifts.length > 7 ? " wide" : ""}`} style={{ "--n": shifts.length } as React.CSSProperties}>
+      <div className={`pgrid${shifts.length > 11 ? " swipe" : shifts.length > 7 ? " wide" : ""}`} style={{ "--n": shifts.length } as React.CSSProperties}>
         <div className="prow phead">
           <span className="pdest">leave</span>
           {shifts.map((s, i) => {
@@ -428,7 +429,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                     rel="noopener noreferrer"
                     title={`${f.dest_name} · ${wd(p.depart)} ${md(p.depart)} → ${wd(p.return)} ${md(p.return)} · ${p.price}${why}`}
                   >
-                    {Math.round(p.price_num).toLocaleString("en")}
+                    <Price n={p.price_num} />
                   </a>
                 );
               })}
@@ -437,6 +438,22 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
         })}
       </div>
     </div>
+  );
+}
+
+// "1,611", with the comma in its own span so tight phone grids can drop it
+function Price({ n }: { n: number }) {
+  const [head, ...rest] = Math.round(n).toLocaleString("en").split(",");
+  return (
+    <span>
+      {head}
+      {rest.map((r, i) => (
+        <Fragment key={i}>
+          <span className="comma">,</span>
+          {r}
+        </Fragment>
+      ))}
+    </span>
   );
 }
 

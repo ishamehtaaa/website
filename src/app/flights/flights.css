@@ -136,7 +136,12 @@
   }
 
   /* price grid: a row per place, a column per departure day (your dates outlined) */
-  .pgrid-wrap { overflow-x: auto; margin: 0 -2px; padding: 0 2px; }
+  .pgrid-wrap {
+    /* phone: nearly the card's full width, and no scroll box, so the days can
+       stick to the top of the screen while you go down the places */
+    margin: 0 -6px;
+    @media (min-width: 641px) { overflow-x: auto; margin: 0 -2px; padding: 0 2px; }
+  }
   .pgrid {
     @media (min-width: 641px) { min-width: calc(var(--n) * 40px); }
   }
@@ -168,7 +173,18 @@
       padding: 0 var(--space-3) 0 0;
     }
   }
-  .phead { border-top: 0; padding: 0 0 var(--space-1); }
+  .phead {
+    border-top: 0;
+    padding: 0 0 var(--space-1);
+    @media (max-width: 640px) {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding-top: calc(var(--safe-top) + var(--space-1));
+      background: var(--surface);
+      box-shadow: 0 1px 0 var(--line);
+    }
+  }
   .phead .pdest {
     display: none;
     font-size: var(--text-2xs);
@@ -186,11 +202,18 @@
     white-space: nowrap;
   }
   .ph .phw { font-size: 10px; color: var(--faint); }
-  /* nine or more days across a phone: a little tighter so they all fit */
+  /* nine or more days across a phone: tighter, and 1611 rather than 1,611, so
+     they all fit; type shrinks with the column on the narrowest phones */
   @media (max-width: 640px) {
+    .wide { container-type: inline-size; }
     .wide .prow { gap: 2px; }
-    .wide .pc { font-size: 11px; letter-spacing: -0.02em; }
+    .wide .pc { font-size: min(11px, calc(100cqi / var(--n) * 0.37)); letter-spacing: -0.03em; }
+    .wide .pc .comma { display: none; }
     .wide .ph .phd { font-size: 11px; }
+    /* past eleven days they can't all fit: swipe sideways, names staying put */
+    .pgrid-wrap:has(.swipe) { overflow-x: auto; }
+    .swipe { width: calc(var(--n) * 43px); }
+    .swipe .pdest { justify-self: start; position: sticky; left: 0; }
   }
   .ph .phd { font-size: var(--text-xs); color: var(--muted); font-weight: 500; }
   .ph.past { opacity: 0.45; }
