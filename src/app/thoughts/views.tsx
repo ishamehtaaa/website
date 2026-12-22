@@ -38,7 +38,10 @@ export async function PostList({ kind }: { kind: PostKind }) {
           <ul className="thought-list">
             {posts.map(post => (
               <li key={post.id}>
-                <Link href={`${path}/${post.slug}`} className={post.hasImage ? "with-picture" : undefined}>
+                <Link
+                  href={`${path}/${post.slug}`}
+                  className={[post.hasImage && "with-picture", !post.publishedAt && "draft"].filter(Boolean).join(" ") || undefined}
+                >
                   <div>
                     <h2>{post.title}</h2>
                     <PostMeta post={post} />
@@ -93,9 +96,9 @@ export const PostPage = (kind: PostKind) =>
           )}
         </TopBar>
         <main>
-          <article className="thought">
+          <article className={post.publishedAt ? "thought" : "thought draft"}>
             <h2 className="thought-title">{post.title}</h2>
-            <PostMeta post={post} draftNote="draft: only you can see this" />
+            <PostMeta post={post} draftNote="unpublished, only you can see it" />
             {post.link && (
               <p className="post-link">
                 <a href={post.link} target="_blank" rel="noopener noreferrer">

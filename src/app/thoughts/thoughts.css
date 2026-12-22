@@ -132,8 +132,6 @@
 
 /* ---- projects: how it's going, and where it lives ---- */
 .thoughts-page {
-  .chip.status-ongoing { --c: var(--accent); }
-  .chip.status-done { --c: var(--positive); }
   .post-link { font-size: var(--text-md); overflow-wrap: anywhere; }
   .post-link a { color: var(--link); }
   .post-project-fields {
@@ -188,4 +186,44 @@
     .thought-delete { margin-left: auto; }
     .thought-error { color: var(--danger); }
   }
+}
+
+/* ---- where a post is in its day: a little sun (SunMark.tsx) ---- */
+.thoughts-page {
+  .sun-mark {
+    --sun: light-dark(#e3a92b, #f0c062);
+    --sunset: light-dark(#e0683f, #f08a5d);
+    --moon: light-dark(#b9b2a0, #cfc8b6);
+    --cloud: light-dark(#ffffff, #2a2a2a);
+    width: 1.4em;
+    height: 1.4em;
+    vertical-align: -0.35em;
+    margin-right: 0.2em;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    .sm-ground { stroke: var(--faint); stroke-width: 1; }
+    .sm-sun { fill: var(--sun); }
+    .sm-glow { fill: var(--sun); fill-opacity: 0.75; }
+    .sm-ray { stroke: var(--sun); stroke-width: 1.2; }
+    .sm-moon { fill: var(--moon); }
+    .sm-star { stroke: var(--moon); stroke-width: 0.6; }
+    .sm-cut { fill: var(--bg); } /* bites out of the moon and the sunset */
+    .sm-cloud { fill: var(--cloud); stroke: var(--faint); stroke-width: 0.9; }
+    .sm-set { fill: var(--sunset); }
+    .sm-water { stroke: var(--sunset); stroke-width: 0.9; }
+    .sm-bird { stroke: var(--muted); stroke-width: 0.65; }
+  }
+  .post-stage { white-space: nowrap; }
+
+  /* a draft looks unfinished: faded, a dashed edge, the note in italics */
+  .post-unpublished { font-style: italic; }
+  .thought-list a.draft {
+    border-left: 2px dashed var(--edge);
+    padding-left: var(--space-4);
+    h2 { color: var(--muted); }
+    .thought-excerpt, .thought-thumb { opacity: 0.6; }
+  }
+  .thought.draft .thought-title { color: var(--muted); }
 }
