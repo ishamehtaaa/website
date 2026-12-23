@@ -17,6 +17,9 @@ import "./thoughts.css";
 
 type SlugProps = { params: Promise<{ slug: string }> };
 
+// projects keep every button quiet (.quiet in globals.css)
+const pageClass = (kind: PostKind) => (kind === "project" ? "thoughts-page shell quiet" : "thoughts-page shell");
+
 const empty: Record<PostKind, string> = { thought: "nothing here yet", project: "no projects up yet" };
 
 export async function PostList({ kind }: { kind: PostKind }) {
@@ -25,7 +28,7 @@ export async function PostList({ kind }: { kind: PostKind }) {
   const { path, plural } = POST_PLACES[kind];
 
   return (
-    <div className="thoughts-page shell">
+    <div className={pageClass(kind)}>
       <TopBar title={plural}>
         {owner && (
           <Link className="btn primary" href={`${path}/new`}>
@@ -87,7 +90,7 @@ export const PostPage = (kind: PostKind) =>
     const { path, plural } = POST_PLACES[kind];
 
     return (
-      <div className="thoughts-page shell">
+      <div className={pageClass(kind)}>
         <TopBar title={post.title} parent={{ href: path, label: plural }}>
           {owner && (
             <Link className="btn" href={`${path}/${post.slug}/edit`}>
@@ -122,7 +125,7 @@ export const NewPostPage = (kind: PostKind) =>
     const { path, plural } = POST_PLACES[kind];
     await requireViewer("owner", `${path}/new`);
     return (
-      <div className="thoughts-page shell">
+      <div className={pageClass(kind)}>
         <TopBar title="new" parent={{ href: path, label: plural }} />
         <main>
           <PostEditor kind={kind} />
@@ -140,7 +143,7 @@ export const EditPostPage = (kind: PostKind) =>
     if (!post) notFound();
 
     return (
-      <div className="thoughts-page shell">
+      <div className={pageClass(kind)}>
         <TopBar title="edit" parent={{ href: `${path}/${post.slug}`, label: kind }} />
         <main>
           <PostEditor key={post.updatedAt} kind={kind} post={post} />

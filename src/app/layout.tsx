@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { Critters } from "@/components/Critters";
 import { Flash } from "@/components/Flash";
 import { SideNav } from "@/components/SideNav";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <SideNav />
         <Flash />
+        <Critters />
       </body>
     </html>
   );
