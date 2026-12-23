@@ -10,9 +10,13 @@
       nested `@media (min-width: 641px)` inside the same rule. One breakpoint,
       640/641px. The scrapbook's phone layout (Scrapbook.tsx) uses the same line.
    2. Use the tokens below, not literal values. The exception is the
-      scrapbook's paper materials (notes, polaroids, link cards, the guestbook
-      notepad), which keep their own colours in both themes on purpose.
-   3. Phones:
+      scrapbook's polaroids and link cards, which keep their own colours in
+      both themes on purpose (notes and the guestbook use --paper-*).
+   3. Pages are put together from the shared pieces below, not their own:
+      .shell and TopBar (the page's one title), .column, .shead, .rows, .card,
+      .btn, .tab, .chip, .switch, .fold, .form, .label, .form-actions, .note,
+      .hint, .err. Words are lowercase, names people typed aside.
+   4. Phones:
       - form controls are never below --control-font (16px), or iOS zooms in
       - every :hover rule sits behind @media (hover: hover), since hover
         sticks after a tap; :active gives touch its pressed feedback
@@ -28,30 +32,38 @@
   color-scheme: light dark;
 
   /* surfaces */
-  --bg:       light-dark(#fbfbf9, #0f0f0f);  /* page */
-  --surface:  light-dark(#ffffff, #181818);  /* raised chrome: toolbar buttons, modals, panels, forms */
-  --field:    light-dark(#ffffff, #0f0f0f);  /* input backgrounds */
-  --hover:    light-dark(#f3f1ec, #161616);  /* subtle hover wash */
-  --active:   light-dark(#efe9da, #1c1813);  /* selected / open / active wash (faintly warm) */
+  --bg:       light-dark(#fafbfc, #0e1012);  /* page */
+  --surface:  light-dark(#ffffff, #171a1d);  /* raised chrome: toolbar buttons, modals, panels, forms */
+  --field:    light-dark(#ffffff, #0e1012);  /* input backgrounds */
+  --hover:    light-dark(#eff3f5, #1a1e21);  /* subtle hover wash */
+  --active:   light-dark(#e2eff5, #14242d);  /* selected / open / active wash (faintly blue) */
 
   /* text */
-  --fg:       light-dark(#1c1c1a, #e6e6e6);  /* primary */
+  --fg:       light-dark(#1a1d1f, #e4e7e9);  /* primary */
   --strong:   light-dark(#000000, #ffffff);  /* emphasised / hovered */
-  --muted:    light-dark(#6f6d68, #8a8a8a);  /* secondary, labels */
-  --faint:    light-dark(#9a978f, #6a6a6a);  /* hints */
+  --muted:    light-dark(#62696e, #90989d);  /* secondary, labels */
+  --faint:    light-dark(#8b9398, #6d757a);  /* hints */
 
   /* lines */
-  --line:     light-dark(#ebe9e4, #1f1f1f);  /* hairline dividers */
-  --edge:     light-dark(#d8d5cf, #333333);  /* borders, boxes */
+  --line:     light-dark(#e5eaed, #20252a);  /* hairline dividers */
+  --edge:     light-dark(#cfd7dc, #343b41);  /* borders, boxes */
 
-  /* accents (the light gold is darker so it reads on a light page) */
-  --accent:        light-dark(#a87a18, #e9c27a);  /* gold highlight */
-  --accent-hover:  light-dark(#c08f22, #ffd574);  /* brighter gold for hover on fills */
-  --accent-ink:    light-dark(#ffffff, #1a1a1a);  /* text/icon sitting on an accent fill */
+  /* accents (the light blue is darker so it reads on a light page) */
+  --accent:        light-dark(#1f7499, #7fc3e0);  /* lagoon blue: focus, selected, highlights */
+  --accent-ink:    light-dark(#ffffff, #0f1a20);  /* text/icon sitting on an accent fill */
   --love:          light-dark(#c0506a, #d98c8c);  /* the ♥ score */
   --link:          light-dark(#2563c9, #8fc7ff);  /* inline links in content */
   --danger:        light-dark(#c0392b, #e07a6b);  /* armed delete */
   --positive:      light-dark(#4a7a35, #7faf5f);  /* mark-as-read */
+  --warn:          light-dark(#b0601c, #eba56a);  /* worth a look, not broken */
+
+  /* paper: the guestbook and the scrapbook's notes. The same in both themes */
+  --paper:       #f1f8fb;
+  --paper-head:  #b9deee;  /* the guestbook's top strip */
+  --paper-ink:   #1f3340;
+  --paper-muted: #46616f;
+  --paper-line:  #bfd6e1;
+  --paper-focus: #2a7da3;
 
   /* effects */
   --shadow:   light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.45));
@@ -109,6 +121,7 @@
 
   /* ---- layout ---- */
   --page-w: 960px;  /* the content column on every page */
+  --column: 680px;  /* reading and forms (.column) */
 
   /* ---- safe areas (0 on rectangular screens; real on notched phones) ---- */
   --safe-top:    env(safe-area-inset-top, 0px);
@@ -198,14 +211,23 @@ button:disabled { opacity: 0.6; }
   line-height: 1.2;
   color: var(--strong);
 }
+/* a long title wraps beside the menu button instead of dropping below it */
+.topbar .title { flex: 1 1 0; min-width: min-content; overflow-wrap: break-word; }
 /* "utils / speed": the parent is a quiet link */
 .title .crumb { color: var(--muted); font-weight: 400; text-decoration: none; }
 @media (hover: hover) {
   .title .crumb:hover { color: var(--strong); }
 }
 .sub { color: var(--muted); margin-top: var(--space-1); }
-/* a line of plain muted text: an error, an empty state */
+/* a line of plain muted text: an empty state, a page that can't load */
 .note { color: var(--muted); }
+/* small print under a field or a section */
+.hint { color: var(--faint); font-size: var(--text-xs); }
+/* something went wrong with what you just did */
+.err { color: var(--danger); font-size: var(--text-sm); }
+/* text you read and forms you fill in: a narrower column, lined up with the
+   title rather than centred */
+.column { max-width: var(--column); }
 
 /* a section heading with a faint count */
 .shead {
@@ -412,9 +434,9 @@ dialog.sidenav::backdrop {
    --lift adds a shadow under a board that floats over the page. ---- */
 @property --glint { syntax: "<percentage>"; inherits: false; initial-value: 130%; }
 .btn.primary, .btn.good {
-  --deck: #fde7a6;
-  --rail: #ecc86a;
-  --ink: #7a5212;
+  --deck: #bfe3f2;
+  --rail: #86bfd8;
+  --ink: #174d68;
   color: var(--ink);
   font-weight: 500;
   text-transform: lowercase;
@@ -491,10 +513,10 @@ dialog.sidenav::backdrop {
 /* a status: a little sun through its day and a plain word (Sun.tsx) */
 .status { white-space: nowrap; }
 .sun {
-  --sun: light-dark(#e3a92b, #f0c062);
+  --sun: light-dark(#ec9549, #f4b17c);
   --sunset: light-dark(#e0683f, #f08a5d);
-  --moon: light-dark(#b9b2a0, #cfc8b6);
-  --cloud: light-dark(#ffffff, #2a2a2a);
+  --moon: light-dark(#a3b0b8, #c3ced5);
+  --cloud: light-dark(#ffffff, #2a3035);
   --rain: light-dark(#5b8fd6, #8fc7ff);
   width: 1.4em;
   height: 1.4em;
@@ -540,8 +562,92 @@ dialog.sidenav::backdrop {
 @media (hover: hover) {
   .tab:hover { color: var(--strong); }
 }
-.tab.active { color: var(--strong); background: var(--hover); }
+.tab.active { color: var(--strong); background: var(--active); }
 .tab .cnt { color: var(--faint); font-size: var(--text-xs); margin-left: 2px; }
+
+/* ---- a choice you turn on and off (an interest, a category). A <button>
+   with aria-pressed, a link with aria-current, or a <label class="chip"> around
+   a hidden radio or checkbox. ---- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  padding: 9px 14px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  @media (min-width: 641px) { padding: 5px 11px; }
+  &:is([aria-pressed="true"], [aria-current="page"], :has(input:checked)) {
+    color: var(--strong);
+    background: var(--active);
+    border-color: var(--accent);
+  }
+  &:is(:disabled, :has(input:disabled)) { opacity: 1; cursor: default; }
+  @media (hover: hover) {
+    &:not(:disabled):hover { color: var(--strong); }
+  }
+}
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ---- one of two or three: a joined row, the current one filled. Holds
+   <button aria-pressed> or <label> around a hidden radio. ---- */
+.switch {
+  display: flex;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  > * {
+    flex: 1;
+    margin: 0;
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: 1.2;
+    text-align: center;
+    color: var(--muted);
+    background: none;
+    border: none;
+    padding: 12px var(--space-3);
+    cursor: pointer;
+    @media (min-width: 641px) { padding: 8px var(--space-3); }
+  }
+  > * + * { border-left: 1px solid var(--edge); }
+  > :is([aria-pressed="true"], :has(input:checked)) { color: var(--strong); background: var(--active); font-weight: 500; }
+  @media (hover: hover) {
+    > :not(:disabled):hover { color: var(--strong); }
+  }
+}
+
+/* the real radio or checkbox inside a chip or a switch: there for keyboards
+   and screen readers, not for eyes */
+:is(.chip, .switch label) { position: relative; }
+:is(.chip, .switch label) input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+:is(.chip, .tab, .switch > button):focus-visible,
+:is(.chip, .switch label):has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---- a section that folds: <details class="fold">. The same small arrow
+   everywhere; put .shead on the summary when it's a whole section. ---- */
+.fold > summary {
+  width: fit-content;
+  max-width: 100%;
+  list-style: none;
+  cursor: pointer;
+  &::-webkit-details-marker { display: none; }
+  &:not(.shead) { color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
+  &::before { content: "▸"; flex: none; margin-right: var(--space-2); color: var(--faint); font-size: var(--text-xs); }
+  &.shead::before { margin-right: 0; }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+  @media (hover: hover) {
+    &:hover { color: var(--strong); }
+  }
+}
+.fold[open] > summary::before { content: "▾"; }
 
 /* a raised panel */
 .card {
@@ -552,8 +658,12 @@ dialog.sidenav::backdrop {
 
 /* ---- a list that opens in place (the bookshelf, flight settings' trips):
    each .entry is a .row button (title, a quiet line, an excerpt) that opens
-   to its panel or form below it ---- */
+   to its panel or form below it, or links to its own page (thoughts,
+   recipes) ---- */
 .rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   .entry { border-bottom: 1px solid var(--line); }
   .entry .row {
     width: 100%;
@@ -567,7 +677,9 @@ dialog.sidenav::backdrop {
     border-radius: 0;
     padding: var(--space-4) 0;
     cursor: pointer;
+    text-decoration: none; /* a row can be a link to its own page */
   }
+  .entry .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
   .entry .row:active { transform: none; }
   .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); overflow-wrap: anywhere; }
   @media (hover: hover) {
@@ -632,6 +744,21 @@ dialog.sidenav::backdrop {
 .input:focus, .form :where(input, textarea, select):focus { outline: none; border-color: var(--accent); }
 .form :where(textarea) { resize: vertical; line-height: 1.5; }
 .label { display: block; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-1); }
+
+/* a form's buttons: save first, then cancel; a delete (.del) sits apart */
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.form-actions .del { margin-left: auto; }
+/* a long form on a phone: save stays in reach while it scrolls */
+.form-actions.stick {
+  @media (max-width: 640px) {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--bg);
+    padding: var(--space-2) 0 calc(var(--space-2) + var(--safe-bottom));
+    .primary { flex: 1; }
+  }
+}
 
 /* a checkbox and its words: <label class="check"><input type="checkbox"> … */
 .check { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }

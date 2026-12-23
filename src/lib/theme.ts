@@ -10,7 +10,7 @@ export type Theme = "auto" | "light" | "dark";
 export const THEMES: Theme[] = ["auto", "light", "dark"];
 
 // the browser bar's colour, the same as --bg
-export const THEME_COLOR = { light: "#fbfbf9", dark: "#0f0f0f" } as const;
+export const THEME_COLOR = { light: "#fafbfc", dark: "#0e1012" } as const;
 
 const COOKIE = "theme";
 
