@@ -189,14 +189,16 @@ export function Money({ initial }: { initial: MoneyState }) {
           </>
         }
       >
-        <Field label={`send this to ${f.name}: what they owe you and for what (and what they've paid back)`}>
-          <input readOnly value={url} onFocus={e => e.currentTarget.select()} />
-        </Field>
-        <p className="mn-report-open">
-          <a className="textlink" href={url} target="_blank" rel="noreferrer">
-            see what they'll see
-          </a>
-        </p>
+        <div className="mn-form">
+          <Field label={`send this to ${f.name}: what they owe you and for what (and what they've paid back)`}>
+            <input readOnly value={url} onFocus={e => e.currentTarget.select()} />
+          </Field>
+          <p className="note">
+            <a className="textlink" href={url} target="_blank" rel="noreferrer">
+              see what they'll see
+            </a>
+          </p>
+        </div>
       </Modal>
     ));
 
@@ -223,8 +225,8 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   async function removeFriend(f: MoneyFriend) {
     const o = owed.get(f.id);
-    const warn = !o?.cents ? "" : o.cents > 0 ? ` They still owe you ${formatMoney(o.cents)}.` : ` You still owe them ${formatMoney(-o.cents)}.`;
-    if (!(await confirm(`Remove ${f.name} and everything split with them?${warn}`))) return;
+    const warn = !o?.cents ? "" : o.cents > 0 ? ` they still owe you ${formatMoney(o.cents)}.` : ` you still owe them ${formatMoney(-o.cents)}.`;
+    if (!(await confirm(`remove ${f.name} and everything split with them?${warn}`))) return;
     await attempt("couldn't remove them", async () => {
       setState(await api<MoneyState>(`/api/money/friends/${f.id}`, { method: "DELETE" }));
       setFriendId(null);
@@ -235,7 +237,7 @@ export function Money({ initial }: { initial: MoneyState }) {
     const txs = inDocument.get(id) ?? [];
     const shared = txs.filter(tx => sharesOf.has(tx.id)).length;
     const warn = shared ? ` ${shared} of them ${shared === 1 ? "is" : "are"} split with friends.` : "";
-    if (!(await confirm(`Remove “${name}” and its ${plural(txs.length, "transaction")}?${warn}`))) return;
+    if (!(await confirm(`remove “${name}” and its ${plural(txs.length, "transaction")}?${warn}`))) return;
     await attempt("couldn't remove that", async () => setState(await api<MoneyState>(`/api/money/documents/${id}`, { method: "DELETE" })));
   }
 
@@ -253,7 +255,7 @@ export function Money({ initial }: { initial: MoneyState }) {
     });
 
   async function removeExpense(tx: MoneyTransaction) {
-    if (!(await confirm(`Remove “${tx.description}”${sharesOf.has(tx.id) ? " and what's split on it" : ""}?`))) return;
+    if (!(await confirm(`remove “${tx.description}”${sharesOf.has(tx.id) ? " and what's split on it" : ""}?`))) return;
     await attempt("couldn't remove that", async () => {
       setState(await api<MoneyState>(`/api/money/transactions/${tx.id}`, { method: "DELETE" }));
       setOpen(null);
@@ -288,12 +290,10 @@ export function Money({ initial }: { initial: MoneyState }) {
       </TopBar>
 
       {!transactions.length ? (
-        <div className="card mn-empty">
-          <p>Add a bank or credit card statement to start (a CSV export), or an expense by hand.</p>
-          <p className="note">
-            Then tap anything you split with someone to say who owes you what. It stays here, just for you.
-          </p>
-        </div>
+        <p className="note column">
+          add a bank or credit card statement to start (a CSV export), or an expense by hand. then tap anything you split with
+          someone to say who owes you what. it stays here, just for you.
+        </p>
       ) : (
         <>
           <section className="mn-friends" aria-label="friends">
@@ -303,7 +303,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                 <button
                   key={f.id}
                   type="button"
-                  className={`mn-friend${friendId === f.id ? " active" : ""}`}
+                  className="chip mn-friend"
                   aria-pressed={friendId === f.id}
                   onClick={() => setFriendId(id => (id === f.id ? null : f.id))}
                 >
@@ -314,7 +314,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                 </button>
               );
             })}
-            {!friends.length && <p className="note">No friends yet: add them when you split something.</p>}
+            {!friends.length && <p className="note">no friends yet: add them when you split something.</p>}
           </section>
 
           {picked && (
@@ -369,7 +369,7 @@ export function Money({ initial }: { initial: MoneyState }) {
             />
           </div>
 
-          {!list.length && <p className="note">Nothing matches.</p>}
+          {!list.length && <p className="note">nothing matches.</p>}
           {months.map(({ ym, txs }) => {
             const tot = monthTotals.get(ym);
             return (
@@ -465,7 +465,7 @@ export function Money({ initial }: { initial: MoneyState }) {
               })}
             </ul>
           ) : (
-            <p className="note">No statements left.</p>
+            <p className="note">no statements left.</p>
           )}
         </Modal>
       )}
@@ -506,7 +506,7 @@ export function Money({ initial }: { initial: MoneyState }) {
               total: Math.abs(paid.reduce((n, s) => n + s.amount, 0)),
               toThem: sharing.amount > 0,
               onUnlink: async () => {
-                if (await confirm(`Unlink this transfer? The ${paid.length === 1 ? "thing" : "things"} it settled will be open again.`, "unlink")) {
+                if (await confirm(`unlink this transfer? the ${paid.length === 1 ? "thing" : "things"} it settled will be open again.`, "unlink")) {
                   unlink(sharing);
                 }
               },

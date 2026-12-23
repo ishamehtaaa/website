@@ -47,17 +47,17 @@ function verdictFrom(r: Detection, flagged: string): Verdict {
   const bits = [];
   if (r.atThisLevel) {
     bits.push(
-      `On the benchmark, scores this high caught ${pct(r.atThisLevel.caughtAI)}% of AI text while false-flagging ${pct(r.atThisLevel.falseFlaggedHuman)}% of human text.`,
+      `on the benchmark, scores this high caught ${pct(r.atThisLevel.caughtAI)}% of AI text while false-flagging ${pct(r.atThisLevel.falseFlaggedHuman)}% of human text.`,
     );
   }
   bits.push(flagged);
-  if (r.shortText) bits.push("Short text, so low confidence.");
+  if (r.shortText) bits.push("short text, so low confidence.");
   return {
     tier,
     badge: `${pct(r.pAI)}%`,
     label: r.verdict,
     desc: bits.join(" "),
-    foot: `p(AI) ${r.pAI} · ${bench}. Not proof of authorship: a triage signal. Judge content against sources and history.`,
+    foot: `p(AI) ${r.pAI} · ${bench}. not proof of authorship: a triage signal. judge content against sources and history.`,
   };
 }
 
@@ -68,7 +68,7 @@ const offline = (flagged: string, why: string): Verdict => ({
   tier: "none",
   badge: "?",
   label: "no verdict",
-  desc: `This draft hasn't been scored. The highlighting only marks stance phrasing (${flagged}); AI text often has none, so an empty scan says nothing about who wrote it.`,
+  desc: `this draft hasn't been scored. the highlighting only marks stance phrasing (${flagged}); AI text often has none, so an empty scan says nothing about who wrote it.`,
   foot: why,
 });
 
@@ -96,6 +96,7 @@ export function Wiki() {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [rewrite, setRewrite] = useState("");
   const [status, setStatus] = useState("");
+  const [failed, setFailed] = useState(false);
   const [done, setDone] = useState(false);
   const [copied, setCopied] = useState(false);
   // Each analysis and each rewrite gets a number; anything answering for an
@@ -142,6 +143,7 @@ export function Wiki() {
     rewriting.current = controller;
     setRewrite("");
     setStatus("rewriting…");
+    setFailed(false);
     try {
       const res = await fetch("/api/wiki/rewrite", {
         method: "POST",
@@ -178,6 +180,7 @@ export function Wiki() {
       }
     } catch (err) {
       if (id !== run.current) return;
+      setFailed(true);
       setStatus(err instanceof Error && err.message ? `the rewrite failed: ${err.message}` : "the rewrite failed");
     }
   }
@@ -207,30 +210,35 @@ export function Wiki() {
     <main className="wiki">
       {stage === "edit" && (
         <form
-          className="form wiki-paste"
+          className="form column wiki-stack"
           onSubmit={e => {
             e.preventDefault();
             analyze();
           }}
           onKeyDown={submitOnModEnter}
         >
-          <textarea
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            rows={14}
-            placeholder="paste an AI-written Wikipedia draft…"
-            aria-label="draft"
-            autoFocus
-          />
+          <div>
+            <label className="label" htmlFor="draft">
+              draft
+            </label>
+            <textarea
+              id="draft"
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              rows={14}
+              placeholder="paste an AI-written Wikipedia draft…"
+              autoFocus
+            />
+          </div>
           <div className="legend">
-            <span>highlights</span>
+            <span className="hint">highlights</span>
             {STANCE.map(c => (
               <span key={c.key} className={`dot cat-${c.key}`}>
                 {label(c.key)}
               </span>
             ))}
           </div>
-          <div className="wiki-actions">
+          <div className="form-actions">
             <button type="submit" className="btn primary" disabled={!input.trim()}>
               analyze
             </button>
@@ -249,26 +257,26 @@ export function Wiki() {
       )}
 
       {stage === "review" && (
-        <div className="wiki-review">
+        <div className="column wiki-stack">
           <section className={`verdict tier-${verdict?.tier ?? "none"}`} aria-live="polite">
             <div className="badge">{verdict?.badge ?? "…"}</div>
             <div>
               <h2>{verdict?.label ?? "scoring…"}</h2>
-              <p>{verdict?.desc ?? "Running the AI detector on this draft."}</p>
+              <p>{verdict?.desc ?? "running the AI detector on this draft."}</p>
             </div>
           </section>
           {counts.length > 0 && (
-            <div className="counts">
+            <div className="legend">
               {counts.map(c => (
-                <span key={c.key} className={`tag dot cat-${c.key}`}>
+                <span key={c.key} className={`dot cat-${c.key}`}>
                   {label(c.key)} <b>{c.n}</b>
                 </span>
               ))}
             </div>
           )}
           <Flagged text={source} matches={matches} />
-          {verdict?.foot && <p className="foot">{verdict.foot}</p>}
-          <div className="wiki-actions">
+          {verdict?.foot && <p className="hint">{verdict.foot}</p>}
+          <div className="form-actions">
             <button type="button" className="btn primary" onClick={startRewrite}>
               {rewriteLabel}
             </button>
@@ -283,8 +291,11 @@ export function Wiki() {
       )}
 
       {stage === "clean" && (
-        <div className="wiki-clean">
-          <div className="wiki-actions">
+        <div className="wiki-stack">
+          <div className="form-actions">
+            <button type="button" className="btn primary" disabled={!done} onClick={copy}>
+              {copied ? "copied ✓" : "copy"}
+            </button>
             <button
               type="button"
               className="btn"
@@ -295,16 +306,15 @@ export function Wiki() {
             >
               ← back
             </button>
-            <span className="status" aria-live="polite">
+            <span className={failed ? "err" : "note"} aria-live="polite">
               {status}
             </span>
-            <button type="button" className="btn primary copy" disabled={!done} onClick={copy}>
-              {copied ? "copied ✓" : "copy"}
-            </button>
           </div>
           <div className="split">
             <section>
-              <h2 className="shead">source · flagged</h2>
+              <h2 className="shead">
+                source <span>flagged</span>
+              </h2>
               <Flagged text={source} matches={matches} />
             </section>
             <section>

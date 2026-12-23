@@ -6,7 +6,7 @@ import "./record.css";
 export function StatementRecord({ fields }: { fields: [string, string][] | null | undefined }) {
   if (!fields?.length) return null;
   return (
-    <details className="stmt-record">
+    <details className="fold stmt-record">
       <summary>statement record</summary>
       <dl>
         {fields.map(([k, v], i) => (

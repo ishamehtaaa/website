@@ -1,61 +1,38 @@
+/* thoughts and projects: posts to read, and the forms that write them. The
+   list (.rows), reading column, switch, tabs and form pieces are the shared
+   ones in globals.css. */
+
 .thoughts-page {
-  main { padding-bottom: var(--space-12); }
+  /* room under the last entry for the phone's write button */
+  main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
 
-  .thought-meta { color: var(--muted); font-size: var(--text-sm); }
-  .thought-empty { color: var(--muted); }
+  /* when it went up, and how a project is going */
+  .post-meta { color: var(--muted); font-size: var(--text-sm); }
+  .post-meta .textlink { margin-left: var(--space-2); }
+  time { white-space: nowrap; }
 
-  /* ---- the list ---- */
-  .thought-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-2);
-
-    a {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--space-4);
-      align-items: start;
-      padding: var(--space-4) 0;
-      border-bottom: 1px solid var(--line);
-      color: inherit;
-      text-decoration: none;
-
-      > div { display: grid; gap: var(--space-1); min-width: 0; }
-    }
-    a.with-picture { grid-template-columns: 1fr auto; }
-    .thought-thumb {
-      width: 96px;
-      height: 96px;
-      object-fit: cover;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--line);
-    }
-    h2 { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; }
-    .thought-excerpt { color: var(--muted); }
-    @media (hover: hover) {
-      a:hover h2 { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
-    }
+  /* ---- the list: an entry can have its picture beside it ---- */
+  .post-words { display: grid; gap: var(--space-1); min-width: 0; }
+  .rows .row.with-picture { grid-template-columns: 1fr auto; gap: var(--space-4); align-items: start; }
+  .thought-thumb {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
   }
 
-  /* ---- one thought: a narrower column for reading ---- */
-  .thought {
-    max-width: 680px;
-    margin: 0 auto;
-    display: grid;
-    gap: var(--space-2);
-  }
+  /* ---- one thought ---- */
+  .post-link { margin-top: var(--space-2); overflow-wrap: anywhere; }
+  .post-link a { color: var(--link); }
   .thought-picture {
     display: block;
     width: 100%;
-    max-height: 70vh;
+    max-height: 70svh;
     object-fit: contain;
     margin-top: var(--space-4);
     border-radius: var(--radius-md);
   }
-  .thought-title { font-size: clamp(28px, 5vw, 40px); letter-spacing: -0.035em; line-height: 1.15; }
-
   .thought-body {
     margin-top: var(--space-4);
     font-size: var(--text-lg);
@@ -63,10 +40,11 @@
     overflow-wrap: anywhere;
 
     > * + * { margin-top: 1em; }
-    h2, h3, h4 { line-height: 1.3; margin-top: 1.6em; }
-    h2 { font-size: 1.4em; }
-    h3 { font-size: 1.2em; }
-    h4 { font-size: 1em; }
+    h2, h3, h4 { font-weight: 600; line-height: 1.3; color: var(--strong); }
+    * + :is(h2, h3, h4) { margin-top: 1.6em; }
+    h2 { font-size: var(--text-xl); letter-spacing: -0.01em; }
+    h3 { font-size: var(--text-lg); }
+    h4 { font-size: var(--text-md); }
     a { color: var(--link); }
     ul, ol { padding-left: 1.4em; }
     li + li { margin-top: 0.3em; }
@@ -74,15 +52,15 @@
       margin-left: 0;
       margin-right: 0;
       padding-left: var(--space-4);
-      border-left: 3px solid var(--edge);
+      border-left: 2px solid var(--edge);
       color: var(--muted);
     }
     code {
-      font-size: 0.88em;
+      font-size: var(--text-base);
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-sm);
-      padding: 1px 4px;
+      padding: 1px var(--space-1);
     }
     pre {
       overflow-x: auto;
@@ -99,12 +77,10 @@
 
   /* ---- writing ---- */
   .thought-editor {
-    max-width: 680px;
-    margin: 0 auto;
     display: grid;
     gap: var(--space-4);
 
-    textarea { margin-top: var(--space-2); min-height: 320px; font-size: var(--control-font); }
+    textarea { margin-top: var(--space-2); min-height: 320px; }
     .thought-preview {
       margin-top: var(--space-2);
       min-height: 320px;
@@ -112,10 +88,10 @@
       border: 1px dashed var(--edge);
       border-radius: var(--radius-md);
     }
+    .thought-body + .hint, textarea + .hint { margin-top: var(--space-2); }
     .thought-picture-field { display: grid; gap: var(--space-2); }
-    .thought-picture-field .thought-picture { margin-top: 0; max-height: 50vh; }
-    .thought-picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-    .thought-picture-hint { color: var(--faint); font-size: var(--text-xs); }
+    .thought-picture { margin-top: 0; max-height: 50svh; }
+    .thought-picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
     .thought-slug {
       display: flex;
       align-items: center;
@@ -123,38 +99,28 @@
       color: var(--muted);
       font-size: var(--text-sm);
     }
-    .thought-hint { margin-top: var(--space-2); color: var(--faint); font-size: var(--text-xs); }
-    .thought-error { color: var(--danger); }
-    .thought-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-    .thought-delete { margin-left: auto; }
+    .post-project-fields {
+      display: grid;
+      gap: var(--space-4) var(--space-5);
+      @media (min-width: 641px) { grid-template-columns: minmax(140px, auto) 1fr; }
+    }
   }
-}
 
-/* ---- projects: how it's going, and where it lives ---- */
-.thoughts-page {
-  .post-link { font-size: var(--text-md); overflow-wrap: anywhere; }
-  .post-link a { color: var(--link); }
-  .post-project-fields {
-    display: grid;
-    grid-template-columns: minmax(140px, auto) 1fr;
-    gap: var(--space-3);
-  }
-  @media (max-width: 520px) {
-    .post-project-fields { grid-template-columns: 1fr; }
-  }
-}
-
-/* ---- a project's updates, newest first ---- */
-.thoughts-page {
+  /* ---- a project's updates, newest first ---- */
   .project-updates {
     margin-top: var(--space-12);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--line);
     display: grid;
     gap: var(--space-6);
   }
-  .project-updates-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-  .project-updates-head h3 { font-size: var(--text-xl); font-weight: 600; }
+  .project-updates-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--line);
+    .shead { padding-bottom: 0; }
+  }
   .update-list {
     list-style: none;
     margin: 0;
@@ -162,41 +128,22 @@
     display: grid;
     gap: var(--space-8);
 
-    > li { display: grid; gap: var(--space-1); padding-left: var(--space-4); border-left: 2px solid var(--line); }
     .thought-body { margin-top: var(--space-1); }
-  }
-  .thought-meta .link-btn {
-    margin-left: var(--space-2);
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    color: var(--muted);
-    text-decoration: underline;
-    text-decoration-color: var(--edge);
-    cursor: pointer;
   }
   .update-form {
     display: grid;
     gap: var(--space-3);
 
-    textarea { font-size: var(--control-font); }
-    .thought-picture { margin-top: 0; max-height: 40vh; }
-    .thought-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-    .thought-delete { margin-left: auto; }
-    .thought-error { color: var(--danger); }
+    .thought-picture { margin-top: 0; max-height: 40svh; }
   }
-}
 
-/* ---- drafts ---- */
-.thoughts-page {
-  /* a draft looks unfinished: faded, a dashed edge, the note in italics */
+  /* ---- drafts look unfinished: faded, a dashed edge, the note in italics ---- */
   .post-unpublished { font-style: italic; }
-  .thought-list a.draft {
+  .rows .entry.draft .row {
     border-left: 2px dashed var(--edge);
     padding-left: var(--space-4);
-    h2 { color: var(--muted); }
-    .thought-excerpt, .thought-thumb { opacity: 0.6; }
+    .r-title { color: var(--muted); }
+    .r-excerpt, .thought-thumb { opacity: 0.6; }
   }
-  .thought.draft .thought-title { color: var(--muted); }
+  &.draft .topbar .title { color: var(--muted); }
 }

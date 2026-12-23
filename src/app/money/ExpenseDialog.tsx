@@ -83,7 +83,7 @@ export function ExpenseDialog({
         </>
       }
     >
-      <div className="mn-upload">
+      <div className="mn-form">
         <Field label="what">
           <input value={description} onChange={e => setDescription(e.target.value)} maxLength={300} placeholder="dinner at Ten Foot Henry" />
         </Field>
@@ -109,9 +109,9 @@ export function ExpenseDialog({
         <Field label="when">
           <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
         </Field>
-        {theyPaid && <p className="note">Only your share counts as your spending.</p>}
-        {reopens && <p className="note">This is settled; changing who paid or how much opens it again.</p>}
-        {error && <p className="mn-error">{error}</p>}
+        {theyPaid && <p className="note">only your share counts as your spending.</p>}
+        {reopens && <p className="note">this is settled; changing who paid or how much opens it again.</p>}
+        {error && <p className="err">{error}</p>}
       </div>
     </Modal>
   );

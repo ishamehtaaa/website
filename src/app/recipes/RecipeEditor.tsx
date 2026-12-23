@@ -23,7 +23,6 @@ function toRow(line: Recipe["lines"][number]): Row {
   };
 }
 
-const rowLabels = { heading: "Heading", subheading: "Subheading", step: "Step", ingredient: "Ingredient" };
 const unitLabels: Record<string, string> = { g: "g · grams", kg: "kg · kilograms", ml: "mL · milliliters", l: "L · liters", tsp: "tsp · teaspoons", tbsp: "tbsp · tablespoons", oz: "oz · ounces", lb: "lb · pounds" };
 
 function sectionLabel(row: Row | undefined) {
@@ -112,34 +111,39 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
       router.refresh();
     } catch (err) {
       setSaving(false);
-      setError(errorMessage(err, "Couldn’t save the recipe."));
+      setError(errorMessage(err, "couldn’t save the recipe."));
     }
   }
 
   return (
-    <form onSubmit={save} className="recipe-edit-form">
-      <fieldset disabled={saving}>
+    <form onSubmit={save} className="form">
+      <fieldset disabled={saving} className="recipe-fields">
         <div className="recipe-edit-summary">
-          <label>Recipe name
+          <label>
+            <span className="label">recipe name</span>
             <input value={title} onChange={event => setTitle(event.target.value)} required maxLength={180} />
           </label>
-          <label>Base servings
-            <input type="number" min={1} max={999} step={1} value={servings} placeholder="Unknown"
+          <label>
+            <span className="label">base servings</span>
+            <input type="number" min={1} max={999} step={1} value={servings} placeholder="unknown"
               onChange={event => setServings(event.target.value)} />
           </label>
         </div>
         {showDetails && (
           <div className="recipe-edit-details">
-            <label>Source URL
+            <label>
+              <span className="label">source url</span>
               <input type="url" value={sourceUrl} maxLength={2048} placeholder="https://"
                 onChange={event => setSourceUrl(event.target.value)} />
             </label>
-            <label>Author
+            <label>
+              <span className="label">author</span>
               <input value={author} maxLength={160} onChange={event => setAuthor(event.target.value)} />
             </label>
             <div className="recipe-edit-times">
               {recipeTimeFields.map(({ key, label }) => (
-                <label key={key}>{label} (min)
+                <label key={key}>
+                  <span className="label">{label.toLowerCase()} (min)</span>
                   <input type="number" min={1} max={10_080} step={1} value={times[key]}
                     onChange={event => setTimes(previous => ({ ...previous, [key]: event.target.value }))} />
                 </label>
@@ -153,43 +157,48 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
         <ol className="recipe-edit-rows">
           {rows.map((row, index) => {
             const section = sectionLabel(row);
-            if (section) return <li className="recipe-edit-section" key={row.id}><h2>{section}</h2></li>;
+            if (section) return <li className="recipe-edit-section" key={row.id}><h2 className="shead">{section.toLowerCase()}</h2></li>;
             return (
               <li key={row.id} id={`recipe-row-${row.id}`}>
-                <div className="recipe-edit-row-header">
-                  <span>{rowLabels[row.kind]}</span>
-                  <div className="recipe-edit-actions">
-                    <button type="button" className="btn" aria-label={`Move row ${index + 1} up`} disabled={index === 0 || !!sectionLabel(rows[index - 1])}
+                <div className="recipe-edit-head">
+                  <span>{row.kind}</span>
+                  <div className="recipe-edit-buttons">
+                    <button type="button" className="btn" aria-label={`move row ${index + 1} up`} disabled={index === 0 || !!sectionLabel(rows[index - 1])}
                       onClick={() => move(index, -1)}>↑</button>
-                    <button type="button" className="btn" aria-label={`Move row ${index + 1} down`} disabled={index === rows.length - 1 || !!sectionLabel(rows[index + 1])}
+                    <button type="button" className="btn" aria-label={`move row ${index + 1} down`} disabled={index === rows.length - 1 || !!sectionLabel(rows[index + 1])}
                       onClick={() => move(index, 1)}>↓</button>
-                    <button type="button" className="btn" aria-label={`Remove row ${index + 1}`}
-                      onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}>Remove</button>
+                    <button type="button" className="btn" aria-label={`remove row ${index + 1}`}
+                      onClick={() => setRows(previous => previous.filter(item => item.id !== row.id))}>remove</button>
                   </div>
                 </div>
                 {row.kind === "ingredient" ? (
                   <div className="recipe-edit-ingredient">
-                    <label>Ingredient name
+                    <label>
+                      <span className="label">ingredient name</span>
                       <input list="canonical-ingredients" value={row.name} placeholder="e.g. olive oil" maxLength={120}
                         onChange={event => updateRow({ ...row, name: event.target.value })} />
                     </label>
-                    <label>Amount
+                    <label>
+                      <span className="label">amount</span>
                       <input value={row.quantity} placeholder="e.g. 1½ or 2–3" maxLength={60}
                         onChange={event => updateRow({ ...row, quantity: event.target.value })} />
                     </label>
-                    <label>Unit
+                    <label>
+                      <span className="label">unit</span>
                       <select value={row.unit} onChange={event => updateRow({ ...row, unit: event.target.value })}>
-                        <option value="">None</option>
+                        <option value="">none</option>
                         {recipeUnits.map(unit => <option key={unit} value={unit}>{unitLabels[unit] ?? unit}</option>)}
                       </select>
                     </label>
-                    <label className="recipe-edit-description">Cooking description
+                    <label className="recipe-edit-description">
+                      <span className="label">cooking description</span>
                       <input value={row.description} placeholder="e.g. olive oil, for roasting" maxLength={600}
                         onChange={event => updateRow({ ...row, description: event.target.value })} />
                     </label>
                   </div>
                 ) : (
-                  <label>{row.kind === "step" ? "Directions" : "Heading text"}
+                  <label>
+                    <span className="label">{row.kind === "step" ? "directions" : "heading text"}</span>
                     {row.kind === "step"
                       ? <textarea value={row.text} required maxLength={2000} rows={2}
                           onChange={event => updateRow({ ...row, text: event.target.value })} />
@@ -201,20 +210,21 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
             );
           })}
         </ol>
-        <div className="recipe-edit-actions">
-          <button type="button" className="btn" onClick={() => add("ingredient")}>Add ingredient</button>
-          <button type="button" className="btn" onClick={() => add("step")}>Add step</button>
-          <button type="button" className="btn" onClick={() => add("subheading")}>Add heading</button>
+        <div className="recipe-edit-buttons">
+          <button type="button" className="btn" onClick={() => add("ingredient")}>add ingredient</button>
+          <button type="button" className="btn" onClick={() => add("step")}>add step</button>
+          <button type="button" className="btn" onClick={() => add("subheading")}>add heading</button>
         </div>
         {showDetails && (
-          <label className="recipe-edit-notes">Notes
+          <label>
+            <span className="label">notes</span>
             <textarea value={notes} maxLength={4000} rows={3} onChange={event => setNotes(event.target.value)} />
           </label>
         )}
-        <div className="recipe-edit-footer">
-          {error && <p role="alert" className="recipe-error">{error}</p>}
-          <button type="submit" className="btn primary">{saving ? "Saving…" : "Save recipe"}</button>
-          <Link className="btn" href={recipePath}>Cancel</Link>
+        <div className="form-actions stick">
+          {error && <p role="alert" className="err">{error}</p>}
+          <button type="submit" className="btn primary">{saving ? "saving…" : "save recipe"}</button>
+          <Link className="btn" href={recipePath}>cancel</Link>
         </div>
       </fieldset>
     </form>

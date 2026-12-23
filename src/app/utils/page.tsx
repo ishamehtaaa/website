@@ -17,11 +17,13 @@ export default async function UtilsPage() {
   return (
     <div className="utils-page shell">
       <TopBar title="utils" />
-      <ul className="ut-list">
+      <ul className="rows">
         {TOOLS.map(t => (
-          <li key={t.path}>
-            <Link href={base + t.path}>{t.name}</Link>
-            <span>{t.about}</span>
+          <li key={t.path} className="entry">
+            <Link className="row" href={base + t.path}>
+              <span className="r-title">{t.name}</span>
+              <span className="r-meta">{t.about}</span>
+            </Link>
           </li>
         ))}
       </ul>

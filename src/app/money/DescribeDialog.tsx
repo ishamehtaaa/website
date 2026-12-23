@@ -60,19 +60,19 @@ export function DescribeDialog({
         </>
       }
     >
-      <div className="mn-upload">
+      <div className="mn-form">
         {!recorded.length ? (
           <p className="note">
-            These were added before statement records were kept, so there's nothing to rebuild them from. Add the file again
+            these were added before statement records were kept, so there's nothing to rebuild them from. add the file again
             with + statement to fill the records in, then come back.
           </p>
         ) : (
           <>
             <div className="field">
               <span>made from</span>
-              <div className="mn-cols">
+              <div className="chips">
                 {all.map(c => (
-                  <label key={c} className="check">
+                  <label key={c} className="chip">
                     <input
                       type="checkbox"
                       checked={columns.includes(c)}
@@ -97,7 +97,7 @@ export function DescribeDialog({
               </tbody>
             </table>
             <p className="note">
-              Splits, hidden ones and anything settled stay as they are.
+              splits, hidden ones and anything settled stay as they are.
               {bare > 0 && ` ${bare} added before statement records were kept won't change.`}
             </p>
           </>

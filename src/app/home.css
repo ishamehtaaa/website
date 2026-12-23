@@ -13,7 +13,7 @@
     gap: var(--space-2);
     @media (min-width: 641px) { min-height: 70svh; }
   }
-  .count { color: var(--faint); font-size: var(--text-sm); margin-top: var(--space-2); }
+  .count { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-2); }
 
   /* ---- guestbook notepad (paper, the same in both themes) ----
      phone: flows under the page. desktop: pinned to the corner, tilted,
@@ -115,33 +115,15 @@
     gap: var(--space-2);
   }
 
-  .gb-form button {
-    flex: none;
-    font: inherit;
-    font-weight: 600;
-    border: none;
-    background: var(--paper-ink);
-    color: var(--paper);
-    padding: var(--space-2) 18px;
-    border-radius: 3px;
-    cursor: pointer;
-    transition: background 0.15s ease, transform 0.1s ease;
-    @media (min-width: 641px) { padding: var(--space-1) var(--space-3); }
-    @media (hover: hover) { &:hover:not(:disabled) { background: #33505f; } }
-    &:active:not(:disabled) { transform: scale(0.96); }
-    &:focus-visible { outline: 2px solid var(--paper-focus); outline-offset: 2px; }
-    &:disabled { opacity: 0.6; cursor: default; }
-  }
-
   .gb-status {
     min-width: 0;
     font-size: var(--text-base);
     color: var(--paper-muted);
     @media (min-width: 641px) { font-size: var(--text-2xs); }
-    &[data-tone="error"] { color: #b3412e; }
+    &[data-tone="error"] { color: var(--paper-danger); }
   }
   .gb-left { color: var(--paper-muted); }
-  .gb-left.full { color: #b3412e; }
+  .gb-left.full { color: var(--paper-danger); }
 
   .gb-entries {
     list-style: none;
@@ -206,13 +188,13 @@
     background: transparent;
     color: var(--paper-muted);
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     padding: var(--space-1) 6px;
     @media (min-width: 641px) { font-size: var(--text-xs); padding: 2px var(--space-1); }
-    @media (hover: hover) { &:hover { color: #b3412e; } }
+    @media (hover: hover) { &:hover { color: var(--paper-danger); } }
     &:focus-visible { outline: 2px solid var(--paper-focus); outline-offset: 1px; }
   }
-  .gb-meta .gb-del.armed { color: var(--paper); background: #b3412e; font-weight: 600; }
+  .gb-meta .gb-del.armed { color: var(--paper); background: var(--paper-danger); font-weight: 600; }
 
   .gb-entries p {
     margin: 2px 0 0;

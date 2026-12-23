@@ -5,15 +5,9 @@
   .ow-head b { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
   .ow-section { margin-top: var(--space-6); }
 
-  .ow-lines { list-style: none; margin: 0; padding: 0; }
-  .ow-lines > li { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
-  .ow-lines > li.ow-legend {
-    padding: 0 0 var(--space-2);
-    border: none;
-    text-align: right;
-    font-size: var(--text-xs);
-    color: var(--faint);
-  }
+  .ow-legend { padding-bottom: var(--space-2); text-align: right; }
+  .ow-lines { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .ow-lines > li { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
   .ow-line {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -23,7 +17,7 @@
   .ow-date { color: var(--faint); white-space: nowrap; font-size: var(--text-sm); min-width: 6.5em; }
   .ow-what { min-width: 0; overflow-wrap: anywhere; }
   .ow-of { display: block; color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-  .ow-share { color: var(--strong); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ow-share { color: var(--strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* the record lines up under the description */
   .ow-lines .stmt-record { margin: var(--space-2) 0 0 calc(6.5em + var(--space-3)); }
   @media (max-width: 640px) {
@@ -32,8 +26,6 @@
     .ow-lines .stmt-record { margin-left: 0; }
   }
 
-  .ow-settled summary { cursor: pointer; list-style-position: inside; }
-  .ow-settled .ow-lines { opacity: 0.75; }
   .ow-paid { margin-top: var(--space-4); }
   .ow-paid-head { font-size: var(--text-sm); color: var(--muted); margin-bottom: var(--space-2); }
   .ow-paid-head b { color: var(--positive); font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -15,7 +15,7 @@ import "./flights.css";
 // next.config.ts).
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 
-const OTHER_SHOWN = 10; // other fares listed before "+N"
+const OTHER_SHOWN = 10; // other fares listed before "N more"
 
 export default async function FlightsPage() {
   const who = await requireViewer("friend", "/flights");
@@ -74,21 +74,21 @@ export default async function FlightsPage() {
       )}
 
       {windows.length > 0 && (
-        <details className="sect">
+        <details className="fold sect">
           <summary className="shead">calendar</summary>
           <Calendar data={data} />
         </details>
       )}
 
       {other.length > 0 && (
-        <details className="sect" open={!windows.length}>
+        <details className="fold sect" open={!windows.length}>
           <summary className="shead">
             {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
           </summary>
           <OtherList fares={other.slice(0, OTHER_SHOWN)} />
           {other.length > OTHER_SHOWN && (
-            <details className="more">
-              <summary>+{other.length - OTHER_SHOWN}</summary>
+            <details className="fold">
+              <summary>{other.length - OTHER_SHOWN} more</summary>
               <OtherList fares={other.slice(OTHER_SHOWN)} />
             </details>
           )}
@@ -248,7 +248,7 @@ function Month({
 function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
   const c = w.cheapest;
   return (
-    <details className={`trip ${w.level}`} id={w.id}>
+    <details className={`card trip ${w.level}`} id={w.id}>
       <summary>
         <span className="dates" aria-label={`${wd(w.depart)} ${md(w.depart)} to ${wd(w.return)} ${md(w.return)}`}>
           <TripDay iso={w.depart} />
@@ -292,13 +292,19 @@ function Plans({ trip }: { trip: Trip }) {
   if (!briefsEnabled() && places.every(p => p.brief.status === "none")) return null;
   return (
     <div className="plans">
-      <div className="st-head">plans</div>
-      <div className="pl-list">
+      <div className="label">plans</div>
+      <div className="chips">
         {places.map(p => (
-          <Link key={p.code} href={`/flights/brief/${encodeURIComponent(trip.id)}/${p.code}`} className={`pl ${p.brief.status}`}>
+          <Link key={p.code} href={`/flights/brief/${encodeURIComponent(trip.id)}/${p.code}`} className="chip">
             {p.name}
-            {p.brief.status !== "ready" ? <span>{PLAN_STATE[p.brief.status]}</span> : !p.brief.itinerary && <span>guide</span>}
-            <span aria-hidden="true">→</span>
+            {p.brief.status !== "ready" ? (
+              <span className={p.brief.status === "failed" ? "hint failed" : "hint"}>{PLAN_STATE[p.brief.status]}</span>
+            ) : (
+              !p.brief.itinerary && <span className="hint">guide</span>
+            )}
+            <span className="hint" aria-hidden="true">
+              →
+            </span>
           </Link>
         ))}
       </div>
@@ -315,7 +321,7 @@ function Stays({ groups }: { groups: StayGroup[] }) {
   const at = groups.map(g => g.searched_at).sort()[0];
   return (
     <div className="stays">
-      <div className="st-head" title={`for ${groups[0].guests} · checked ${md(at)}`}>
+      <div className="label" title={`for ${groups[0].guests} · checked ${md(at)}`}>
         stays
       </div>
       {places.map(([dest, name]) => (
@@ -335,7 +341,7 @@ function StayList({ kind, items, searched }: { kind: "hotel" | "rental"; items: 
   const label = kind === "hotel" ? "hotels" : "rentals";
   if (!items.length) return <span className="st-kind none">{searched ? `no ${label} 4★+` : `${label} not checked yet`}</span>;
   return (
-    <details className="st-kind">
+    <details className="fold st-kind">
       <summary>
         {label} from <b>{items[0].night}</b>
         <span className="st-n">/night</span>

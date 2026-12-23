@@ -3,58 +3,25 @@
    and who said so. Lives inside .flights-page. */
 
 .flights-page .brief {
-  max-width: 680px;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding-bottom: var(--space-12);
 
   & section { display: flex; flex-direction: column; gap: var(--space-3); }
-  .shead { margin: 0; }
-  .b-trip { margin: 0 0 calc(-1 * var(--space-5)); color: var(--muted); font-size: var(--text-sm); }
-  .b-sum { margin: 0; font-size: var(--text-md); color: var(--fg); }
-  .b-state { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-  .b-state.err { color: var(--danger); }
-  .b-season { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-  .b-foot { margin: 0; color: var(--faint); font-size: var(--text-xs); }
+  .shead + .rows { margin-top: calc(-1 * var(--space-2)); }
+  /* the trip's dates sit close under the title, with the interests under them */
+  .sub { margin: 0 0 calc(-1 * var(--space-5)); }
+  .b-sum { font-size: var(--text-md); }
 
-  /* interests: pills, the ones it leans towards filled; start over beside */
+  /* what it leans towards, start over beside */
   .b-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-  .b-likes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .like {
-    font: inherit;
-    font-size: var(--text-sm);
-    min-height: 36px;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .like.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
-  .like:disabled { opacity: 1; cursor: default; }
-  .like:disabled:not(.on) { color: var(--faint); }
-  .b-redo {
-    font: inherit;
-    font-size: var(--text-xs);
-    padding: var(--space-1) 0;
-    border: 0;
-    background: none;
-    color: var(--faint);
-    text-decoration: underline dotted;
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-  .b-redo.armed { color: var(--danger); }
-  @media (hover: hover) {
-    .like:not(:disabled):not(.on):hover { border-color: var(--muted); color: var(--fg); }
-  }
+  /* on its own line on a phone: its word, not its padding, lines up */
+  .b-controls .btn { @media (max-width: 640px) { margin-left: -14px; } }
 
   /* the plan: where to sleep and what to book, then a day per row, its
      date in a narrow column and each slot's rough time beside it */
   .faint { color: var(--faint); font-weight: 400; }
-  .p-bases, .p-book { margin: 0; font-size: var(--text-sm); color: var(--muted); display: flex; gap: var(--space-2); align-items: baseline; }
+  .p-bases, .p-book { font-size: var(--text-sm); color: var(--muted); display: flex; gap: var(--space-2); align-items: baseline; }
   .p-bases b, .p-book b { color: var(--fg); font-weight: 600; }
   .p-book ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
   .days { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
@@ -77,16 +44,8 @@
     .d-base { margin-left: 0; width: 100%; }
   }
 
-  /* picks and events: title, a meta line, why; tap for how and sources */
-  .cards { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .cards > li { border-bottom: 1px solid var(--line); }
-  .cards summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) 0; }
-  .cards summary::-webkit-details-marker { display: none; }
-  .c-title { color: var(--fg); font-weight: 600; }
-  .c-title::after { content: " ›"; color: var(--faint); font-weight: 400; }
-  details[open] .c-title::after { content: " ⌄"; }
-  .c-meta { color: var(--faint); font-size: var(--text-xs); }
-  .c-why { color: var(--muted); font-size: var(--text-sm); }
+  /* picks and events are .rows; tap one for how and who said so */
+  .row::-webkit-details-marker { display: none; }
   .c-how { margin: 0 0 var(--space-2); color: var(--fg); font-size: var(--text-sm); }
   .c-src { margin: 0 0 var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-xs); }
   .c-src a { color: var(--muted); }

@@ -9,7 +9,7 @@ export default async function IngredientsPage() {
   return (
     <div className="recipes-page shell">
       <TopBar title="ingredients" parent={{ href: "/recipes", label: "recipes" }} />
-      <main className="recipe-edit">
+      <main className="column">
         <IngredientManager names={listIngredientNames()} />
       </main>
     </div>

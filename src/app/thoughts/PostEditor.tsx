@@ -85,7 +85,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
 
   return (
     <form
-      className="thought-editor form"
+      className="thought-editor column form"
       onSubmit={save}
       onKeyDown={submitOnModEnter}
       // a pasted or dropped image becomes the picture; pasted text pastes as usual
@@ -105,13 +105,21 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
         pick(file);
       }}
     >
+      <div className="switch" role="radiogroup" aria-label="this is a">
+        {POST_KINDS.map(k => (
+          <label key={k}>
+            <input type="radio" name="kind" checked={k === kind} onChange={() => setKind(k)} />
+            {k}
+          </label>
+        ))}
+      </div>
       <div className="thought-picture-field">
         {picture && <img className="thought-picture" src={picture} alt="" />}
         <div className="thought-picture-actions">
           <button type="button" className="btn" disabled={picking} onClick={() => fileInput.current?.click()}>
             {picking ? "reading…" : picture ? "change picture" : "+ picture"}
           </button>
-          {!picture && !picking && <span className="thought-picture-hint">or paste or drop one in</span>}
+          {!picture && !picking && <span className="hint">or paste or drop one in</span>}
           {picture && (
             <button type="button" className="btn" onClick={() => setImage(null)}>
               remove picture
@@ -128,13 +136,6 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
             e.target.value = "";
           }}
         />
-      </div>
-      <div className="tabs" role="radiogroup" aria-label="this is a">
-        {POST_KINDS.map(k => (
-          <button key={k} type="button" role="radio" aria-checked={k === kind} className={`tab${k === kind ? " active" : ""}`} onClick={() => setKind(k)}>
-            {k}
-          </button>
-        ))}
       </div>
       <label>
         <span className="label">title</span>
@@ -175,7 +176,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
         </div>
       )}
       <div>
-        <div className="tabs" role="tablist">
+        <div className="tabs" role="tablist" aria-label="body">
           <button type="button" role="tab" aria-selected={!preview} className={`tab${preview ? "" : " active"}`} onClick={() => setPreview(false)}>
             write
           </button>
@@ -185,12 +186,12 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
         </div>
         {preview ? (
           <div className="thought-body thought-preview">
-            {body.trim() ? <Markup text={body} /> : <p className="thought-empty">nothing written yet</p>}
+            {body.trim() ? <Markup text={body} /> : <p className="note">nothing written yet</p>}
           </div>
         ) : (
           <textarea value={body} onChange={e => setBody(e.target.value)} rows={18} placeholder="write something…" />
         )}
-        <p className="thought-hint">
+        <p className="hint">
           # heading · **bold** · *italic* · [link](https://…) · - list · &gt; quote · ![alt](image url)
         </p>
       </div>
@@ -198,8 +199,8 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
         <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
         published
       </label>
-      {error && <p className="thought-error" role="alert">{error}</p>}
-      <div className="thought-actions">
+      {error && <p className="err" role="alert">{error}</p>}
+      <div className="form-actions stick">
         <button type="submit" className="btn primary" disabled={busy}>
           {busy ? "saving…" : "save"}
         </button>
@@ -207,8 +208,8 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
           cancel
         </Link>
         {post && (
-          <button type="button" className={`btn thought-delete${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
-            {armed ? "tap again to delete" : "delete"}
+          <button type="button" className={`btn del${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
+            {armed ? "delete?" : "delete"}
           </button>
         )}
       </div>

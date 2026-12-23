@@ -6,7 +6,7 @@ import { PasteRecipe } from "./PasteRecipe";
 import "../recipes.css";
 
 export const metadata: Metadata = {
-  title: "Paste recipe",
+  title: "paste recipe",
   robots: { index: false, follow: false },
 };
 
@@ -15,7 +15,7 @@ export default async function PasteRecipePage() {
   return (
     <div className="recipes-page shell">
       <TopBar title="paste recipe" parent={{ href: "/recipes", label: "recipes" }} />
-      <main className="recipe-edit">
+      <main className="column">
         <PasteRecipe ingredientNames={listIngredientNames()} />
       </main>
     </div>

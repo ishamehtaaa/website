@@ -11,9 +11,9 @@ const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short"
 // When a post went up, to the minute; a draft is before dawn and shows when I
 // last touched it. A project also says how it's going (a little sun through
 // its day), and when it last had an update.
-export function PostMeta({ post, draftNote = "unpublished" }: { post: PostView; draftNote?: string }) {
+export function PostMeta({ post, draftNote = "unpublished", className }: { post: PostView; draftNote?: string; className: string }) {
   return (
-    <p className="thought-meta">
+    <p className={className}>
       {post.publishedAt ? (
         <>
           {post.status && (

@@ -1,13 +1,13 @@
 .wiki-page {
   /* one colour per kind of stance phrasing, and per detector verdict */
-  --cat-puffery:   light-dark(#b8862b, #e0b45a);
-  --cat-editorial: light-dark(#7a5bb5, #b39ae6);
+  --cat-puffery:   light-dark(#2f55c0, #86a4f7);
+  --cat-editorial: light-dark(#8a4fb8, #c79af0);
   --cat-slop:      light-dark(#c0506a, #e08ca0);
-  --cat-unsourced: light-dark(#2f7d8c, #6cc0cf);
+  --cat-unsourced: light-dark(#1c8573, #5cc9b0);
   --cat-drama:     light-dark(#c4622d, #eb9a6b);
-  --cat-voice:     light-dark(#4a7a35, #8fbf6f);
+  --cat-voice:     light-dark(#5a7d2a, #9fc266);
   --tier-high: var(--danger);
-  --tier-mid:  var(--accent);
+  --tier-mid:  var(--warn);
   --tier-low:  var(--positive);
   --tier-none: var(--faint);
 
@@ -20,18 +20,7 @@
 
   main { padding-bottom: var(--space-12); }
 
-  .wiki-paste,
-  .wiki-review,
-  .wiki-clean { display: grid; gap: var(--space-4); }
-
-  .wiki-paste textarea { min-height: 320px; font-size: var(--control-font); }
-
-  .wiki-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
+  .wiki-stack { display: grid; gap: var(--space-4); }
 
   /* a coloured dot before a category's name */
   .dot::before {
@@ -50,10 +39,8 @@
     gap: var(--space-1) var(--space-4);
     color: var(--muted);
     font-size: var(--text-sm);
-    > span:first-child { color: var(--faint); }
+    b { font-weight: 600; margin-left: 2px; }
   }
-  .counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
-  .counts .tag b { font-weight: 600; margin-left: 2px; }
 
   /* ---- the verdict ---- */
   .verdict {
@@ -61,7 +48,7 @@
     display: flex;
     gap: var(--space-4);
     align-items: flex-start;
-    padding: var(--space-4) 0;
+    padding-bottom: var(--space-4);
     border-bottom: 1px solid var(--line);
 
     .badge {
@@ -82,15 +69,12 @@
   .tier-mid  { --t: var(--tier-mid); }
   .tier-low  { --t: var(--tier-low); }
 
-  .foot { color: var(--faint); font-size: var(--text-xs); }
-
   /* ---- text: the draft with its phrasing marked, and the rewrite ---- */
   .prose {
     font-size: var(--text-lg);
     line-height: 1.7;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    max-width: 680px;
 
     mark {
       color: inherit;
@@ -100,16 +84,10 @@
     }
   }
 
-  .wiki-clean {
-    .status { color: var(--muted); font-size: var(--text-sm); }
-    .copy { margin-left: auto; }
-  }
   .split {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-8);
-    .shead { margin-bottom: var(--space-2); }
+    gap: var(--space-6);
     .prose { font-size: var(--text-md); }
-    @media (max-width: 640px) { grid-template-columns: 1fr; gap: var(--space-6); }
+    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; gap: var(--space-8); }
   }
 }

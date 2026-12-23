@@ -18,7 +18,8 @@ import "./thoughts.css";
 type SlugProps = { params: Promise<{ slug: string }> };
 
 // projects keep every button quiet (.quiet in globals.css)
-const pageClass = (kind: PostKind) => (kind === "project" ? "thoughts-page shell quiet" : "thoughts-page shell");
+const pageClass = (kind: PostKind, draft = false) =>
+  ["thoughts-page shell", kind === "project" && "quiet", draft && "draft"].filter(Boolean).join(" ");
 
 const empty: Record<PostKind, string> = { thought: "nothing here yet", project: "no projects up yet" };
 
@@ -31,24 +32,21 @@ export async function PostList({ kind }: { kind: PostKind }) {
     <div className={pageClass(kind)}>
       <TopBar title={plural}>
         {owner && (
-          <Link className="btn primary" href={`${path}/new`}>
+          <Link className="btn primary add" href={`${path}/new`}>
             + write
           </Link>
         )}
       </TopBar>
       <main>
         {posts.length ? (
-          <ul className="thought-list">
+          <ul className="rows">
             {posts.map(post => (
-              <li key={post.id}>
-                <Link
-                  href={`${path}/${post.slug}`}
-                  className={[post.hasImage && "with-picture", !post.publishedAt && "draft"].filter(Boolean).join(" ") || undefined}
-                >
-                  <div>
-                    <h2>{post.title}</h2>
-                    <PostMeta post={post} />
-                    {excerpt(post.body) && <p className="thought-excerpt">{excerpt(post.body)}</p>}
+              <li key={post.id} className={post.publishedAt ? "entry" : "entry draft"}>
+                <Link href={`${path}/${post.slug}`} className={post.hasImage ? "row with-picture" : "row"}>
+                  <div className="post-words">
+                    <h2 className="r-title">{post.title}</h2>
+                    <PostMeta post={post} className="r-meta" />
+                    {excerpt(post.body) && <p className="r-excerpt">{excerpt(post.body)}</p>}
                   </div>
                   {post.hasImage && <img className="thought-thumb" src={postImageUrl(post)} alt="" loading="lazy" />}
                 </Link>
@@ -56,9 +54,14 @@ export async function PostList({ kind }: { kind: PostKind }) {
             ))}
           </ul>
         ) : (
-          <p className="thought-empty">{empty[kind]}</p>
+          <p className="note">{empty[kind]}</p>
         )}
       </main>
+      {owner && (
+        <Link className="btn primary addbar" href={`${path}/new`}>
+          + write
+        </Link>
+      )}
     </div>
   );
 }
@@ -90,7 +93,7 @@ export const PostPage = (kind: PostKind) =>
     const { path, plural } = POST_PLACES[kind];
 
     return (
-      <div className={pageClass(kind)}>
+      <div className={pageClass(kind, !post.publishedAt)}>
         <TopBar title={post.title} parent={{ href: path, label: plural }}>
           {owner && (
             <Link className="btn" href={`${path}/${post.slug}/edit`}>
@@ -99,9 +102,8 @@ export const PostPage = (kind: PostKind) =>
           )}
         </TopBar>
         <main>
-          <article className={post.publishedAt ? "thought" : "thought draft"}>
-            <h2 className="thought-title">{post.title}</h2>
-            <PostMeta post={post} draftNote="unpublished, only you can see it" />
+          <article className="column">
+            <PostMeta post={post} className="post-meta" draftNote="unpublished, only you can see it" />
             {post.link && (
               <p className="post-link">
                 <a href={post.link} target="_blank" rel="noopener noreferrer">

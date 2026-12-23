@@ -7,6 +7,9 @@ import { formatIngredient, inferServings } from "../../../../scripts/recipe-meas
 
 type Line = NonNullable<ReturnType<typeof getRecipe>>["lines"][number];
 
+// the editor's own two section names, in the site's lowercase; other headings as typed
+const headingText = (text: string) => /^\s*(ingredients|method)\s*$/i.test(text) ? text.toLowerCase() : text;
+
 export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; baseServings: number | null; archived: boolean }) {
   const [servings, setServings] = useState(baseServings?.toString() ?? "");
   const target = Number(servings);
@@ -29,7 +32,7 @@ export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; b
       : line.text;
     return line.name ? (
       <Link href={`/recipes?ingredient=${encodeURIComponent(line.name)}${archived ? "&view=archived" : ""}`} className="recipe-ingredient-link"
-        title={`Find recipes with ${line.name}`}>{text}</Link>
+        title={`find recipes with ${line.name}`}>{text}</Link>
     ) : text;
   }
 
@@ -37,20 +40,20 @@ export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; b
     <>
       {baseServings && (
         <div className="recipe-servings">
-          <label htmlFor="scale-servings">Servings</label>
-          <input id="scale-servings" type="number" min={1} max={999} step={1}
+          <label className="label" htmlFor="scale-servings">servings</label>
+          <input className="input" id="scale-servings" type="number" min={1} max={999} step={1}
             value={servings} onChange={event => setServings(event.target.value)} />
           {servings !== String(baseServings) && (
             <button className="btn" type="button" onClick={() => setServings(String(baseServings))}>
-              Reset to {baseServings}
+              reset to {baseServings}
             </button>
           )}
         </div>
       )}
-      {ratio !== 1 && <p className="recipe-scale-note">Measured ingredients are scaled. Check amounts written in the directions.</p>}
+      {ratio !== 1 && <p className="hint">measured ingredients are scaled. check amounts written in the directions.</p>}
       {blocks.map(({ kind, items: [first, ...rest] }) => {
-        if (kind === "heading") return <h3 key={first.position}>{first.text}</h3>;
-        if (kind === "subheading") return <h4 key={first.position}>{first.text}</h4>;
+        if (kind === "heading") return <h2 key={first.position} className="shead">{headingText(first.text)}</h2>;
+        if (kind === "subheading") return <h3 key={first.position}>{first.text}</h3>;
         const List = kind === "step" ? "ol" : "ul";
         return <List key={first.position}>{[first, ...rest].map(line => <li key={line.position}>{lineText(line)}</li>)}</List>;
       })}

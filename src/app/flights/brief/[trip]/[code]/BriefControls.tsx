@@ -84,12 +84,12 @@ export function BriefControls({
 
   return (
     <div className="b-controls">
-      <div className="b-likes" role="group" aria-label="what this brief leans towards">
+      <div className="chips" role="group" aria-label="what this brief leans towards">
         {ALL.map(i => (
           <button
             key={i}
             type="button"
-            className={on.includes(i) ? "like on" : "like"}
+            className="chip"
             aria-pressed={on.includes(i)}
             disabled={!owner || busy}
             onClick={() => toggle(i)}
@@ -99,7 +99,7 @@ export function BriefControls({
         ))}
       </div>
       {owner && (
-        <button type="button" className={armed ? "b-redo armed" : "b-redo"} disabled={busy || making} onClick={redo}>
+        <button type="button" className={armed ? "btn armed" : "btn"} disabled={busy || making} onClick={redo}>
           {armed ? "start over? uses new searches" : "start over"}
         </button>
       )}

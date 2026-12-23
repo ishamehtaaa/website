@@ -1,36 +1,18 @@
-/* utils: small tools for me and friends. speed: pick a video, set a speed or a
-   length, preview it, then make an Instagram-ready MP4 and save it. */
+/* utils: small tools for me and friends. The index is a shared list (.rows).
+   speed: pick a video, set a speed or a length, preview it, then make an
+   Instagram-ready MP4 and save it. */
 
 .utils-page {
-  /* ---- index ---- */
-  .ut-list { list-style: none; padding: 0; margin: 0; }
-  .ut-list li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    align-items: baseline;
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .ut-list a { color: var(--strong); font-weight: 500; text-decoration: none; }
-  .ut-list span { color: var(--muted); font-size: var(--text-sm); }
-
-  /* ---- speed ---- */
-  .ut-speed { display: grid; gap: var(--space-4); max-width: 560px; }
-  .ut-panel { padding: var(--space-4); display: grid; gap: var(--space-4); }
-  .ut-hint { color: var(--faint); font-size: var(--text-sm); }
-  .ut-warn { color: var(--danger); font-size: var(--text-sm); }
-  .ut-summary { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
-  .ut-summary b { color: var(--strong); font-weight: 600; }
-
-  .ut-drop { padding: var(--space-6) var(--space-4); }
+  .ut-speed { display: grid; gap: var(--space-4); }
+  .ut-panel { padding: var(--space-4); display: grid; gap: var(--space-4); overflow-wrap: anywhere; }
+  .ut-panel b { color: var(--strong); font-weight: 600; }
 
   .ut-video {
     display: block;
     width: 100%;
     max-height: 60svh;
     border-radius: var(--radius-md);
-    background: #000;
+    background: var(--hover);
     object-fit: contain;
   }
   .ut-preview { display: grid; gap: var(--space-2); }
@@ -41,7 +23,6 @@
   .ut-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
   .ut-presets { margin-top: calc(-1 * var(--space-2)); }
 
-  .ut-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
   .ut-progress { flex: 1; min-width: 120px; height: 6px; accent-color: var(--accent); }
   .ut-pct { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 }

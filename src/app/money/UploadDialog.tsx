@@ -77,12 +77,12 @@ export function UploadDialog({
         </>
       }
     >
-      <div className="mn-upload">
+      <div className="mn-form">
         <FileDrop className="mn-drop" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onFile={load}>
           <b>{loaded ? loaded.file : "choose a file"}</b>
           <span className="note">{loaded ? "or drop another" : "or drop it here · CSV"}</span>
         </FileDrop>
-        {error && <p className="mn-error">{error}</p>}
+        {error && <p className="err">{error}</p>}
 
         {table && mapping && <Columns table={table} mapping={mapping} onChange={setMapping} />}
 
@@ -135,7 +135,7 @@ function Columns({ table, mapping: m, onChange }: { table: string[][]; mapping: 
   );
 
   return (
-    <details className="mn-columns">
+    <details className="fold mn-columns">
       <summary>columns</summary>
       <label className="check">
         <input type="checkbox" checked={m.header} onChange={e => set({ header: e.target.checked })} />
@@ -159,9 +159,9 @@ function Columns({ table, mapping: m, onChange }: { table: string[][]; mapping: 
       )}
       <div className="field">
         <span>description</span>
-        <div className="mn-cols">
+        <div className="chips">
           {names.map((n, i) => (
-            <label key={i} className="check">
+            <label key={i} className="chip">
               <input
                 type="checkbox"
                 checked={m.description.includes(i)}

@@ -84,7 +84,7 @@ export function SettleDialog({
         </>
       }
     >
-      <div className="mn-upload">
+      <div className="mn-form">
         <Field label="with">
           <select value={paidWith ?? ""} onChange={e => setPaidWith(e.target.value === "" ? null : +e.target.value)}>
             <option value="">no transfer (cash, or it's not in a statement)</option>
@@ -99,7 +99,7 @@ export function SettleDialog({
 
         <div className="field">
           <span>for</span>
-          <ul className="mn-settle">
+          <ul className="mn-pick mn-settle">
             {open.map(s => {
               const tx = byId.get(s.transactionId);
               return (
@@ -122,11 +122,11 @@ export function SettleDialog({
           sent !== Math.abs(total) &&
           (close(sent, total) ? (
             <p className="note">
-              Close enough: {formatMoney(sent)} sent for {formatMoney(Math.abs(total))}, so it settles all of it.
+              close enough: {formatMoney(sent)} sent for {formatMoney(Math.abs(total))}, so it settles all of it.
             </p>
           ) : (
             <p className="note">
-              The transfer is {formatMoney(sent)}; what&rsquo;s ticked comes to {formatMoney(Math.abs(total))}.
+              the transfer is {formatMoney(sent)}; what&rsquo;s ticked comes to {formatMoney(Math.abs(total))}.
             </p>
           ))}
       </div>

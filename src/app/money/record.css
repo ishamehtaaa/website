@@ -3,10 +3,6 @@
 
 .stmt-record {
   font-size: var(--text-sm);
-  summary { cursor: pointer; color: var(--muted); width: fit-content; }
-  @media (hover: hover) {
-    summary:hover { color: var(--strong); }
-  }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;

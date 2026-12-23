@@ -145,7 +145,7 @@ export function SpeedTool() {
   }
 
   if (hydrated && typeof VideoEncoder === "undefined") {
-    return <p className="note">this browser can&apos;t encode video. Try a recent Safari or Chrome.</p>;
+    return <p className="note">this browser can&apos;t encode video. try a recent Safari or Chrome.</p>;
   }
 
   const outSize = info ? outputSize(info.width, info.height) : null;
@@ -154,7 +154,7 @@ export function SpeedTool() {
   const canShare = job.state === "done" && hydrated && !!navigator.canShare?.({ files: [job.file] });
 
   return (
-    <div className="ut-speed">
+    <div className="column ut-speed">
       <FilePicker file={file} onPick={pick} disabled={working} />
 
       {src && (
@@ -162,7 +162,7 @@ export function SpeedTool() {
           <Preview src={src} speed={speed} />
 
           <div className="ut-row">
-            <label className="ut-field">
+            <label>
               <span className="label">speed ×</span>
               <input
                 className="input"
@@ -173,7 +173,7 @@ export function SpeedTool() {
                 disabled={working}
               />
             </label>
-            <label className="ut-field">
+            <label>
               <span className="label">length</span>
               <input
                 className="input"
@@ -186,12 +186,13 @@ export function SpeedTool() {
               />
             </label>
           </div>
-          <div className="tabs ut-presets">
+          <div className="chips ut-presets">
             {PRESETS.map(s => (
               <button
                 key={s}
                 type="button"
-                className={`tab${speed === s ? " active" : ""}`}
+                className="chip"
+                aria-pressed={speed === s}
                 onClick={() => preset(s)}
                 disabled={working}
               >
@@ -201,16 +202,16 @@ export function SpeedTool() {
           </div>
 
           {info && outSize && (
-            <p className="ut-summary">
+            <p className="note">
               {fmtTime(info.duration)} → <b>{fmtTime(outSeconds)}</b> · {outSize.width}×{outSize.height} · {FPS} fps ·
               H.264 MP4 · no sound
             </p>
           )}
           {info && outSeconds < INSTAGRAM_MIN_SECONDS && (
-            <p className="ut-warn">Instagram needs at least {INSTAGRAM_MIN_SECONDS}s. Use a lower speed.</p>
+            <p className="err">Instagram needs at least {INSTAGRAM_MIN_SECONDS}s. use a lower speed.</p>
           )}
 
-          <div className="ut-actions">
+          <div className="form-actions">
             {working ? (
               <>
                 <progress className="ut-progress" value={job.progress} max={1} />
@@ -225,18 +226,18 @@ export function SpeedTool() {
               </button>
             )}
           </div>
-          {working && <p className="ut-hint">keep this tab open until it&apos;s done</p>}
-          {job.state === "error" && <p className="ut-warn">{job.message}</p>}
+          {working && <p className="hint">keep this tab open until it&apos;s done</p>}
+          {job.state === "error" && <p className="err">{job.message}</p>}
         </section>
       )}
 
       {job.state === "done" && (
         <section className="card ut-panel">
           <video className="ut-video" src={job.url} controls playsInline />
-          <p className="ut-summary">
+          <p className="note">
             {job.file.name} · {(job.file.size / 1e6).toFixed(1)} MB
           </p>
-          <div className="ut-actions">
+          <div className="form-actions">
             {canShare && (
               <button type="button" className="btn primary" onClick={() => share(job.file)}>
                 save or share
@@ -246,7 +247,7 @@ export function SpeedTool() {
               download
             </a>
           </div>
-          {canShare && <p className="ut-hint">on iPhone: save or share → Save Video, or pick Instagram</p>}
+          {canShare && <p className="hint">on iPhone: save or share → Save Video, or pick Instagram</p>}
         </section>
       )}
     </div>
@@ -255,9 +256,9 @@ export function SpeedTool() {
 
 function FilePicker({ file, onPick, disabled }: { file: File | null; onPick: (f: File | undefined) => void; disabled: boolean }) {
   return (
-    <FileDrop className="ut-drop" accept="video/*" disabled={disabled} onFile={onPick}>
+    <FileDrop className="" accept="video/*" disabled={disabled} onFile={onPick}>
       <span>{file ? file.name : "choose a video"}</span>
-      <span className="ut-hint">{file ? "tap to pick another" : "or drop one here · it stays on this device"}</span>
+      <span className="hint">{file ? "tap to pick another" : "or drop one here · it stays on this device"}</span>
     </FileDrop>
   );
 }

@@ -77,7 +77,7 @@ export function PlacePicker({
     <div className="picker" style={{ "--a": `--pick${id.replace(/[^\w-]/g, "")}` } as React.CSSProperties}>
       <button
         type="button"
-        className="dadd"
+        className="chip"
         popoverTarget={id}
         onClick={e => {
           // open and focus inside the tap itself: iOS only raises the
@@ -115,12 +115,12 @@ export function PlacePicker({
           {others.map(a => (
             <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
               {placeName(a)} <i>{a.iata}</i>
-              {a.size && <b className={`size ${a.size}`}>{SIZE_LABEL[a.size]}</b>}
+              {a.size && <b className={`tag ${a.size}`}>{SIZE_LABEL[a.size]}</b>}
               <span>{[a.city !== placeName(a) && a.city, a.region, a.country].filter(Boolean).join(", ")}</span>
             </button>
           ))}
           {!mine.length && !others.length && (
-            <p className="none">
+            <p className="hint">
               {err ??
                 (needle.length < 2
                   ? "type a city"

@@ -10,13 +10,13 @@ export const metadata: Metadata = { title: "log in", robots: { index: false } };
 // Where to go afterwards: ?next=/bookshelf (paths on this site only).
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const next = sitePath((await searchParams).next);
+  const owner = await isOwner();
   return (
     <div className="login-page shell">
-      <TopBar />
+      <TopBar title={owner ? "you're logged in" : "log in"} />
       <main>
-        {(await isOwner()) ? (
-          <div className="login-card">
-            <h1 className="title">you&apos;re logged in</h1>
+        {owner ? (
+          <div className="form-actions">
             <a className="btn primary" href={next}>
               continue →
             </a>

@@ -23,26 +23,28 @@ const sum = (lines: ReportLine[]) => lines.reduce((n, l) => n + l.share, 0);
 // statement's own line for it underneath (folded)
 function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean }) {
   return (
-    <ul className="ow-lines">
+    <>
       {legend && (
-        <li className="ow-legend" aria-hidden>
+        <p className="hint ow-legend" aria-hidden>
           your share
-        </li>
+        </p>
       )}
-      {lines.map((l, i) => (
-        <li key={i}>
-          <div className="ow-line">
-            <span className="ow-date">{dayText(l.date, true)}</span>
-            <span className="ow-what">
-              {l.description}
-              <span className="ow-of">{l.theyPaid ? "you paid · isha's share" : `of ${amountText(l.total)}`}</span>
-            </span>
-            <span className="ow-share">{formatMoney(l.share)}</span>
-          </div>
-          <StatementRecord fields={l.record} />
-        </li>
-      ))}
-    </ul>
+      <ul className="ow-lines">
+        {lines.map((l, i) => (
+          <li key={i}>
+            <div className="ow-line">
+              <span className="ow-date">{dayText(l.date, true)}</span>
+              <span className="ow-what">
+                {l.description}
+                <span className="ow-of">{l.theyPaid ? "you paid · isha's share" : `of ${amountText(l.total)}`}</span>
+              </span>
+              <span className="ow-share">{formatMoney(l.share)}</span>
+            </div>
+            <StatementRecord fields={l.record} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -98,7 +100,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
       )}
 
       {settled.length > 0 && (
-        <details className="ow-section ow-settled">
+        <details className="fold ow-section">
           <summary className="shead">
             paid back <span>{formatMoney(paid)} · {settled.length}</span>
           </summary>
@@ -106,7 +108,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
         </details>
       )}
 
-      {!report.open.length && !settled.length && <p className="note">Nothing split yet.</p>}
+      {!report.open.length && !settled.length && <p className="note">nothing split yet.</p>}
     </div>
   );
 }

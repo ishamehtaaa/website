@@ -17,14 +17,23 @@ export function IngredientFilters({ initial, names }: { initial: string[]; names
   }
 
   return (
-    <div className="recipe-ingredient-filters">
-      <label htmlFor="recipe-ingredient-filter">Ingredients</label>
+    <>
+      <div>
+        {selected.map(term => <input key={term} type="hidden" name="ingredient" value={term} />)}
+        <label className="label" htmlFor="recipe-ingredient-filter">ingredients</label>
+        <div className="recipe-ingredient-entry">
+          <input id="recipe-ingredient-filter" ref={input} type="search" name="ingredient" list="recipe-ingredients"
+            value={draft} onChange={event => setDraft(event.target.value)} maxLength={maxIngredientLength}
+            placeholder={full ? `up to ${maxIngredientFilters} ingredients` : "e.g. olive oil"} disabled={full} />
+          <button type="button" className="btn" aria-label="add ingredient" disabled={!draft.trim() || full}
+            onClick={addIngredient}>add</button>
+        </div>
+      </div>
       {selected.length > 0 && (
-        <ul className="recipe-ingredient-chips" aria-label="Selected ingredients">
+        <ul className="chips" aria-label="selected ingredients">
           {selected.map(term => (
             <li key={term}>
-              <input type="hidden" name="ingredient" value={term} />
-              <button type="button" className="btn" aria-label={`Remove ${term} filter`}
+              <button type="button" className="chip" aria-label={`remove ${term} filter`}
                 onClick={() => setSelected(previous => previous.filter(value => value !== term))}>
                 {term} <span aria-hidden="true">×</span>
               </button>
@@ -32,16 +41,9 @@ export function IngredientFilters({ initial, names }: { initial: string[]; names
           ))}
         </ul>
       )}
-      <div className="recipe-ingredient-entry">
-        <input id="recipe-ingredient-filter" ref={input} type="search" name="ingredient" list="recipe-ingredients"
-          value={draft} onChange={event => setDraft(event.target.value)} maxLength={maxIngredientLength}
-          placeholder={full ? `Up to ${maxIngredientFilters} ingredients` : "e.g. olive oil"} disabled={full} />
-        <button type="button" className="btn" aria-label="Add ingredient" disabled={!draft.trim() || full}
-          onClick={addIngredient}>Add</button>
-      </div>
       <datalist id="recipe-ingredients">
         {names.map(name => <option key={name} value={name} />)}
       </datalist>
-    </div>
+    </>
   );
 }

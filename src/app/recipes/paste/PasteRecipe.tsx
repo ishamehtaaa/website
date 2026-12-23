@@ -21,28 +21,29 @@ export function PasteRecipe({ ingredientNames }: { ingredientNames: string[] }) 
       setDraft(parseRecipePaste(text));
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t read the recipe.");
+      setError(err instanceof Error ? err.message : "couldn’t read the recipe.");
     }
   }
 
   if (draft) return (
     <>
-      <h2 className="recipe-paste-title" tabIndex={-1} ref={heading}>Review recipe</h2>
+      <h2 className="shead" tabIndex={-1} ref={heading}>review recipe</h2>
       <RecipeEditor draft={draft} ingredientNames={ingredientNames} />
     </>
   );
 
   return (
-    <form className="recipe-edit-form recipe-paste-form" onSubmit={review}>
-      <label>Recipe text
+    <form className="form recipe-fields" onSubmit={review}>
+      <label>
+        <span className="label">recipe text</span>
         <textarea value={text} onChange={event => setText(event.target.value)} required rows={12}
           maxLength={maxRecipePaste} aria-describedby="recipe-paste-help" />
       </label>
-      <p id="recipe-paste-help">Include the title, ingredients, directions, and original link if you have it.</p>
-      {error && <p role="alert" className="recipe-error">{error}</p>}
-      <div className="recipe-edit-actions">
-        <button className="btn primary" type="submit">Review recipe</button>
-        <Link className="btn" href="/recipes">Cancel</Link>
+      <p id="recipe-paste-help" className="hint">include the title, ingredients, directions, and original link if you have it.</p>
+      {error && <p role="alert" className="err">{error}</p>}
+      <div className="form-actions">
+        <button className="btn primary" type="submit">review recipe</button>
+        <Link className="btn" href="/recipes">cancel</Link>
       </div>
     </form>
   );

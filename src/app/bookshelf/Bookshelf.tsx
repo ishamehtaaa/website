@@ -159,7 +159,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
         </nav>
       )}
 
-      <main className="shelf">
+      <main>
         {adding && (
           <div className="addslot" ref={addSlot}>
             <BookForm
@@ -176,7 +176,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
 
         {list.length === 0 ? (
           !adding && (
-            <p className="bare">
+            <p className="note">
               {filter === "queue" ? "nothing to read yet." : books.length ? "nothing matches." : "no notes yet."}
             </p>
           )
@@ -212,7 +212,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
         )}
       </main>
 
-      {owner && !adding && (
+      {owner && !adding && editingId == null && (
         <button type="button" className="btn primary addbar" onClick={() => startAdd()}>
           + add
         </button>
@@ -278,12 +278,12 @@ function Entry({
             </div>
             <Tags tags={b.tags} />
             {b.writeup && (
-              <div className="writeup">
+              <div className="writeup column">
                 <Linkified text={b.writeup} />
               </div>
             )}
             {owner && (
-              <div className="panel-actions">
+              <div className="form-actions">
                 {queued && (
                   <button type="button" className="btn good" onClick={onMarkRead}>
                     ✓ mark as read
@@ -293,7 +293,7 @@ function Entry({
                   edit
                 </button>
                 <button type="button" className={armed ? "btn armed" : "btn"} onClick={onDelete}>
-                  {armed ? "remove?" : "delete"}
+                  {armed ? "delete?" : "delete"}
                 </button>
               </div>
             )}

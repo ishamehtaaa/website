@@ -135,13 +135,13 @@ export function ShareDialog({
         </>
       }
     >
-      <div className="mn-share">
-        <p className="mn-share-sub">
+      <div className="mn-form">
+        <p className="note">
           {tx.date} · <b>{amountText(tx.amount)}</b>
         </p>
         {paidBack && (
-          <p className="mn-paidback">
-            {paidBack.toThem ? `You paid ${paidBack.name} back with this` : `${paidBack.name} paid you back with this`}, for{" "}
+          <p className="note">
+            {paidBack.toThem ? `you paid ${paidBack.name} back with this` : `${paidBack.name} paid you back with this`}, for{" "}
             {plural(paidBack.count, "thing")} (
             {formatMoney(paidBack.total)}).{" "}
             <button type="button" className="textlink" onClick={paidBack.onUnlink}>
@@ -201,7 +201,7 @@ export function ShareDialog({
 
         {picked.length > 0 && (
           <>
-            <nav className="tabs" aria-label="how">
+            <nav className="switch" aria-label="how">
               {(
                 [
                   ["even", "split with me"],
@@ -212,7 +212,6 @@ export function ShareDialog({
                 <button
                   key={k}
                   type="button"
-                  className={`tab${mode === k ? " active" : ""}`}
                   aria-pressed={mode === k}
                   onClick={() => switchMode(k)}
                 >
@@ -225,7 +224,7 @@ export function ShareDialog({
             </p>
           </>
         )}
-        {error && <p className="mn-error">{error}</p>}
+        {error && <p className="err">{error}</p>}
         <StatementRecord fields={tx.source} />
       </div>
     </Modal>

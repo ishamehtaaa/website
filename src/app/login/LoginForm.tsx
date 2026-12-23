@@ -22,24 +22,27 @@ export function LoginForm({ next, enabled }: { next: string; enabled: boolean })
   }
 
   return (
-    <form className="login-card" onSubmit={submit}>
-      <h1 className="title">log in</h1>
-      <label className="label" htmlFor="password">
-        password
-      </label>
-      <input
-        className="input"
-        id="password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-        autoFocus
-      />
-      <button type="submit" className="btn primary" disabled={busy || !enabled}>
-        log in
-      </button>
-      <p className="login-status" aria-live="polite">
+    <form className="login-form" onSubmit={submit}>
+      <div>
+        <label className="label" htmlFor="password">
+          password
+        </label>
+        <input
+          className="input"
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          autoFocus
+        />
+      </div>
+      <div className="form-actions">
+        <button type="submit" className="btn primary" disabled={busy || !enabled}>
+          log in
+        </button>
+      </div>
+      <p className="err" aria-live="polite">
         {status}
       </p>
     </form>

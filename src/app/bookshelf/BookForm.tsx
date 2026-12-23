@@ -174,18 +174,18 @@ export function BookForm({
   }
 
   return (
-    <form className="bookform form" autoComplete="off" onSubmit={save} onKeyDown={submitOnModEnter}>
-      <div className="frow full switch" role="radiogroup" aria-label="status">
+    <form className="bookform column form" autoComplete="off" onSubmit={save} onKeyDown={submitOnModEnter}>
+      <div className="full switch" role="radiogroup" aria-label="status">
         {(["read", "queue"] as const).map(s => (
           <label key={s}>
             <input type="radio" name="status" checked={v.status === s} onChange={() => set({ status: s })} />
-            <span>{s === "read" ? "read it" : "to read"}</span>
+            {s === "read" ? "read it" : "to read"}
           </label>
         ))}
       </div>
 
-      <div className="frow full">
-        <label htmlFor={`${id}-title`}>title or link</label>
+      <div className="full">
+        <label className="label" htmlFor={`${id}-title`}>title or link</label>
         <input
           ref={titleRef}
           id={`${id}-title`}
@@ -211,14 +211,14 @@ export function BookForm({
           </ul>
         )}
         {lookupNote && (
-          <span className="hint" aria-live="polite">
+          <p className="hint" aria-live="polite">
             {lookupNote}
-          </span>
+          </p>
         )}
       </div>
 
-      <div className="frow">
-        <label htmlFor={`${id}-author`}>author</label>
+      <div>
+        <label className="label" htmlFor={`${id}-author`}>author</label>
         <input
           ref={authorRef}
           id={`${id}-author`}
@@ -230,21 +230,21 @@ export function BookForm({
         />
       </div>
 
-      <div className="frow full">
+      <div className="full">
         <span className="label">category</span>
         <div className="chips" role="radiogroup" aria-label="category">
           {BOOK_CATEGORIES.map(c => (
-            <label key={c} className="pick">
+            <label key={c} className="chip">
               <input type="radio" name="category" checked={v.category === c} onChange={() => set({ category: c })} />
-              <span>{c}</span>
+              {c}
             </label>
           ))}
         </div>
       </div>
 
       {v.status === "read" && (
-        <div className="frow full love-row">
-          <label htmlFor={`${id}-love`}>
+        <div className="full love-row">
+          <label className="label" htmlFor={`${id}-love`}>
             ♥ score <output className="love-out">{v.love}</output>
           </label>
           <input
@@ -259,12 +259,12 @@ export function BookForm({
         </div>
       )}
 
-      <label className="frow full check">
+      <label className="full check">
         <input type="checkbox" checked={v.favorite} onChange={e => set({ favorite: e.target.checked })} /> favorite ★
       </label>
 
-      <div className="frow full">
-        <label htmlFor={`${id}-writeup`}>writeup</label>
+      <div className="full">
+        <label className="label" htmlFor={`${id}-writeup`}>writeup</label>
         <textarea
           id={`${id}-writeup`}
           value={v.writeup}
@@ -274,11 +274,11 @@ export function BookForm({
         />
       </div>
 
-      <details className="frow full more" open={showMore || undefined}>
+      <details className="full fold" open={showMore || undefined}>
         <summary>more details</summary>
         <div className="more-grid">
-          <div className="frow">
-            <label htmlFor={`${id}-url`}>link</label>
+          <div>
+            <label className="label" htmlFor={`${id}-url`}>link</label>
             <input
               id={`${id}-url`}
               type="url"
@@ -289,8 +289,8 @@ export function BookForm({
               placeholder="https://…"
             />
           </div>
-          <div className="frow">
-            <label htmlFor={`${id}-medium`}>medium</label>
+          <div>
+            <label className="label" htmlFor={`${id}-medium`}>medium</label>
             <select id={`${id}-medium`} value={v.medium} onChange={e => set({ medium: e.target.value })}>
               <option value="">—</option>
               {BOOK_MEDIA.map(m => (
@@ -298,8 +298,8 @@ export function BookForm({
               ))}
             </select>
           </div>
-          <div className="frow">
-            <label htmlFor={`${id}-rt`}>reading time</label>
+          <div>
+            <label className="label" htmlFor={`${id}-rt`}>reading time</label>
             <input
               id={`${id}-rt`}
               type="number"
@@ -310,8 +310,8 @@ export function BookForm({
               placeholder="minutes"
             />
           </div>
-          <div className="frow">
-            <label htmlFor={`${id}-tags`}>tags</label>
+          <div>
+            <label className="label" htmlFor={`${id}-tags`}>tags</label>
             <input
               id={`${id}-tags`}
               value={v.tags}
@@ -323,7 +323,7 @@ export function BookForm({
         </div>
       </details>
 
-      <div className="form-actions">
+      <div className="full form-actions stick">
         <button type="submit" className="btn primary" disabled={busy}>
           save
         </button>

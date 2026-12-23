@@ -108,7 +108,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
                 <span className={left === 0 ? "gb-left full" : "gb-left"}>{left} left</span>
               ))}
           </span>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="btn primary" disabled={busy}>
             {busy ? "signing…" : "sign"}
           </button>
         </div>

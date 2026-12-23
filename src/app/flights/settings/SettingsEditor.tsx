@@ -105,7 +105,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
               />
             </div>
           )}
-          {order.length === 0 && panel?.kind !== "new" && <p className="bare">no trips yet. + trip to add one.</p>}
+          {order.length === 0 && panel?.kind !== "new" && <p className="note">no trips yet. + trip to add one.</p>}
           <div className="rows">
             {order.map(([w, i]) => {
               const open = panel?.kind === "trip" && panel.index === i;
@@ -150,7 +150,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
 
         <Rules settings={s} hauls={saved.hauls} currency={saved.currency} commit={commit} />
 
-        <p className="foot">
+        <p className="hint">
           flying from {saved.origin} · prices in {saved.currency}
         </p>
       </main>
@@ -284,7 +284,7 @@ function TripForm({
   const days = ok ? Array.from({ length: nights + 1 }, (_, i) => addDays(w.depart, i)) : [];
 
   return (
-    <form className="tripform" onSubmit={submit} onKeyDown={submitOnModEnter}>
+    <form className="tripform column" onSubmit={submit} onKeyDown={submitOnModEnter}>
       <label className="frow full">
         <span className="label">name</span>
         <input
@@ -307,9 +307,9 @@ function TripForm({
 
       <div className="frow full">
         <span className="label">where to</span>
-        <div className="dests">
+        <div className="chips">
           {w.destinations.map(code => (
-            <span key={code} className="dsel">
+            <span key={code} className="chip place">
               {byCode.get(code)?.name ?? code}
               <button
                 type="button"
@@ -399,9 +399,9 @@ function TripForm({
         </details>
       )}
 
-      {error && <p className="frow full err">{error}</p>}
+      {error && <p className="full err">{error}</p>}
 
-      <div className="form-actions">
+      <div className="full form-actions stick">
         <button type="submit" className="btn primary" disabled={busy}>
           {busy ? "saving…" : isNew ? "add trip" : "save"}
         </button>
@@ -415,7 +415,7 @@ function TripForm({
             disabled={busy}
             onClick={() => (armed ? onDelete() : setArmed(true))}
           >
-            {armed ? "remove?" : "delete"}
+            {armed ? "delete?" : "delete"}
           </button>
         )}
       </div>
@@ -468,7 +468,7 @@ function Places({
   return (
     <section>
       <h2 className="shead">places</h2>
-      <p className="sub">
+      <p className="note column">
         watched on any dates, as well as on your trips. a good fare to one shows under other fares. tap a place to move
         it between short, medium and long: that decides which deal price it gets.
       </p>
@@ -478,12 +478,12 @@ function Places({
           return (
             <div key={h} className="haulrow">
               <span className="hl">{h}</span>
-              <div className="dests">
+              <div className="chips">
                 {here.map(p => {
                   const n = tripsWith(p.code).length;
                   const isArmed = armed === p.code;
                   return (
-                    <span key={p.code} className={isArmed ? "dsel armed" : "dsel"}>
+                    <span key={p.code} className={isArmed ? "chip place armed" : "chip place"}>
                       {isArmed ? (
                         `remove from ${plural(n, "trip")} too?`
                       ) : (
@@ -511,7 +511,7 @@ function Places({
           );
         })}
       </div>
-      <div className="dests">
+      <div className="chips">
         <PlacePicker
           places={[]}
           known={places.map(p => p.code)}
@@ -580,12 +580,11 @@ function HaulPicker({
           <b>{p.name}</b> <i>{p.code}</i>
           {trips > 0 && <span> · on {plural(trips, "trip")}</span>}
         </p>
-        <div className="seg" role="group" aria-label={`${p.name} is a`}>
+        <div className="switch" role="group" aria-label={`${p.name} is a`}>
           {HAULS.map(h => (
             <button
               key={h}
               type="button"
-              className={h === haul ? "on" : undefined}
               aria-pressed={h === haul}
               disabled={busy}
               onClick={() => pick(h)}
@@ -596,7 +595,7 @@ function HaulPicker({
         </div>
         <button
           type="button"
-          className={p.haul ? "bydist" : "bydist on"}
+          className="chip"
           aria-pressed={!p.haul}
           disabled={busy}
           onClick={() => pick(null)}
@@ -636,10 +635,10 @@ function Rules({
   const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, dashboard: { ...r.dashboard, ...d } });
 
   return (
-    <details className="rules">
-      <summary>
-        <span className="shead">deal rules</span>
-        <span className="sub">
+    <details className="fold rules">
+      <summary className="shead">
+        deal rules
+        <span>
           a deal is under {HAULS.map(h => price(s.thresholds.max_price[h])).join(" / ")} {currency}, or {s.thresholds.below_median_pct}% under the usual price
         </span>
       </summary>
@@ -743,10 +742,10 @@ function Stays({
   const set = (x: Partial<StaySettings>) => section.setDraft({ ...r, ...x });
 
   return (
-    <details className="rules">
-      <summary>
-        <span className="shead">stays</span>
-        <span className="sub">
+    <details className="fold rules">
+      <summary className="shead">
+        stays
+        <span>
           {!stays.enabled
             ? "off"
             : !hasKey

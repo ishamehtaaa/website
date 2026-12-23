@@ -16,18 +16,17 @@ export function ArchiveRecipe({ id, archived }: { id: string; archived: boolean 
       await api(`/api/recipes/${id}`, { method: "PATCH", body: { archived: !archived } });
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err, archived ? "Couldn’t restore the recipe." : "Couldn’t archive the recipe."));
+      setError(errorMessage(err, archived ? "couldn’t restore the recipe." : "couldn’t archive the recipe."));
       setBusy(false);
     }
   }
 
   return (
-    <div className="recipe-archive-action">
-      {archived && <span className="recipe-archive-label">Archived</span>}
+    <>
       <button type="button" className="btn" disabled={busy} onClick={toggleArchive}>
-        {busy ? (archived ? "Restoring…" : "Archiving…") : (archived ? "Restore recipe" : "Archive recipe")}
+        {busy ? (archived ? "restoring…" : "archiving…") : (archived ? "restore recipe" : "archive recipe")}
       </button>
-      {error && <p className="recipe-error" role="alert">{error}</p>}
-    </div>
+      {error && <p className="err" role="alert">{error}</p>}
+    </>
   );
 }

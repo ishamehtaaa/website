@@ -319,15 +319,31 @@ export function Scrapbook({
     };
   }, [access.edit, handlers]);
 
+  // one board alone needs no tabs
+  const tabs = boards.length > 1;
+
   return (
     <>
-      <div className="bar" ref={barRef}>
+      <header className="bar topbar" ref={barRef}>
         <MenuButton />
-        {boards.length > 0 && (
+        <h1 className="title">
+          {/* the tabs say which board this is; without them, the title does */}
+          {tabs || board.isDefault ? (
+            "scrapbook"
+          ) : (
+            <>
+              <a href="/scrapbook" className="crumb">
+                scrapbook
+              </a>{" "}
+              / {board.title}
+            </>
+          )}
+        </h1>
+        {tabs && (
           <nav className="boards tabs" aria-label="boards">
             {boards.map(b => (
-              <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "tab active" : "tab"}>
-                {b.title}
+              <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "tab active" : "tab"} aria-current={b.slug === board.slug ? "page" : undefined}>
+                {b.isDefault ? "main" : b.title}
                 {b.visibility === "private" && " 🔒"}
                 {b.visibility === "friends" && " 👥"}
               </a>
@@ -335,20 +351,22 @@ export function Scrapbook({
           </nav>
         )}
         {access.edit && (
-          <span className="add-controls seg">
-            <button type="button" className="btn" onClick={addNote} title="add a note (n)">
-              + note
-            </button>
-            <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
-              photo
-            </button>
-            <button type="button" className="btn" onClick={addLink} title="add a link (l)">
-              link
-            </button>
-          </span>
+          <div className="topbar-end">
+            {access.owner && <BoardControls board={board} shareUrl={shareUrl} ask={ask} confirm={confirm} />}
+            <div className="add-controls">
+              <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
+                photo
+              </button>
+              <button type="button" className="btn" onClick={addLink} title="add a link (l)">
+                link
+              </button>
+              <button type="button" className="btn primary" onClick={addNote} title="add a note (n)">
+                + note
+              </button>
+            </div>
+          </div>
         )}
-        {access.owner && <BoardControls board={board} shareUrl={shareUrl} ask={ask} confirm={confirm} />}
-      </div>
+      </header>
 
       <div
         className={access.edit ? "board" : "board view-only"}
@@ -372,7 +390,7 @@ export function Scrapbook({
         ))}
       </div>
 
-      {!items.length && <div className="empty">a little empty in here</div>}
+      {!items.length && <div className="empty note">a little empty in here</div>}
       {dropping && <div className="dropzone">drop to add to the board</div>}
       <input
         ref={fileInput}

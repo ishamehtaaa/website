@@ -1,31 +1,20 @@
 /* flights settings: in the shape of the bookshelf. A plain list of trips, each
    opening in place to a small form with its own save; places as chips; the
-   deal rules folded away. Lives inside .flights-page. Fields, buttons,
-   .shead and the list itself (.rows, .addbar) are the shared ones in
-   globals.css. */
+   deal rules folded away. Lives inside .flights-page. Fields, buttons, chips,
+   folds and the list itself are the shared ones in globals.css. */
 
 .flights-page {
   .settings {
     display: flex;
     flex-direction: column;
     gap: var(--space-12);
-    padding-bottom: var(--space-12);
-    @media (max-width: 640px) { padding-bottom: 88px; }
+    /* room under the last line for the phone's add button */
+    @media (max-width: 640px) { padding-bottom: 72px; }
   }
-  .settings .sub { font-size: var(--text-sm); margin: 0 0 var(--space-3); }
-  .settings .bare { color: var(--muted); padding: var(--space-3) 0; }
-  .settings .foot { color: var(--faint); font-size: var(--text-xs); }
-  .settings .err { color: var(--danger); font-size: var(--text-sm); }
-  .settings .hint { color: var(--faint); font-size: var(--text-xs); }
-
-  /* ---- a trip: name, dates, its places; tap to edit in place ---- */
-  .rows { border-top: 1px solid var(--line); }
-  .addslot { border-top: 1px solid var(--line); padding-top: var(--space-3); }
 
   /* ---- the trip form: one column on phones, two on desktop ---- */
   .tripform {
-    max-width: 680px;
-    padding: 0 0 var(--space-6);
+    padding: var(--space-2) 0 var(--space-5);
     display: grid;
     gap: var(--space-4) var(--space-5);
     grid-template-columns: 1fr;
@@ -33,21 +22,9 @@
     @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
   }
   .tripform .frow { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .tripform .frow.full { grid-column: 1 / -1; }
+  .tripform .full { grid-column: 1 / -1; }
   .tripform .label { margin: 0; }
-  .tripform .fold > summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); padding: var(--space-1) 0; }
-  .tripform .fold[open] > summary { margin-bottom: var(--space-2); }
-  .tripform .fold > .hint { margin-top: var(--space-2); display: block; }
-
-  .form-actions {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: var(--space-2);
-    flex-wrap: wrap;
-    margin-top: var(--space-1);
-  }
-  .form-actions .del { margin-left: auto; }
-  .form-actions .primary { @media (max-width: 640px) { flex: 1; } }
+  .addslot { border-bottom: 1px solid var(--line); }
 
   /* pto / wfh: one button per day of the trip, tap to cycle */
   .daystrip { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -69,75 +46,42 @@
   .day .dw { font-size: 10px; color: var(--faint); }
   .day .dn { font-size: var(--text-base); font-weight: 600; color: var(--fg); }
   .day .dk { font-size: 9px; height: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
-  .day.pto { background: var(--accent); border-color: var(--accent); }
-  .day.pto :is(.dw, .dn, .dk) { color: var(--accent-ink); }
-  .day.wfh {
-    border-color: var(--accent);
-    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent) 0 2px, transparent 2px 5px);
-  }
-  .day.wfh .dk { color: var(--accent); }
+  .day:is(.pto, .wfh) { border-color: var(--accent); }
+  .day.pto { background: var(--active); }
+  .day .dk { color: var(--accent); }
 
-  /* ---- places, on a trip and in the places list: chips plus "+ add" ---- */
-  .dests { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .dsel {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-    border-radius: var(--radius-pill);
-    font-size: var(--text-sm);
-    color: var(--fg);
-    background: var(--hover);
-    border: 1px solid var(--line);
-  }
-  .dsel.armed { color: var(--danger); border-color: var(--danger); background: none; }
-  .dsel > button {
-    width: 24px;
-    height: 24px;
+  /* ---- places, on a trip and in the places list: chips with an × ---- */
+  .place { padding-block: 4px; padding-right: var(--space-1); color: var(--fg); cursor: default; @media (min-width: 641px) { padding-block: 1px; } }
+  .place.armed { color: var(--danger); border-color: var(--danger); }
+  .place > button {
     padding: 0;
-    border-radius: 50%;
     border: 0;
-    background: none;
-    color: var(--faint);
-    font: inherit;
-    font-size: var(--text-md);
-    line-height: 1;
-    cursor: pointer;
-  }
-  .dsel.armed > button { color: var(--danger); }
-  @media (hover: hover) {
-    .dsel > button:not(.dname):hover { color: var(--danger); background: var(--active, var(--hover)); }
-  }
-  .dadd {
-    anchor-name: var(--a);
-    font: inherit;
-    font-size: var(--text-sm);
-    padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
-    border: 1px dashed var(--edge);
     background: none;
-    color: var(--muted);
+    color: inherit;
+    font: inherit;
     cursor: pointer;
   }
+  .place > button:not(.dname) { width: 28px; height: 28px; font-size: var(--text-md); line-height: 1; @media (min-width: 641px) { width: 24px; height: 24px; } }
+  .place:not(.armed) > button:not(.dname) { color: var(--faint); }
+  /* the name opens .haulpop; the whole left of the chip is its tap area */
+  .place > .dname { padding: 6px var(--space-3); margin: -2px calc(-1 * var(--space-2)) -2px calc(-1 * var(--space-3)); }
   @media (hover: hover) {
-    .dadd:hover { color: var(--strong); border-color: var(--muted); }
+    .place > button:hover { background: var(--hover); }
+    .place > button:not(.dname):hover { color: var(--danger); }
   }
-  /* "copy from a trip…": dressed like + add, but a plain select underneath */
-  .form .dests .dcopy {
+  .picker > .chip { anchor-name: var(--a); }
+  /* "copy from a trip…": a plain select dressed as a chip */
+  .form .chips .dcopy {
     width: auto;
     max-width: 14rem;
-    min-height: 0;
-    font: inherit;
-    font-size: var(--text-sm);
-    padding: var(--space-1) var(--space-3);
+    padding: 6px 14px;
     border-radius: var(--radius-pill);
-    border: 1px dashed var(--edge);
     background: none;
     color: var(--muted);
     cursor: pointer;
     text-overflow: ellipsis;
-    /* iOS zooms into a focused control under 16px */
-    @media (max-width: 640px) { font-size: var(--control-font); }
+    @media (min-width: 641px) { font-size: var(--text-sm); padding: 4px 11px; }
   }
 
   /* the place picker: a popover, so it sits in the top layer. Its list has a
@@ -210,18 +154,17 @@
   }
   .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
   /* an airport's size next to the others found: the main one stands out */
-  .plist .size { font-weight: 500; font-size: var(--text-2xs); color: var(--faint); padding: 0 6px; border-radius: var(--radius-pill); border: 1px solid var(--line); }
-  .plist .size.main { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
-  .plist .size.big { color: var(--fg); }
+  .plist .tag { font-weight: 400; }
+  .plist .tag.main { color: var(--accent); font-weight: 500; }
   .plist button span { margin-left: auto; font-size: var(--text-2xs); color: var(--faint); }
   @media (hover: hover) {
     .plist button:hover { background: var(--hover); }
   }
-  .plist .none { padding: var(--space-2); font-size: var(--text-xs); color: var(--faint); }
+  .plist .hint { padding: var(--space-2); }
 
   /* ---- places by haul: a row each for short, medium and long. A place's
      name is a button that opens .haulpop to move it. ---- */
-  .hauls { display: flex; flex-direction: column; margin-bottom: var(--space-3); border-top: 1px solid var(--line); }
+  .hauls { margin-bottom: var(--space-3); }
   .haulrow {
     display: grid;
     gap: var(--space-2) var(--space-4);
@@ -230,54 +173,16 @@
     @media (min-width: 641px) { grid-template-columns: 80px 1fr; align-items: baseline; }
   }
   .hl { font-weight: 500; color: var(--fg); font-size: var(--text-sm); }
-  .dsel .dname {
-    width: auto;
-    height: auto;
-    border-radius: var(--radius-pill);
-    margin: -2px 0 -2px calc(-1 * var(--space-2));
-    padding: 2px var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--fg);
-    text-decoration: underline dotted var(--faint);
-    text-underline-offset: 3px;
-    /* phones: a comfortable thing to tap */
-    @media (max-width: 640px) { padding: 6px var(--space-2); margin-block: -6px; }
-  }
-  @media (hover: hover) {
-    .dsel .dname:hover { color: var(--strong); background: var(--active, var(--hover)); }
-  }
-
   .haulpop { gap: var(--space-3); }
-  .haulpop .hp-head { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+  .haulpop .hp-head { font-size: var(--text-sm); color: var(--muted); }
   .haulpop .hp-head b { color: var(--fg); font-weight: 600; }
   .haulpop .hp-head i { font-style: normal; font-size: var(--text-xs); color: var(--faint); }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-  .seg button, .haulpop .bydist {
-    min-height: 44px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: none;
-    color: var(--fg);
-    font: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  .haulpop .bydist { min-height: 40px; color: var(--muted); font-size: var(--text-xs); }
-  .haulpop .bydist.on { border-style: dashed; }
-  :is(.seg button, .haulpop .bydist):disabled { opacity: 0.6; cursor: default; }
-  @media (hover: hover) {
-    .seg button:not(.on):hover, .haulpop .bydist:not(.on):hover { background: var(--hover); }
-  }
-  .haulpop :is(.hint, .err) { margin: 0; }
+  .haulpop > .chip { justify-content: center; }
 
   /* ---- deal rules: folded, each line reads as a sentence ---- */
-  .rules > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: var(--space-1); }
-  .rules > summary::-webkit-details-marker { display: none; }
-  .rules > summary .shead::after { content: " ›"; color: var(--faint); font-weight: 400; }
-  .rules[open] > summary .shead::after { content: " ⌄"; }
-  .rules > summary .sub { margin: 0; }
-  .rules[open] > summary { margin-bottom: var(--space-4); }
+  /* on a phone the line about it drops under the name */
+  .rules > summary { flex-wrap: wrap; }
+  .rules[open] > summary { margin-bottom: var(--space-2); }
   .rtable { display: flex; flex-direction: column; gap: var(--space-4); }
   .rrow {
     display: grid;
@@ -290,10 +195,8 @@
   .rl i { font-style: normal; font-weight: 400; font-size: var(--text-xs); color: var(--faint); }
   .rline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
   .rules input.num { width: 84px; }
-  .rules .fold { margin-top: var(--space-5); }
-  .rules .fold > summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); margin-bottom: var(--space-3); }
+  .rules .fold { margin: var(--space-4) 0; }
+  .rules .fold > summary { margin-bottom: var(--space-2); }
   .rules .check { font-size: var(--text-sm); color: var(--muted); }
-  .rules .err { margin-top: var(--space-3); }
-  .rules .form-actions { margin-top: var(--space-5); }
+  .rules :is(.err, .form-actions) { margin-top: var(--space-4); }
 }
-

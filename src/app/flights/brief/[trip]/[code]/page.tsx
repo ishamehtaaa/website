@@ -46,8 +46,8 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
   return (
     <div className="flights-page shell">
       <TopBar title={place.name} parent={{ href: `/flights#${trip.id}`, label: "flights" }} />
-      <main className="brief">
-        <p className="b-trip">
+      <main className="brief column">
+        <p className="sub">
           {trip.name} · {wd(trip.depart)} {md(trip.depart)} → {wd(trip.return)} {md(trip.return)} · {trip.nights} nights
         </p>
 
@@ -57,12 +57,12 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
           <p className="note">plans need ANTHROPIC_API_KEY on the server.</p>
         )}
         {making && (
-          <p className="b-state">
+          <p className="note">
             {g ? "updating this brief…" : "making this brief: it reads what people say about the place, so it takes a few minutes."}
           </p>
         )}
-        {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="b-state">no day-by-day plan for this one yet.</p>}
-        {b.status === "failed" && <p className="b-state err">this one didn&rsquo;t work ({b.error}). it tries again in a few hours.</p>}
+        {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="note">no day-by-day plan for this one yet.</p>}
+        {b.status === "failed" && <p className="err">this one didn&rsquo;t work ({b.error}). it tries again in a few hours.</p>}
 
         {g && <p className="b-sum">{g.summary}</p>}
 
@@ -71,24 +71,24 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         {b.events && (
           <section>
             <h2 className="shead">what&rsquo;s on</h2>
-            <p className="b-season">{b.events.season}</p>
-            {b.events.weather && <p className="b-season">forecast: {b.events.weather}</p>}
+            <p className="note">{b.events.season}</p>
+            {b.events.weather && <p className="note">forecast: {b.events.weather}</p>}
             {b.events.conditions.map(c => (
-              <p key={c.what} className="b-season">
+              <p key={c.what} className="note">
                 heads up: {c.what}: {c.note}
               </p>
             ))}
             {b.events.events.length === 0 ? (
               <p className="note">nothing big on those dates.</p>
             ) : (
-              <ul className="cards">
+              <ul className="rows">
                 {b.events.events.map(e => (
-                  <li key={e.title}>
+                  <li key={e.title} className="entry">
                     <details>
-                      <summary>
-                        <span className="c-title">{e.title}</span>
-                        <span className="c-meta">{e.when}</span>
-                        <span className="c-why">{e.what}</span>
+                      <summary className="row">
+                        <span className="r-title">{e.title}</span>
+                        <span className="r-meta">{e.when}</span>
+                        <span className="r-excerpt">{e.what}</span>
                       </summary>
                       <p className="c-how">{e.how}</p>
                       <Sources list={e.sources} />
@@ -103,17 +103,17 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         {g && (
           <section>
             <h2 className="shead">{b.itinerary ? "more ideas" : "things to do"}</h2>
-            <ul className="cards">
+            <ul className="rows">
               {items.map(i => (
-                <li key={i.title}>
+                <li key={i.title} className="entry">
                   <details>
-                    <summary>
-                      <span className="c-title">{i.title}</span>
-                      <span className="c-meta">
+                    <summary className="row">
+                      <span className="r-title">{i.title}</span>
+                      <span className="r-meta">
                         {i.area} · {CATEGORY_LABEL[i.category]} · {i.time_needed}
                         {i.book_ahead && ` · book ${i.book_ahead} ahead`}
                       </span>
-                      <span className="c-why">{i.why}</span>
+                      <span className="r-excerpt">{i.why}</span>
                     </summary>
                     <p className="c-how">{i.how}</p>
                     {i.open && <p className="c-how">open: {i.open}</p>}
@@ -160,7 +160,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         )}
 
         {g && (
-          <p className="b-foot">
+          <p className="hint">
             from what people wrote online{b.madeAt && `, as of ${md(b.madeAt.slice(0, 10))}`}. check hours and dates before you go.
           </p>
         )}
@@ -178,7 +178,7 @@ function Plan({ it, plannedAt }: { it: Itinerary; plannedAt: string | null }) {
     <section>
       <h2 className="shead">the plan</h2>
       {plannedAt && (
-        <p className="b-state">
+        <p className="note">
           {it.reason ? `re-planned ${md(plannedAt.slice(0, 10))}: ${it.reason}` : `planned ${md(plannedAt.slice(0, 10))}`}
         </p>
       )}

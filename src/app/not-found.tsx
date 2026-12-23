@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginLink } from "@/components/SideNavDrawer";
+import { TopBar } from "@/components/TopBar";
 
 export const metadata: Metadata = { title: "not found" };
 
@@ -7,16 +8,14 @@ export const metadata: Metadata = { title: "not found" };
 // a way in for the owner when they're logged out.
 export default function NotFound() {
   return (
-    <div className="deadend">
-      <div className="deadend-card">
-        <p>404 — there&apos;s nothing here</p>
-        <nav>
-          <a className="btn" href="/">
-            ← back home
-          </a>
-          <LoginLink className="btn" />
-        </nav>
-      </div>
+    <div className="shell">
+      <TopBar title="there's nothing here" />
+      <nav className="form-actions">
+        <a className="btn" href="/">
+          ← back home
+        </a>
+        <LoginLink className="btn" />
+      </nav>
     </div>
   );
 }

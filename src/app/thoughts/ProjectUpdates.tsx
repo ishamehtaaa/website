@@ -24,7 +24,9 @@ export function ProjectUpdates({ postId, updates, owner }: { postId: number; upd
   return (
     <section className="project-updates">
       <div className="project-updates-head">
-        <h3>updates</h3>
+        <h2 className="shead">
+          updates {updates.length > 0 && <span>{updates.length}</span>}
+        </h2>
         {owner && !adding && (
           <button type="button" className="btn primary" onClick={() => setAdding(true)}>
             + update
@@ -40,10 +42,10 @@ export function ProjectUpdates({ postId, updates, owner }: { postId: number; upd
                 <UpdateForm key={u.updatedAt} update={u} onDone={() => setEditing(null)} />
               ) : (
                 <>
-                  <p className="thought-meta">
+                  <p className="post-meta">
                     <LocalDate value={u.createdAt} options={WHEN} />
                     {owner && (
-                      <button type="button" className="link-btn" onClick={() => setEditing(u.id)}>
+                      <button type="button" className="textlink" onClick={() => setEditing(u.id)}>
                         edit
                       </button>
                     )}
@@ -60,7 +62,7 @@ export function ProjectUpdates({ postId, updates, owner }: { postId: number; upd
           ))}
         </ol>
       ) : (
-        !adding && <p className="thought-empty">no updates yet</p>
+        !adding && <p className="note">no updates yet</p>
       )}
     </section>
   );
@@ -140,9 +142,9 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
         pick(file);
       }}
     >
-      <textarea value={body} onChange={e => setBody(e.target.value)} rows={6} placeholder="what’s new?" autoFocus />
+      <textarea value={body} onChange={e => setBody(e.target.value)} rows={6} placeholder="what’s new?" aria-label="what’s new" autoFocus />
       {picture && <img className="thought-picture" src={picture} alt="" />}
-      <div className="thought-actions">
+      <div className="form-actions">
         <button type="submit" className="btn primary" disabled={busy || picking}>
           {busy ? "saving…" : update ? "save" : "post update"}
         </button>
@@ -158,12 +160,12 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
           cancel
         </button>
         {update && (
-          <button type="button" className={`btn thought-delete${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
-            {armed ? "tap again to delete" : "delete"}
+          <button type="button" className={`btn del${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
+            {armed ? "delete?" : "delete"}
           </button>
         )}
       </div>
-      {error && <p className="thought-error" role="alert">{error}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
       <input
         ref={fileInput}
         type="file"

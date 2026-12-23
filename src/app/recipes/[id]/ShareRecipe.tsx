@@ -7,11 +7,11 @@ export function ShareRecipe({ id }: { id: string }) {
     const url = new URL(`/recipes/${encodeURIComponent(id)}`, window.location.origin);
     try {
       await navigator.clipboard.writeText(url.href);
-      flash("Recipe link copied");
+      flash("recipe link copied");
     } catch {
-      flash("Couldn’t copy the link. Use the recipe URL in your address bar.");
+      flash("couldn’t copy the link. use the recipe URL in your address bar.");
     }
   }
 
-  return <button type="button" className="textlink recipe-share" onClick={copyRecipe}>Share</button>;
+  return <button type="button" className="btn" onClick={copyRecipe}>share</button>;
 }

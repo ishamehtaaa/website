@@ -3,8 +3,6 @@
    theirs. Tap a transaction to split it. */
 
 .money-page {
-  .mn-empty { padding: var(--space-5); display: grid; gap: var(--space-2); max-width: 520px; }
-
   /* ---- friends ---- */
   .mn-friends {
     display: flex;
@@ -12,26 +10,16 @@
     gap: var(--space-2);
     margin-bottom: var(--space-4);
   }
+  /* a chip with two lines: who, and what they owe */
   .mn-friend {
     display: grid;
-    text-align: left;
+    justify-items: start;
     gap: 2px;
-    font: inherit;
-    color: var(--fg);
-    background: var(--surface);
-    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     padding: var(--space-2) var(--space-3);
-    cursor: pointer;
     min-width: 110px;
-  }
-  .mn-friend b { font-weight: 600; color: var(--strong); }
-  .mn-friend span { font-size: var(--text-sm); color: var(--muted); }
-  .mn-friend span.owes { color: var(--accent); }
-  .mn-friend.active { border-color: var(--accent); background: var(--active); }
-  @media (hover: hover) {
-    .mn-friend:hover { border-color: var(--edge); }
-    .mn-friend.active:hover { border-color: var(--accent); }
+    b { font-weight: 600; font-size: var(--text-base); color: var(--strong); }
+    .owes { color: var(--accent); }
   }
 
   .mn-friendbar {
@@ -51,6 +39,7 @@
     align-items: center;
     gap: var(--space-2) var(--space-3);
     margin-bottom: var(--space-4);
+    .tabs { margin-left: calc(-1 * var(--space-3)); }
   }
   .mn-search {
     flex: 1;
@@ -67,7 +56,9 @@
     grid-template-columns: 3.5em 1fr auto;
     align-items: baseline;
     gap: var(--space-3);
-    width: 100%;
+    /* the wash reaches a little past the text, which stays on the page's edge */
+    width: calc(100% + 2 * var(--space-1));
+    margin-inline: calc(-1 * var(--space-1));
     padding: var(--space-3) var(--space-1);
     font: inherit;
     text-align: left;
@@ -101,46 +92,36 @@
   }
   .mn-docs li:last-child { border-bottom: 0; }
   .mn-doc-name { overflow-wrap: anywhere; }
-  .mn-docs li .note { grid-column: 1; font-size: var(--text-sm); }
+  .mn-docs .note { grid-column: 1; }
   .mn-doc-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: var(--space-2); }
 
   /* ---- dialogs (rendered inside the page, so they're in scope here) ---- */
-  .mn-error { color: var(--danger); font-size: var(--text-sm); margin-top: var(--space-3); }
+  .modal .note {
+    font-size: var(--text-sm);
+    b { color: var(--strong); font-weight: 600; }
+  }
+  /* wider on desktop when there's a file or a preview table */
+  .modal:has(.mn-drop, .mn-preview) {
+    @media (min-width: 641px) { width: min(560px, calc(100vw - 32px)); }
+  }
 
-  .mn-share { display: grid; gap: var(--space-3); }
-  .mn-share-sub { color: var(--muted); }
-  .mn-share-sub b { color: var(--strong); font-weight: 600; }
   .mn-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
   .mn-pick li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 40px; }
+  .mn-settle { max-height: 40svh; overflow-y: auto; }
+  .mn-settle .check { min-width: 0; }
+  .mn-settle-what { display: grid; min-width: 0; overflow-wrap: anywhere; }
   .mn-share-amt { font-variant-numeric: tabular-nums; color: var(--accent); }
   input.mn-share-amt { width: 7.5em; text-align: right; color: var(--fg); }
   .mn-newfriend { display: flex; gap: var(--space-2); }
-  /* hide / not shared sit apart from cancel and save */
+  /* hide / not shared / remove sit apart from cancel and save */
   .mn-dialog-start { display: flex; gap: var(--space-2); margin-right: auto; }
-  .mn-paidback { font-size: var(--text-sm); color: var(--muted); }
-  .mn-settle { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); max-height: 40vh; overflow-y: auto; }
-  .mn-settle li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 40px; }
-  .mn-settle .check { align-items: center; min-width: 0; }
-  .mn-settle-what { display: grid; min-width: 0; overflow-wrap: anywhere; }
-  .mn-settle-what .note { font-size: var(--text-sm); }
-  .mn-report-open { margin-top: var(--space-3); font-size: var(--text-sm); color: var(--muted); }
-
-  /* the upload dialog is wider on desktop, for the preview */
-  .modal:has(.mn-upload) {
-    @media (min-width: 641px) { width: min(560px, calc(100vw - 32px)); }
-  }
-  .mn-upload { display: grid; gap: var(--space-3); }
-  .mn-drop .note { font-size: var(--text-sm); }
-
-  .mn-columns { display: grid; gap: var(--space-3); }
-  .mn-columns summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
-  .mn-columns[open] { padding-bottom: var(--space-2); }
-  .mn-columns[open] > :not(summary) { margin-top: var(--space-3); }
-  .mn-cols { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 
   .mn-preview { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
   .mn-preview td { padding: var(--space-1) var(--space-2) var(--space-1) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .mn-preview td:first-child { color: var(--faint); white-space: nowrap; }
   .mn-preview td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; }
   .mn-preview td.in { color: var(--positive); }
+
+  /* everything in a dialog is spaced like its fields */
+  :is(.mn-form, .mn-columns) > * + * { margin-top: var(--space-3); }
 }

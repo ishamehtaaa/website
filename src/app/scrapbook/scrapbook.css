@@ -8,30 +8,35 @@ body:has(.scrapbook-page) { height: 100%; }
 body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 
 .scrapbook-page {
-  /* ---- toolbar, fixed in the corner; a frosted strip so it reads over items ---- */
+  /* ---- the top bar, laid out like every other page's, but fixed across the
+     top on a frosted strip so it reads over items ---- */
   .bar {
     position: fixed;
-    top: max(var(--space-3), var(--safe-top));
-    left: max(var(--space-3), var(--safe-left));
+    top: 0;
+    left: 0;
+    right: 0;
     z-index: 10000;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-    max-width: calc(100vw - 24px);
-    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--bg) 80%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    @media (min-width: 641px) {
-      top: var(--space-4);
-      left: var(--space-4);
-      max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: max(var(--space-4), var(--safe-top)) max(var(--space-4), var(--safe-right)) var(--space-2) max(var(--space-4), var(--safe-left));
+    @media (min-width: 641px) { padding: var(--space-6) var(--space-6) var(--space-3); }
+    /* the frost is a layer of its own: a filter on the bar itself would pin
+       the phone's add buttons to the bar instead of the screen */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
   }
-  .bar .boards { gap: 0; }
-  .bar .boards::before { content: ""; width: 1px; height: 14px; background: var(--edge); margin-right: var(--space-2); }
+  /* boards: a row of their own on phones, beside the title on desktop */
+  .bar .title { @media (min-width: 641px) { flex: none; max-width: 100%; margin-right: var(--space-3); } }
+  .bar .boards {
+    @media (max-width: 640px) { order: 1; flex-basis: 100%; }
+    @media (min-width: 641px) { min-height: var(--bar-h); }
+  }
   /* the "board ⋯" menu: a popover, so it sits in the top layer. Pinned under
      its button where anchor positioning works, centred where it doesn't. */
   .owner-controls { anchor-name: --board-menu; }
@@ -88,6 +93,7 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
              max(var(--space-4), var(--safe-right))
              calc(var(--space-3) + var(--safe-bottom))
              max(var(--space-4), var(--safe-left));
+    gap: var(--space-3);
     background: var(--bg);
     border-top: 1px solid var(--line);
     @media (min-width: 641px) {
@@ -198,13 +204,14 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     .item .del:hover { color: var(--danger); border-color: var(--danger); }
   }
 
-  /* note (paper colours stay literal) */
+  /* note: the same paper as the guestbook, in both themes */
   .item.note {
-    background: #fdf8e4;
-    color: #2b2b2b;
+    background: var(--paper);
+    color: var(--paper-ink);
+    border: 1px solid var(--paper-line);
     padding: var(--space-3) 14px;
-    border-radius: 3px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 18px var(--shadow);
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -221,7 +228,7 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     background: #fafafa;
     padding: var(--space-2) var(--space-2) 10px;
     border-radius: 2px;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 22px var(--shadow);
   }
   .item.image img {
     display: block;
@@ -245,7 +252,7 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     color: #cfe3f5;
     padding: 10px var(--space-3);
     border-radius: 5px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 6px 18px var(--shadow);
     width: min(68vw, 240px);
     font-size: var(--text-md);
     @media (min-width: 641px) {
@@ -271,11 +278,8 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    color: var(--muted);
     text-align: center;
     pointer-events: none;
-    font-size: var(--text-touch);
-    @media (min-width: 641px) { font-size: var(--text-base); }
   }
 
   /* shown while something is dragged over the page */

@@ -9,12 +9,12 @@
   --watch: var(--accent);
   --closed: var(--faint);
 
-  & a { color: inherit; }
+  & a:not([class]) { color: inherit; }
 
   /* ---- top bar: scan status ---- */
   .stamp { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
   .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--positive); }
-  .pip.warn { background: var(--accent); }
+  .pip.warn { background: var(--warn); }
   .pip.bad { background: var(--danger); }
 
   /* each verdict's colour, for whatever wears it (calendar days,
@@ -27,8 +27,7 @@
   .none { --c: var(--closed); }
 
   /* ---- health ---- */
-  .health { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-  .health { font-size: var(--text-sm); }
+  .health { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); font-size: var(--text-sm); }
 
   /* ---- calendar: short rows, each trip one soft band in its verdict's
      colour (wfh a little deeper, pto deeper still) ---- */
@@ -97,12 +96,7 @@
 
   /* ---- trip cards ---- */
   .trips { display: flex; flex-direction: column; gap: var(--space-3); }
-  .trip {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    scroll-margin-top: 16px;
-  }
+  .trip { scroll-margin-top: var(--space-4); }
   .trip > summary {
     list-style: none;
     cursor: pointer;
@@ -270,13 +264,11 @@
 
   /* ---- stays: per place, cheapest hotel and rental, more folded under ---- */
   .stays { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); }
-  .st-head { font-size: var(--text-xs); color: var(--faint); font-weight: 500; }
-  .st-head span { font-weight: 400; }
   .st-place {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--space-1) var(--space-4);
-    align-items: start;
+    align-items: baseline;
     @media (min-width: 641px) { grid-template-columns: 120px 1fr 1fr; }
   }
   .st-name {
@@ -287,10 +279,6 @@
   }
   .st-kind { color: var(--muted); min-width: 0; }
   .st-kind.none { color: var(--faint); font-size: var(--text-xs); }
-  .st-kind > summary { list-style: none; cursor: pointer; }
-  .st-kind > summary::-webkit-details-marker { display: none; }
-  .st-kind > summary::after { content: " ▾"; font-size: 10px; color: var(--faint); }
-  .st-kind[open] > summary::after { content: " ▴"; }
   .st-kind b { color: var(--strong); font-weight: 600; }
   .st-n { color: var(--faint); font-size: var(--text-xs); }
   .st-kind ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
@@ -311,33 +299,12 @@
   }
 
   /* ---- plans: a link per place to its brief ---- */
-  .plans { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); margin-top: var(--space-4); }
-  .pl-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pl {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    padding: 6px var(--space-3);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--hover);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .pl span { font-size: var(--text-xs); color: var(--faint); }
-  .pl.failed span:first-of-type { color: var(--danger); }
-  @media (hover: hover) {
-    .pl:hover { border-color: var(--muted); }
-  }
+  .chip .failed { color: var(--danger); }
 
   /* ---- other fares ---- */
   /* calendar and other fares: closed sections under the trips */
   .sect { margin-top: var(--space-6); }
-  .sect > summary { list-style: none; cursor: pointer; }
-  .sect > summary::-webkit-details-marker { display: none; }
-  .sect > summary::before { content: "▸"; color: var(--faint); font-size: var(--text-xs); }
-  .sect[open] > summary::before { content: "▾"; }
-  .sect[open] > summary { margin-bottom: var(--space-3); }
+  .sect[open] > summary { margin-bottom: var(--space-1); }
   .orow {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -356,17 +323,4 @@
   .orow .odates { grid-area: dates; font-size: var(--text-sm); color: var(--muted); }
   .orow .badges { grid-area: sigs; }
   .orow .dest { grid-area: dest; }
-  .more > summary {
-    list-style: none;
-    cursor: pointer;
-    display: inline-block;
-    margin-top: var(--space-3);
-    font-size: var(--text-sm);
-    color: var(--muted);
-    padding: 5px var(--space-3);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-pill);
-  }
-  .more > summary::-webkit-details-marker { display: none; }
-  .more[open] > summary { display: none; }
 }
