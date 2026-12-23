@@ -51,7 +51,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
           {trip.name} · {wd(trip.depart)} {md(trip.depart)} → {wd(trip.return)} {md(trip.return)} · {trip.nights} nights
         </p>
 
-        <BriefControls code={place.code} interests={b.interests} owner={owner} making={making} />
+        <BriefControls trip={trip.id} code={place.code} interests={b.interests} owner={owner} making={making} hasPlan={!!b.itinerary} />
 
         {!briefsEnabled() && b.status === "none" && (
           <p className="note">plans need ANTHROPIC_API_KEY on the server.</p>
@@ -61,6 +61,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
             {g ? "updating this brief…" : "making this brief: it reads what people say about the place, so it takes a few minutes."}
           </p>
         )}
+        {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="b-state">no day-by-day plan for this one yet.</p>}
         {b.status === "failed" && <p className="b-state err">this one didn&rsquo;t work ({b.error}). it tries again in a few hours.</p>}
 
         {g && <p className="b-sum">{g.summary}</p>}

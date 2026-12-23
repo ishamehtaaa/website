@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { and, eq } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { loadFlights, type Trip } from "./flights";
+import { HttpError } from "./http";
 
 // Trip briefs: for each place on an upcoming trip, a day-by-day plan concrete
 // enough to follow (what to do, where exactly, what to rent or book, when),
@@ -22,12 +23,17 @@ import { loadFlights, type Trip } from "./flights";
 //   itinerary  per trip and place, written from the guide and events alone:
 //              no searching of its own.
 //
+// Every place gets a guide, but I only go to one per trip, so events and plans
+// are made for a trip's few cheapest places (PLANS_PER_TRIP) and any I open.
+//
 // A plan isn't redone on a timer. Every page view checks what it was made
 // from (dates, work days, interests, the guide, what's on) and re-plans only
 // when one of those changed, saying which.
 //
-// The queue is the database itself: rows are pending until a worker in this
-// process makes them. A row left "working" by a restart is picked up again.
+// The queue is the database itself: rows are pending until this process makes
+// them, a few at a time: what I just opened, then the soonest trip's cheapest
+// places, then the guides left over (see nextJob()). A row left "working" by a
+// restart is picked up again.
 
 export const INTERESTS = ["food", "outdoors", "neighbourhoods", "slow"] as const;
 export type Interest = (typeof INTERESTS)[number];
@@ -81,6 +87,9 @@ const SETTLE_MS = 60_000; // after an interests change, wait this long before re
 const FORECAST_DAYS = 10; // closer than this, events look up the forecast too
 // jobs started in a day, at most: each is a batch of web searches
 const DAILY_LIMIT = Number(process.env.BRIEF_JOBS_PER_DAY || 30);
+// places per trip that get a day-by-day plan without being opened
+const PLANS_PER_TRIP = Number(process.env.BRIEF_PLANS_PER_TRIP || 3);
+const AT_ONCE = 3; // jobs under way together
 
 type Status = "pending" | "working" | "ready" | "failed";
 const now = () => new Date().toISOString();
@@ -136,6 +145,7 @@ export function tripDays(trip: Trip): { date: string; weekday: string; kind: Day
 
 export type BriefView = {
   status: Status | "none";
+  planned: boolean; // whether it gets a day-by-day plan (false: the guide only, until I open it)
   error: string | null;
   guide: Guide | null;
   events: Events | null;
@@ -156,7 +166,8 @@ export function briefFor(trip: Trip, code: string): BriefView {
     .where(and(eq(t.travelTripBriefs.tripId, trip.id), eq(t.travelTripBriefs.code, code)))
     .get();
   const sameDates = brief && brief.depart === trip.depart && brief.returnOn === trip.return;
-  const statuses = [guide?.status, sameDates ? brief.status : guide ? "pending" : undefined].filter(Boolean) as Status[];
+  const planned = plannedCodes(trip).includes(code);
+  const statuses = [guide?.status, !planned ? undefined : sameDates ? brief.status : guide ? "pending" : undefined].filter(Boolean) as Status[];
   const status: BriefView["status"] = !statuses.length
     ? "none"
     : statuses.includes("failed")
@@ -169,7 +180,8 @@ export function briefFor(trip: Trip, code: string): BriefView {
   const itinerary = sameDates ? parsePlan(brief.itinerary) : null;
   return {
     status,
-    error: guide?.status === "failed" ? guide.error : sameDates && brief.status === "failed" ? brief.error : null,
+    planned,
+    error: guide?.status === "failed" ? guide.error : planned && sameDates && brief.status === "failed" ? brief.error : null,
     guide: parseGuide(guide?.body ?? null),
     events: sameDates ? parseEvents(brief.events) : null,
     itinerary,
@@ -185,6 +197,53 @@ export function tripPlaces(trip: Trip): { code: string; name: string }[] {
   for (const f of trip.fares) seen.set(f.dest, f.dest_name);
   for (const m of trip.missing) seen.set(m.dest, m.dest_name);
   return [...seen].map(([code, name]) => ({ code, name }));
+}
+
+// ---- which places get a plan ----
+
+// A place's cheapest price on any of the trip's days; Infinity without one.
+function cheapest(trip: Trip, code: string): number {
+  const prices = trip.fares
+    .filter(f => f.dest === code)
+    .flatMap(f => (f.flex?.length ? f.flex.map(p => p.price_num) : [Number(f.price.replace(/[^\d.]/g, "")) || Infinity]));
+  return Math.min(Infinity, ...prices);
+}
+
+// The places on a trip that get a day-by-day plan, in the order to make them:
+// opened ones still without a plan, then by price. Places planned already keep
+// their spots, so prices moving about doesn't buy new plans every day.
+function plannedCodes(trip: Trip): string[] {
+  const rows = getDb().select().from(t.travelTripBriefs).where(eq(t.travelTripBriefs.tripId, trip.id)).all();
+  const places = tripPlaces(trip)
+    .map(({ code }) => {
+      const row = rows.find(b => b.code === code);
+      const made = !!row?.itinerary && row.depart === trip.depart && row.returnOn === trip.return;
+      return { code, made, opened: !!row?.openedAt, price: cheapest(trip, code) };
+    })
+    .sort((a, b) => (a.price === b.price ? 0 : a.price - b.price));
+  const auto = places
+    .filter(p => (p.made && !p.opened) || p.price < Infinity)
+    .sort((a, b) => Number(b.made && !b.opened) - Number(a.made && !a.opened))
+    .slice(0, PLANS_PER_TRIP);
+  return places
+    .filter(p => p.opened || auto.includes(p))
+    .sort((a, b) => Number(b.opened && !b.made) - Number(a.opened && !a.made))
+    .map(p => p.code);
+}
+
+// I opened a place's page: it gets a plan, whatever it costs to fly there.
+export async function openPlace(tripId: string, code: string) {
+  const loaded = await loadFlights();
+  if (!("data" in loaded)) return;
+  const { windows, meta } = loaded.data;
+  const trip = windows.find(w => w.id === tripId);
+  if (!trip || !tripPlaces(trip).some(p => p.code === code)) throw new HttpError(404, "no such trip");
+  getDb()
+    .insert(t.travelTripBriefs)
+    .values({ tripId, code, depart: trip.depart, returnOn: trip.return, openedAt: now() })
+    .onConflictDoUpdate({ target: [t.travelTripBriefs.tripId, t.travelTripBriefs.code], set: { openedAt: now() } })
+    .run();
+  topUp(windows, meta.today);
 }
 
 // ---- what a plan was made from ----
@@ -230,10 +289,10 @@ const stage = (day: string, depart: string) => {
 
 // ---- changing ----
 
-// the running worker, the trips as the latest page view saw them, and when
-// each place's interests last changed
+// how many jobs are under way, the trips as the latest page view saw them, and
+// when each place's interests last changed
 const worker = globalThis as unknown as {
-  __briefs?: Promise<void>;
+  __briefJobs?: number;
   __briefTrips?: Trip[];
   __toggled?: Map<string, number>;
   __soon?: ReturnType<typeof setTimeout>;
@@ -269,7 +328,8 @@ function plan(trips: Trip[], today: string) {
     (status === "failed" && hoursSince(attemptAt) > RETRY_FAILED_HOURS) ||
     (status === "working" && hoursSince(attemptAt) * 60 > STUCK_MINUTES);
 
-  for (const trip of trips.filter(w => w.return >= today)) {
+  for (const trip of trips) {
+    const planned = plannedCodes(trip);
     for (const p of tripPlaces(trip)) {
       const g = db.select().from(t.travelGuides).where(eq(t.travelGuides.code, p.code)).get();
       if (!g) db.insert(t.travelGuides).values({ code: p.code, name: p.name }).run();
@@ -279,6 +339,7 @@ function plan(trips: Trip[], today: string) {
       )
         db.update(t.travelGuides).set({ status: "pending" }).where(eq(t.travelGuides.code, p.code)).run();
 
+      if (!planned.includes(p.code)) continue;
       const where = and(eq(t.travelTripBriefs.tripId, trip.id), eq(t.travelTripBriefs.code, p.code));
       const b = db.select().from(t.travelTripBriefs).where(where).get();
       const fresh = { depart: trip.depart, returnOn: trip.return, status: "pending" as const, events: null, itinerary: null, madeFor: null, error: null };
@@ -320,45 +381,56 @@ function searchedToday(): number {
 }
 
 // Brings briefs for these trips up to date, in the background. Safe to call
-// on every page view: it only plans, and starts the worker if it's idle.
+// on every page view: it only plans, and starts jobs if there's room.
 export function topUp(trips: Trip[], today: string) {
   if (!briefsEnabled()) return;
-  plan(trips, today);
-  worker.__briefTrips = trips;
-  worker.__briefs ??= work().finally(() => {
-    worker.__briefs = undefined;
-  });
+  const upcoming = trips.filter(w => w.return >= today).sort((a, b) => a.depart.localeCompare(b.depart));
+  plan(upcoming, today);
+  worker.__briefTrips = upcoming;
+  fill();
 }
 
-async function work() {
-  const db = getDb();
-  for (;;) {
-    const guide = db.select().from(t.travelGuides).where(eq(t.travelGuides.status, "pending")).get();
-    if (guide) {
-      if (searchedToday() >= DAILY_LIMIT) return;
-      await makeGuide(guide.code, guide.name);
-      continue;
-    }
-    // a trip brief whose place's guide is made
-    const brief = db
-      .select()
-      .from(t.travelTripBriefs)
-      .innerJoin(t.travelGuides, eq(t.travelGuides.code, t.travelTripBriefs.code))
-      .where(and(eq(t.travelTripBriefs.status, "pending"), eq(t.travelGuides.status, "ready")))
-      .get();
-    if (!brief) return;
-    const b = brief.travel_trip_briefs;
-    const g = brief.travel_guides;
-    const trip = worker.__briefTrips?.find(w => w.id === b.tripId);
-    const guideBody = parseGuide(g.body);
-    if (!trip || !guideBody) {
-      // a trip that's gone (or a guide that won't read): nothing to make it for
-      db.delete(t.travelTripBriefs).where(and(eq(t.travelTripBriefs.tripId, b.tripId), eq(t.travelTripBriefs.code, b.code))).run();
-      continue;
-    }
-    if (searchedToday() >= DAILY_LIMIT) return;
-    await makeTripBrief(trip, b.code, g.name, guideBody, g.madeAt, b);
+// Starts jobs until AT_ONCE are under way or there's nothing left to start;
+// each one that ends makes room for the next. A job marks its row "working"
+// before it first waits, so nothing is picked twice.
+function fill() {
+  while ((worker.__briefJobs ?? 0) < AT_ONCE && searchedToday() < DAILY_LIMIT) {
+    const job = nextJob(worker.__briefTrips ?? []);
+    if (!job) return;
+    worker.__briefJobs = (worker.__briefJobs ?? 0) + 1;
+    void job()
+      .catch(err => console.error("brief: job failed:", err))
+      .finally(() => {
+        worker.__briefJobs = (worker.__briefJobs ?? 1) - 1;
+        fill();
+      });
   }
+}
+
+// The most useful thing left to make: places I opened and am waiting on, then
+// each trip's planned places (soonest trip, cheapest first), then guides for
+// everywhere else. A plan waits for its place's guide.
+function nextJob(trips: Trip[]): (() => Promise<void>) | null {
+  const db = getDb();
+  const guides = new Map(db.select().from(t.travelGuides).all().map(g => [g.code, g]));
+  const rows = db.select().from(t.travelTripBriefs).all();
+  const wanted = trips.flatMap(trip =>
+    plannedCodes(trip).map(code => ({ trip, code, row: rows.find(b => b.tripId === trip.id && b.code === code) })),
+  );
+  const waiting = (w: (typeof wanted)[number]) => Number(!!w.row?.openedAt && !w.row.itinerary);
+  wanted.sort((a, b) => waiting(b) - waiting(a));
+
+  for (const { trip, code, row } of wanted) {
+    const g = guides.get(code);
+    if (g?.status === "pending") return () => makeGuide(g.code, g.name);
+    const body = g?.status === "ready" ? parseGuide(g.body) : null;
+    if (g && body && row?.status === "pending") return () => makeTripBrief(trip, code, g.name, body, g.madeAt, row);
+  }
+  for (const { code } of trips.flatMap(tripPlaces)) {
+    const g = guides.get(code);
+    if (g?.status === "pending") return () => makeGuide(g.code, g.name);
+  }
+  return null;
 }
 
 async function makeGuide(code: string, name: string) {
@@ -435,6 +507,23 @@ const COMMON = {
   fallbacks: "default" as const,
 };
 
+// What each step used, in the server log, to weigh models and effort against
+// cost. Dollars are at MODEL's list prices, so there's none when a fallback
+// answered; searches are $10 per 1,000.
+const PRICE = { in: 4, cacheWrite: 5, cacheRead: 0.2, out: 20 }; // $ per million tokens
+function logUsage(step: string, res: Anthropic.Beta.BetaMessage) {
+  const u = res.usage;
+  const read = u.cache_read_input_tokens ?? 0;
+  const write = u.cache_creation_input_tokens ?? 0;
+  const searches = u.server_tool_use?.web_search_requests ?? 0;
+  const dollars =
+    (u.input_tokens * PRICE.in + write * PRICE.cacheWrite + read * PRICE.cacheRead + u.output_tokens * PRICE.out) / 1e6 + searches * 0.01;
+  console.log(
+    `brief: ${step}: ${res.model}, ${u.input_tokens} in, ${read} from cache, ${write} cached, ${u.output_tokens} out, ${searches} searches` +
+      (res.model === MODEL ? `, about $${dollars.toFixed(3)}` : ""),
+  );
+}
+
 // Research with web search: returns Claude's notes, plus every URL its
 // searches turned up, so sources can be checked against what was really found.
 //
@@ -442,7 +531,7 @@ const COMMON = {
 // the worker runs back to back, and likewise for events), and, with the top-level
 // cache_control, the whole conversation so far, which a paused turn sends
 // again with the search results it has gathered.
-async function research(system: string, prompt: string, maxSearches: number) {
+async function research(step: string, system: string, prompt: string, maxSearches: number) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   const urls = new Set<string>();
   let container: string | undefined;
@@ -458,10 +547,7 @@ async function research(system: string, prompt: string, maxSearches: number) {
       ...(container ? { container } : {}),
     }).finalMessage();
     container = res.container?.id ?? container;
-    const u = res.usage;
-    console.log(
-      `brief: research turn ${turn + 1}: ${u.input_tokens} in, ${u.cache_read_input_tokens ?? 0} from cache, ${u.cache_creation_input_tokens ?? 0} cached, ${u.output_tokens} out`,
-    );
+    logUsage(`${step}, turn ${turn + 1}`, res);
     for (const block of res.content) {
       if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
         for (const r of block.content) urls.add(r.url);
@@ -486,6 +572,7 @@ async function research(system: string, prompt: string, maxSearches: number) {
 
 // Turns notes into JSON of a fixed shape (structured outputs: no tools here).
 async function shape<T>(
+  step: string,
   system: string,
   prompt: string,
   schema: Record<string, unknown>,
@@ -498,6 +585,7 @@ async function shape<T>(
     system,
     messages: [{ role: "user", content: prompt }],
   }).finalMessage();
+  logUsage(step, res);
   if (res.stop_reason === "refusal") throw new Error("Claude declined to write this up");
   if (res.stop_reason === "max_tokens") throw new Error("the write-up ran out of room");
   const text = res.content
@@ -523,12 +611,14 @@ ${TASTE}`;
 // shared by every trip there, so it carries the practical detail a plan needs.
 async function researchGuide(name: string, code: string): Promise<Guide> {
   const { notes, urls } = await research(
+    `${code} guide search`,
     RESEARCH_SYSTEM,
     `${name} (airport ${code}). Find the best things to do in food and drink, outdoors, and neighbourhoods. For each: the exact spot, gear and where to rent it with rough cost, getting there, opening days and hours (or season), whether to book and how far ahead, best time of day.
 Also: which areas to sleep in (and whether part of the place deserves its own nights), whether a car is needed, and the tourist traps to skip.`,
     14,
   );
   const guide = await shape<Omit<Guide, "v">>(
+    `${code} guide write-up`,
     `You turn research notes into a travel guide. ${VOICE}\n\n${TASTE}`,
     `Write the guide for ${name} from these notes.
 - summary: a sentence or two.
@@ -551,6 +641,7 @@ async function researchEvents(name: string, trip: Trip, guide: Guide): Promise<E
   const forecast = daysUntil(today, trip.depart) <= FORECAST_DAYS;
   const outdoors = guide.items.filter(i => i.category === "outdoors").map(i => i.title);
   const { notes, urls } = await research(
+    `${trip.id} ${name} events search`,
     RESEARCH_SYSTEM,
     `${name}, ${trip.depart} to ${trip.return}. Today is ${today}.
 - What's on then: festivals, holidays (and what they close), markets, concerts, sports, seasonal things. This year's dates where published.
@@ -559,6 +650,7 @@ async function researchEvents(name: string, trip: Trip, guide: Guide): Promise<E
     forecast ? 8 : 6,
   );
   const events = await shape<Omit<Events, "checked">>(
+    `${trip.id} ${name} events write-up`,
     `You turn research notes into a short list. ${VOICE}`,
     `From these notes, for ${name} ${trip.depart} to ${trip.return}:
 - season: a sentence or two on weather and crowds.
@@ -592,6 +684,7 @@ async function planDays(name: string, trip: Trip, guide: Guide, events: Events, 
   const likes = interests.filter(i => i !== "slow");
   const days = tripDays(trip);
   const made = await shape<Omit<Itinerary, "v" | "reason">>(
+    `${trip.id} ${name} day plan`,
     `You plan short trips day by day from a guide. ${VOICE}\n\n${TASTE}`,
     `Plan ${name}, ${trip.depart} to ${trip.return}.
 
@@ -606,7 +699,7 @@ For these dates: ${JSON.stringify({ season: events.season, forecast: events.weat
 
 - Use only things from the guide and events. Skip anything closed that weekday (see open) or ruled out by conditions; put events on their dates and, with a forecast, outdoor things on good days.
 - Keep each day in one area. Move base only if the guide says part of the place is worth its own nights.
-- bases: area, from (check-in), to (check-out), why.
+- bases: area, from (check-in) and to (check-out) as YYYY-MM-DD, why.
 - book_now: what to book, by when ("now", "2 weeks before"), why. Empty if nothing.
 - days: exactly ${days.map(d => d.date).join(", ")}, kind as given. base is where they sleep that night (leaving day: where they leave from). title is a few words.
 - slots in time order: time like "7:30" or "after work"; what as an action; where the exact spot; how the practical bit; source the item's source URL, or "".
@@ -623,6 +716,7 @@ const planned = (made: Omit<Itinerary, "v" | "reason">, reason: string): Itinera
 // ---- the shapes, as JSON schema (structured outputs) ----
 
 const str = { type: "string" };
+const day = { type: "string", format: "date" }; // YYYY-MM-DD
 const arr = (items: unknown) => ({ type: "array", items });
 const obj = (properties: Record<string, unknown>) => ({
   type: "object",
@@ -660,11 +754,11 @@ const EVENTS_SCHEMA = obj({
 });
 
 const ITINERARY_SCHEMA = obj({
-  bases: arr(obj({ area: str, from: str, to: str, why: str })),
+  bases: arr(obj({ area: str, from: day, to: day, why: str })),
   book_now: arr(obj({ what: str, by: str, why: str })),
   days: arr(
     obj({
-      date: str,
+      date: day,
       kind: { type: "string", enum: ["arrive", "off", "wfh", "leave"] },
       base: str,
       title: str,

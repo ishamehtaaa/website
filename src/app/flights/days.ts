@@ -8,8 +8,9 @@ export const ms = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 export const isoOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const addDays = (iso: string, n: number) => isoOf(ms(iso) + n * DAY);
 export const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
+// anything that isn't a day (a plan Claude dated "Mar 5") shows as it is
 export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
+  Number.isNaN(ms(iso)) ? iso : new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
 export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" }); // Mar 14
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 

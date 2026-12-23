@@ -284,7 +284,7 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
 }
 
 // What to do: a link per place to its brief (what's on, a day-by-day plan
-// and things to do), with how far along it is.
+// and things to do), with how far along it is. "guide" has no plan until I open it.
 const PLAN_STATE = { none: "not started", pending: "queued", working: "making…", ready: "", failed: "didn't work" } as const;
 
 function Plans({ trip }: { trip: Trip }) {
@@ -297,7 +297,7 @@ function Plans({ trip }: { trip: Trip }) {
         {places.map(p => (
           <Link key={p.code} href={`/flights/brief/${encodeURIComponent(trip.id)}/${p.code}`} className={`pl ${p.brief.status}`}>
             {p.name}
-            {p.brief.status !== "ready" && <span>{PLAN_STATE[p.brief.status]}</span>}
+            {p.brief.status !== "ready" ? <span>{PLAN_STATE[p.brief.status]}</span> : !p.brief.itinerary && <span>guide</span>}
             <span aria-hidden="true">→</span>
           </Link>
         ))}

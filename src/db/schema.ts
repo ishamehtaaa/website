@@ -248,6 +248,9 @@ export const travelTripBriefs = sqliteTable(
     error: text("error"),
     attemptAt: text("attempt_at"),
     madeAt: text("made_at"),
+    // when I last opened the page while it had no plan: it gets one then, even
+    // if it isn't among the trip's cheapest places
+    openedAt: text("opened_at"),
   },
   t => [uniqueIndex("idx_trip_brief").on(t.tripId, t.code)],
 );

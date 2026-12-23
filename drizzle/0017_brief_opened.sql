@@ -1,0 +1,1 @@
+ALTER TABLE `travel_trip_briefs` ADD `opened_at` text;

@@ -15,17 +15,22 @@ const LABEL: Record<Interest, string> = {
 
 // What a place's brief leans towards, as toggles (mine to change: friends
 // see them as they are), "start over", and a quiet refresh while a brief is
-// being made so it appears without a reload.
+// being made so it appears without a reload. Opening a place without a plan
+// asks for one (from here, not the page, so a link's prefetch never does).
 export function BriefControls({
+  trip,
   code,
   interests,
   owner,
   making,
+  hasPlan,
 }: {
+  trip: string;
   code: string;
   interests: Interest[];
   owner: boolean;
   making: boolean;
+  hasPlan: boolean;
 }) {
   const router = useRouter();
   const [on, setOn] = useState(interests);
@@ -39,6 +44,14 @@ export function BriefControls({
     const t = setInterval(() => router.refresh(), 15_000);
     return () => clearInterval(t);
   }, [making, router]);
+
+  const ask = owner && !hasPlan;
+  useEffect(() => {
+    if (!ask) return;
+    api(`/api/flights/briefs/${code}`, { method: "POST", body: { trip } })
+      .then(() => router.refresh())
+      .catch(e => flash(errorMessage(e, "couldn't start a plan")));
+  }, [ask, trip, code, router]);
 
   async function toggle(i: Interest) {
     const next = on.includes(i) ? on.filter(x => x !== i) : [...on, i];
