@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
+import { useUnsaved } from "@/lib/unsaved";
 import { BOOK_CATEGORIES, BOOK_MEDIA, type Book, type BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import type { BookMatch, LinkPreview } from "@/server/link-preview";
@@ -92,6 +93,9 @@ export function BookForm({
   const authorRef = useRef<HTMLInputElement>(null);
   const suggestTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const suggestSeq = useRef(0);
+
+  // an add keeps itself as a draft, so only an edit can be lost
+  useUnsaved(!isAdd && JSON.stringify(v) !== JSON.stringify(toValues(initial)));
 
   const set = (patch: Partial<Values>) => setV(cur => ({ ...cur, ...patch }));
 

@@ -32,15 +32,22 @@ export function useLatest<T>(value: T) {
 }
 
 // A delete waiting for its second tap: what's armed (or null). One that isn't
-// confirmed quietly disarms after a few seconds.
+// confirmed quietly disarms after a few seconds. ready() is false just after
+// arming, so a double-click can't be both taps.
 export function useArmed<T>() {
-  const [armed, setArmed] = useState<T | null>(null);
+  const [armed, setValue] = useState<T | null>(null);
+  const since = useRef(0);
+  const setArmed = useCallback((value: T | null) => {
+    since.current = Date.now();
+    setValue(value);
+  }, []);
+  const ready = () => Date.now() - since.current > 500;
   useEffect(() => {
     if (armed === null) return;
     const timer = setTimeout(() => setArmed(null), 3000);
     return () => clearTimeout(timer);
-  }, [armed]);
-  return [armed, setArmed] as const;
+  }, [armed, setArmed]);
+  return [armed, setArmed, ready] as const;
 }
 
 // A form's trip to the server: busy while it's away, and what to say if it

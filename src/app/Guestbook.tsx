@@ -19,7 +19,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useArmed<number>();
+  const [armed, setArmed, ready] = useArmed<number>();
   const [fresh, setFresh] = useState<number | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -49,6 +49,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   // owner only: a second tap confirms, so a stray one can't delete
   async function remove(id: number) {
     if (armed !== id) return setArmed(id);
+    if (!ready()) return;
     try {
       await api(`/api/guestbook/${id}`, { method: "DELETE" });
       setNotes(list => list.filter(n => n.id !== id));

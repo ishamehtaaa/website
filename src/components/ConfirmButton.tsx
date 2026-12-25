@@ -14,9 +14,10 @@ export function ConfirmButton({
   disabled?: boolean;
   onConfirm: () => void;
 }) {
-  const [armed, setArmed] = useArmed<true>();
+  const [armed, setArmed, ready] = useArmed<true>();
   function tap() {
     if (!armed) return setArmed(true);
+    if (!ready()) return;
     setArmed(null);
     onConfirm();
   }

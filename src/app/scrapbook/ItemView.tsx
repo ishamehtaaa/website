@@ -14,11 +14,16 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 // here, so only this item re-renders on each frame; the board hears about it
 // once, on release (onPlace).
 //
-//   mouse: drag to move, drag the corner grip to resize, double-click to remove
+//   mouse: drag to move, drag the corner grip to resize
 //   touch: hold then drag to move (a plain swipe scrolls the board), pinch or
 //          the grip to resize
-//   tap/click: select, which shows the grip and the × button
-//   (a drag's closing click never reaches onClick: filterTaps swallows it)
+//   tap/click: select, which shows the grip and the edit and × buttons
+//   double-click: edit
+//   keys, on a focused item: arrows move it, Enter edits, Delete removes
+//
+// Telling a drag from a tap is done here (moved), not by the library's
+// filterTaps: with a hold before dragging, that swallows every quick tap on a
+// touchscreen, so nothing on the board could be pressed.
 export function ItemView({
   item,
   pos,
@@ -29,6 +34,7 @@ export function ItemView({
   onLift,
   onPlace,
   onDelete,
+  onEdit,
   onImageLoad,
 }: {
   item: Item;
@@ -40,12 +46,16 @@ export function ItemView({
   onLift: (id: number) => void;
   onPlace: (id: number, pos: Pos) => void;
   onDelete: (id: number) => void;
+  // left out when the viewer can't change what things say
+  onEdit?: (id: number) => void;
   onImageLoad: () => void;
 }) {
   const [live, setLive] = useState<Pos | null>(null);
   const [dragging, setDragging] = useState(false);
   const shown = live ?? pos;
   const el = useRef<HTMLDivElement | null>(null);
+  // this press turned into a drag, so the click that ends it isn't a tap
+  const moved = useRef(false);
 
   // Dragging toward a screen edge scrolls the page so an item can travel
   // across a board bigger than the screen (on a phone, it nearly always is).
@@ -79,22 +89,25 @@ export function ItemView({
 
   const bind = useGesture(
     {
-      onDrag: ({ first, last, tap, pinching, movement: [dx, dy], xy: [px, py], event, cancel }) => {
-        if (tap) return;
+      onDrag: ({ first, last, pinching, movement: [dx, dy], xy: [px, py], event, cancel }) => {
         if (first) {
-          // links stay clickable; the grip and × have their own jobs
-          if (pinching || (event.target as Element).closest("a, .handle, .del")) return cancel();
+          // the grip and the buttons have their own jobs
+          if (pinching || (event.target as Element).closest(".handle, button")) return cancel();
           drag.current = { x0: shown.x, y0: shown.y, sx0: window.scrollX, sy0: window.scrollY, dx: 0, dy: 0, vx: 0, vy: 0, raf: 0 };
           setDragging(true);
-          onLift(item.id);
-          onSelect(item.id);
           navigator.vibrate?.(10); // a pickup tick, on Android
         }
         const d = drag.current;
         if (!d) return;
         d.dx = dx;
         d.dy = dy;
-        const edge = 40;
+        if (!moved.current && Math.hypot(dx, dy) > 3) {
+          moved.current = true;
+          onLift(item.id);
+          onSelect(item.id);
+        }
+        const keys = event.type.startsWith("key");
+        const edge = keys ? -Infinity : 40; // arrow keys don't scroll the board
         const speed = 14;
         d.vx = px < edge ? -speed : px > window.innerWidth - edge ? speed : 0;
         d.vy = py < edge ? -speed : py > window.innerHeight - edge ? speed : 0;
@@ -104,7 +117,10 @@ export function ItemView({
           cancelAnimationFrame(d.raf);
           const next = dragPos();
           drag.current = null;
-          finish(next);
+          if (moved.current) return finish(next);
+          // held or pressed, but never moved
+          setDragging(false);
+          setLive(null);
         } else {
           setLive(dragPos());
         }
@@ -119,7 +135,7 @@ export function ItemView({
     {
       enabled: editable,
       drag: {
-        filterTaps: true,
+        threshold: 0, // so a hold lifts the item before it moves
         // fingers hold to lift; a quick swipe scrolls the board instead
         preventScroll: 250,
         preventScrollAxis: "xy",
@@ -143,6 +159,7 @@ export function ItemView({
         g.s0 = shown.scale;
         g.d0 = Math.hypot(px - g.cx, py - g.cy) || 1;
         onLift(item.id);
+        onSelect(item.id);
       }
       const scale = clamp((g.s0 * Math.hypot(px - g.cx, py - g.cy)) / g.d0, MIN_SCALE, MAX_SCALE);
       const next = { x: shown.x, y: shown.y, scale };
@@ -162,6 +179,23 @@ export function ItemView({
         register(item.id, node);
       }}
       className={className}
+      tabIndex={editable ? 0 : undefined}
+      onPointerDownCapture={() => (moved.current = false)}
+      onKeyDownCapture={e => {
+        moved.current = false;
+        if (!editable || e.repeat || e.target !== e.currentTarget) return;
+        const act = { Enter: onEdit, Delete: onDelete, Backspace: onDelete }[e.key];
+        if (!act) return;
+        e.preventDefault();
+        act(item.id);
+      }}
+      onClickCapture={e => {
+        if (!moved.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      // a hold is for lifting it, not for the browser's own menu
+      onContextMenu={e => editable && dragging && e.preventDefault()}
       style={{
         left: shown.x,
         top: shown.y,
@@ -170,11 +204,11 @@ export function ItemView({
         transform: `rotate(${item.rotation}deg) scale(${shown.scale}) scale(var(--lift, 1))`,
       }}
       onClick={e => {
-        if (!editable || (e.target as Element).closest("a, .handle, .del")) return;
+        if (!editable || (e.target as Element).closest("a, .handle, button")) return;
         onSelect(selected ? null : item.id);
       }}
       onDoubleClick={e => {
-        if (editable && !(e.target as Element).closest("a")) onDelete(item.id);
+        if (editable && !(e.target as Element).closest("a, button")) onEdit?.(item.id);
       }}
     >
       <ItemBody item={item} onImageLoad={onImageLoad} />
@@ -184,6 +218,11 @@ export function ItemView({
           <button type="button" className="del" aria-label="remove from board" onClick={() => onDelete(item.id)}>
             ×
           </button>
+          {onEdit && (
+            <button type="button" className="edit" onClick={() => onEdit(item.id)}>
+              edit
+            </button>
+          )}
         </>
       )}
     </div>
@@ -204,7 +243,7 @@ function ItemBody({ item, onImageLoad }: { item: Item; onImageLoad: () => void }
       <>
         {item.caption && <div className="cap">{item.caption}</div>}
         {isHttpUrl(item.content) ? (
-          <Out href={item.content}>{item.content}</Out>
+          <Out href={item.content} draggable={false}>{item.content}</Out>
         ) : (
           <span>{item.content}</span>
         )}

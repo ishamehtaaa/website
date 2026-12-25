@@ -1,6 +1,7 @@
+import { requireOwner } from "@/server/auth";
 import { boardById, visibleBoard } from "@/server/boards";
 import { idParam, notFound, readJson, route } from "@/server/http";
-import { deleteItem, findItem, updateItem } from "@/server/scrapbook";
+import { deleteItem, editItem, findItem, updateItem } from "@/server/scrapbook";
 
 type Params = { id: string };
 
@@ -13,9 +14,15 @@ async function editableItem(rawId: string) {
 }
 
 // Move, resize, rotate or restack: PATCH with any of x y scale mx my mscale rotation z.
+// With content or caption it changes what the item says, which only I can do.
 export const PATCH = route<Params>(async (req, { id }) => {
   const item = await editableItem(id);
-  updateItem(item.id, await readJson(req, 10_000));
+  const body = await readJson(req, 10_000);
+  if (body.content !== undefined || body.caption !== undefined) {
+    await requireOwner();
+    editItem(item, body);
+  }
+  updateItem(item.id, body);
   return Response.json({ ok: true });
 });
 

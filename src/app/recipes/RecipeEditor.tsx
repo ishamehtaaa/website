@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { useSave } from "@/lib/hooks";
 import { recipeTimeFields, type RecipeDraft, type RecipeDraftRow } from "@/lib/recipe-draft";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import type { getRecipe } from "@/server/recipes";
 import { formatAmount, inferServings, recipeUnits } from "../../../scripts/recipe-measurements.mjs";
 
@@ -59,6 +60,11 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
   const { busy: saving, error, save } = useSave();
   const recipePath = recipe ? `/recipes/${recipe.id}` : "/recipes";
   const showDetails = !recipe || recipe.id.startsWith("paste-");
+
+  // a pasted recipe being reviewed isn't saved anywhere yet either
+  const now = JSON.stringify([title, servings, sourceUrl, author, notes, times, rows]);
+  const [opened] = useState(now);
+  useUnsaved(!saving && (!recipe || now !== opened));
 
   function updateRow(row: Row) {
     setRows(previous => previous.map(item => item.id === row.id ? row : item));
@@ -218,7 +224,7 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
         <div className="form-actions stick">
           {error && <p role="alert" className="err">{error}</p>}
           <button type="submit" className="btn primary plank">{saving ? "saving…" : "save recipe"}</button>
-          <Link className="btn" href={recipePath}>cancel</Link>
+          <Link className="btn" href={recipePath} onNavigate={event => !okToLeave() && event.preventDefault()}>cancel</Link>
         </div>
       </fieldset>
     </form>

@@ -10,6 +10,7 @@ import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { slugify } from "@/lib/slug";
 import { POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import type { PostView } from "@/server/posts";
 import { PictureField, usePictures } from "./Pictures";
 
@@ -30,6 +31,10 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
   const pictures = usePictures(post?.pictures);
   const [view, setView] = useState<"write" | "preview">("write");
   const { busy, error, save } = useSave();
+
+  const now = JSON.stringify([status, projectLink, title, body, published, pictures.ids, slugEdited && slug]);
+  const [opened] = useState(now);
+  useUnsaved(now !== opened && !busy);
 
   const link = slugEdited ? slug : slugify(title);
 
@@ -119,7 +124,7 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
         <button type="submit" className="btn primary plank" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : "save"}
         </button>
-        <Link className="btn" href={post ? `${path}/${post.slug}` : path}>
+        <Link className="btn" onNavigate={e => !okToLeave() && e.preventDefault()} href={post ? `${path}/${post.slug}` : path}>
           cancel
         </Link>
         {post && (

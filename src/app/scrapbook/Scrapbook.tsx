@@ -18,6 +18,12 @@ type Point = { x: number; y: number };
 // line as the CSS breakpoint.
 const PHONE = "(max-width: 640px)";
 
+const UNDO_MS = 6000;
+const HINTED = "scrapbook:hinted";
+
+// people paste "example.com" without the scheme
+const withScheme = (url: string) => (/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
+
 const boardHref = (b: BoardSummary) => (b.isDefault ? "/scrapbook" : `/scrapbook/${b.slug}`);
 
 export function Scrapbook({
@@ -133,11 +139,88 @@ export function Scrapbook({
     api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(() => flash("couldn't save that move"));
   }
 
-  async function remove(id: number) {
-    if (!(await confirm("remove this from the board?"))) return;
-    await attempt("couldn't remove that", async () => {
-      await api(`/api/items/${id}`, { method: "DELETE" });
-      setItems(list => list.filter(it => it.id !== id));
+  // Gone from the board at once, but only deleted when its undo runs out (or I
+  // leave), so undo brings back the very same thing, photo and all.
+  const removing = useRef(new Map<number, () => void>());
+
+  function remove(id: number) {
+    const item = items.find(it => it.id === id);
+    if (!item || removing.current.has(id)) return;
+    const putBack = () => setItems(list => (list.some(it => it.id === id) ? list : [...list, item]));
+    const forGood = () => {
+      clearTimeout(timer);
+      if (!removing.current.delete(id)) return;
+      api(`/api/items/${id}`, { method: "DELETE", keepalive: true }).catch(() => {
+        putBack();
+        flash("couldn't remove that");
+      });
+    };
+    const timer = setTimeout(forGood, UNDO_MS);
+    removing.current.set(id, forGood);
+    setSelected(null);
+    setItems(list => list.filter(it => it.id !== id));
+    flash("removed", {
+      ms: UNDO_MS,
+      action: {
+        label: "undo",
+        run: () => {
+          clearTimeout(timer);
+          if (removing.current.delete(id)) putBack();
+        },
+      },
+    });
+  }
+
+  useEffect(() => {
+    const finish = () => [...removing.current.values()].forEach(forGood => forGood());
+    window.addEventListener("pagehide", finish);
+    return () => {
+      window.removeEventListener("pagehide", finish);
+      finish();
+    };
+  }, []);
+
+  // Mine only: what a note says, where a link goes, a photo's caption.
+  async function edit(id: number) {
+    const item = items.find(it => it.id === id);
+    if (!item) return;
+    const change = await ask<{ content?: string; caption?: string }>(done => (
+      <Modal
+        title={`edit ${item.type === "image" ? "caption" : item.type}`}
+        okLabel="save"
+        look="primary plank"
+        onCancel={() => done(null)}
+        onSubmit={f => {
+          const text = (name: string) => (f.has(name) ? String(f.get(name)).trim() : undefined);
+          const content = text("content");
+          done({ content: item.type === "link" && content ? withScheme(content) : content, caption: text("caption") });
+        }}
+      >
+        {item.type === "note" && (
+          <Field label="note">
+            <textarea name="content" defaultValue={item.content} maxLength={2000} required />
+          </Field>
+        )}
+        {item.type === "link" && (
+          <Field label="url">
+            <input name="content" inputMode="url" defaultValue={item.content} maxLength={2000} required />
+          </Field>
+        )}
+        {item.type !== "note" && (
+          <Field label={item.type === "link" ? "label (optional)" : "caption"}>
+            <input name="caption" defaultValue={item.caption ?? ""} maxLength={200} />
+          </Field>
+        )}
+      </Modal>
+    ));
+    if (!change) return;
+    await attempt("couldn't save that", async () => {
+      await api(`/api/items/${id}`, { method: "PATCH", body: change });
+      setItems(list =>
+        list.map(it =>
+          it.id === id ? { ...it, content: change.content ?? it.content, caption: change.caption === undefined ? it.caption : change.caption || null } : it,
+        ),
+      );
     });
   }
 
@@ -187,7 +270,7 @@ export function Scrapbook({
         onSubmit={f => done({ url: String(f.get("url") ?? "").trim(), caption: String(f.get("caption") ?? "") })}
       >
         <Field label="url">
-          <input name="url" type="url" inputMode="url" placeholder="https://…" required />
+          <input name="url" inputMode="url" placeholder="https://…" required />
         </Field>
         <Field label="label (optional)">
           <input name="caption" placeholder="what is it?" maxLength={200} />
@@ -195,9 +278,7 @@ export function Scrapbook({
       </Modal>
     ));
     if (!link?.url) return;
-    // people paste "example.com" without the scheme
-    const url = /^[a-z][a-z0-9+.-]*:/i.test(link.url) ? link.url : `https://${link.url}`;
-    addItem({ type: "link", content: url, caption: link.caption, ...freshPlacement() });
+    addItem({ type: "link", content: withScheme(link.url), caption: link.caption, ...freshPlacement() });
   }
 
   // One photo from the button asks for a caption; several at once, or a paste
@@ -319,6 +400,22 @@ export function Scrapbook({
     };
   }, [access.edit, handlers]);
 
+  // the first time there's something to move here on a touchscreen, say how
+  const some = items.length > 0;
+  useEffect(() => {
+    if (!access.edit || !some || !window.matchMedia("(hover: none)").matches) return;
+    const timer = setTimeout(() => {
+      try {
+        if (localStorage.getItem(HINTED)) return;
+        localStorage.setItem(HINTED, "1");
+      } catch {
+        return;
+      }
+      flash("hold something to move it, tap it to remove or resize", { ms: 7000 });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [access.edit, some]);
+
   // one board alone needs no tabs
   const tabs = boards.length > 1;
 
@@ -385,6 +482,7 @@ export function Scrapbook({
             onLift={lift}
             onPlace={place}
             onDelete={remove}
+            onEdit={access.owner ? edit : undefined}
             onImageLoad={imageLoaded}
           />
         ))}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 
 // A form in a native <dialog>: the browser handles stacking, focus and Escape.
 // A bottom sheet on phones, a centred card on desktop (see globals.css).
@@ -8,6 +9,8 @@ import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
 // Enter submits through the form itself, so it always means the primary
 // button, never whatever button has focus. Cmd/Ctrl+Enter submits from a
 // textarea. While onSubmit is still going, a second press does nothing.
+// Once something in it has been changed, Escape and a press outside ask before
+// throwing it away (cancel is clear enough on its own).
 export function Modal({
   title,
   okLabel = "add",
@@ -33,6 +36,8 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState(false);
+  useUnsaved(touched);
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -56,12 +61,19 @@ export function Modal({
       className="sheet"
       onCancel={e => {
         e.preventDefault();
-        onCancel();
+        if (okToLeave()) onCancel();
       }}
       // the dialog has no padding, so a press on the dialog itself is on the backdrop
-      onMouseDown={e => e.target === ref.current && onCancel()}
+      onMouseDown={e => e.target === ref.current && okToLeave() && onCancel()}
     >
-      <form className="modal form" autoComplete="off" onSubmit={submit} onKeyDown={submitOnModEnter}>
+      <form
+        className="modal form"
+        autoComplete="off"
+        onSubmit={submit}
+        onKeyDown={submitOnModEnter}
+        onInput={() => setTouched(true)}
+        onDrop={() => setTouched(true)}
+      >
         <h2>{title}</h2>
         {children}
         <div className="actions">

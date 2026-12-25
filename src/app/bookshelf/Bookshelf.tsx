@@ -9,6 +9,7 @@ import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import { typingIn } from "@/lib/hooks";
+import { okToLeave } from "@/lib/unsaved";
 import { BOOK_CATEGORIES, type Book, type BookDraft } from "@/lib/types";
 import { clip } from "@/lib/text";
 import { isHttpUrl } from "@/lib/url";
@@ -39,12 +40,16 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   const entry = panel?.kind === "entry" ? panel : null;
   const editingId = entry?.editing ? entry.id : null;
 
-  const startAdd = (draft?: BookDraft) => setPanel({ kind: "add", key: Date.now(), draft: draft ?? loadDraft() });
+  function startAdd() {
+    // already adding: just go to it
+    if (adding) return addSlot.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (okToLeave()) setPanel({ kind: "add", key: Date.now(), draft: loadDraft() });
+  }
 
   // Close whichever form is open (an entry being edited stays open). An add in
-  // progress is kept as a draft, so this is never destructive; the form's
+  // progress is kept as a draft, and an edit asks before it's lost; an add's
   // cancel button discards it.
-  const closeForm = () => setPanel(p => (p?.kind === "entry" ? { kind: "entry", id: p.id } : null));
+  const closeForm = () => okToLeave() && setPanel(p => (p?.kind === "entry" ? { kind: "entry", id: p.id } : null));
 
   useEffect(() => {
     addSlot.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -106,7 +111,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   }
 
   function toggle(id: number) {
-    if (editingId === id) return;
+    if (editingId === id || !okToLeave()) return;
     setPanel(entry?.id === id ? null : { kind: "entry", id });
   }
 
@@ -153,8 +158,13 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
               initial={adding.draft}
               onSaved={added}
               onCancel={() => {
+                const draft: Partial<Book> | null = loadDraft();
                 clearDraft();
                 closeForm();
+                if (draft?.title || draft?.writeup || draft?.url) {
+                  const run = () => okToLeave() && setPanel({ kind: "add", key: Date.now(), draft });
+                  flash("add discarded", { ms: 6000, action: { label: "undo", run } });
+                }
               }}
             />
           </div>

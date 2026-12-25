@@ -9,10 +9,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = unknown>(url: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(url: string, opts: { method?: string; body?: unknown; keepalive?: boolean } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
+      keepalive: opts.keepalive, // finishes even if the page is closing
       method: opts.method ?? (opts.body === undefined ? "GET" : "POST"),
       headers: opts.body === undefined ? undefined : { "Content-Type": "application/json" },
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

@@ -71,6 +71,18 @@ export function createItem(boardId: number, body: Record<string, unknown>): Item
   return toItem(row);
 }
 
+// What it says: a note's words, a link's address, a photo's or link's caption.
+export function editItem(item: ScrapItem, body: Record<string, unknown>) {
+  const changes: Partial<ScrapItem> = {};
+  if (body.content !== undefined) {
+    if (item.type === "image") throw new HttpError(400, "a photo can't be swapped, only its caption");
+    changes.content = requiredText(body.content, 2000, "content");
+    if (item.type === "link" && !isHttpUrl(changes.content)) throw new HttpError(400, "links must start with http:// or https://");
+  }
+  if (body.caption !== undefined) changes.caption = optionalText(body.caption, 200);
+  getDb().update(t.scrapbook).set(changes).where(eq(t.scrapbook.id, item.id)).run();
+}
+
 // Move/resize/restack. Desktop sends x/y/scale, phones send mx/my/mscale, so
 // each layout leaves the other alone.
 export function updateItem(id: number, body: Record<string, unknown>) {

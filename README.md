@@ -56,8 +56,11 @@ The main board (`/scrapbook`) is public: anyone can add, move and remove things 
 Friends and private boards both have **share link**, which makes a view-only link (`/share/…`) to that one board. **new link** turns the old link off, and **stop sharing** turns sharing off entirely.
 
 Moving things:
-- **mouse**: drag to move, drag the corner dot to resize, double-click to remove.
-- **phone**: hold, then drag. Pinch or drag the corner dot to resize. Tap to select, which shows ×.
+- **mouse**: drag to move, drag the corner dot to resize.
+- **phone**: hold, then drag. Pinch or drag the corner dot to resize.
+- **removing**: hover (or tap) for the ×. **undo** shows for a few seconds.
+- **editing** (only me): hover or tap for **edit**, or double-click. It changes a note's words, a link or a caption.
+- **keyboard**: tab to something, then arrows move it, `Enter` edits and `Delete` removes.
 - **adding**: paste or drop a photo, link or text anywhere on the board. Keyboard shortcuts: `n` note, `p` photo, `l` link.
 
 Phones keep their own layout: moving something on a phone doesn't move it on desktop, and the reverse is true too.
@@ -66,7 +69,7 @@ Phones keep their own layout: moving something on a phone doesn't move it on des
 
 Paste a link into the title box to fill in the title, author and reading time. Type a book title to get matches from Open Library. Shortcuts:
 - `n` add
-- `Esc` close the form (your add is kept as a draft)
+- `Esc` close the form (your add is kept as a draft, an edit asks first)
 - `Cmd/Ctrl+Enter` save
 
 The bookshelf installs as a home-screen app ("notes"). On Android, sharing a link to it opens a prefilled add.

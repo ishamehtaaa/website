@@ -162,9 +162,32 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     pointer-events: none;
     transition: opacity 0.12s;
   }
-  .item.selected .del { opacity: 1; pointer-events: auto; }
+  /* edit, mine only: the other top corner */
+  .item .edit {
+    position: absolute;
+    top: -13px;
+    right: -11px;
+    padding: 2px 10px;
+    border-radius: 99px;
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    background: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--edge);
+    box-shadow: 0 1px 4px var(--shadow);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s;
+  }
+  /* on touch, both get a ~44px hit area */
+  @media (hover: none) {
+    .item :is(.del, .edit)::before { content: ""; position: absolute; inset: -10px; }
+  }
+  .item:is(.selected, :focus-visible) :is(.del, .edit) { opacity: 1; pointer-events: auto; }
   @media (hover: hover) {
-    .item:hover .del { opacity: 1; pointer-events: auto; }
+    .item:hover :is(.del, .edit) { opacity: 1; pointer-events: auto; }
     .item .del:hover { color: var(--danger); border-color: var(--danger); }
   }
 

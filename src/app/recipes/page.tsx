@@ -57,7 +57,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
             <span className="label">recipe name</span>
             <input type="search" name="q" defaultValue={query} placeholder="e.g. roasted potatoes" maxLength={100} />
           </label>
-          <IngredientFilters key={JSON.stringify(ingredients)} initial={ingredients} names={ingredientNames} />
+          <IngredientFilters key={JSON.stringify([ingredients, work, archived])} initial={ingredients} names={ingredientNames} />
           <button type="submit" className="btn">find recipes</button>
         </form>
         <div className="recipe-views">

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { plural } from "@/lib/text";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import type { Destination, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, md, wmd } from "../days";
 import { marksFor, weekdaysOf, type DayUse } from "../timeoff";
@@ -52,12 +53,7 @@ export function TripForm({
     if (isNew) name.current?.focus({ preventScroll: true });
   }, [isNew]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnsaved(dirty);
 
   const all = [...places, ...added];
   const byCode = new Map(all.map(p => [p.code, p]));
@@ -223,7 +219,7 @@ export function TripForm({
         <button type="submit" className={`btn primary ${isNew ? "towel" : "plank"}`} disabled={busy}>
           {busy ? "saving…" : isNew ? "add trip" : "save"}
         </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" className="btn" onClick={() => okToLeave() && onCancel()}>
           cancel
         </button>
         {onDelete && <ConfirmButton disabled={busy} onConfirm={onDelete} />}

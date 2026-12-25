@@ -5,6 +5,7 @@ import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import { plural } from "@/lib/text";
+import { okToLeave } from "@/lib/unsaved";
 import type { Destination, SettingsPayload, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, isoOf, wmd } from "../days";
 import { marksFor, ptoIn, type PtoYear } from "../timeoff";
@@ -84,7 +85,11 @@ export function SettingsEditor({
     });
 
   function startAdd() {
-    setPanel({ kind: "new", key: Date.now() });
+    // a new trip already open keeps what's typed
+    if (panel?.kind !== "new") {
+      if (!okToLeave()) return;
+      setPanel({ kind: "new", key: Date.now() });
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -146,7 +151,7 @@ export function SettingsEditor({
                     type="button"
                     className="row"
                     aria-expanded={open}
-                    onClick={() => setPanel(open ? null : { kind: "trip", index: i })}
+                    onClick={() => okToLeave() && setPanel(open ? null : { kind: "trip", index: i })}
                   >
                     <span className="r-title">{w.name || "untitled trip"}</span>
                     <span className="r-meta">

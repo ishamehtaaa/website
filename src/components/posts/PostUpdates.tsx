@@ -7,6 +7,7 @@ import { LocalDate } from "@/components/LocalDate";
 import { api } from "@/lib/api";
 import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import type { UpdateView } from "@/server/posts";
 import { PictureGrid } from "./PictureGrid";
 import { PictureField, usePictures } from "./Pictures";
@@ -45,7 +46,7 @@ export function PostUpdates({ postId, updates, owner }: { postId: number; update
                   <p className="meta">
                     <LocalDate value={u.createdAt} options={WHEN} />
                     {owner && (
-                      <button type="button" className="textlink" onClick={() => setEditing(u.id)}>
+                      <button type="button" className="textlink" onClick={() => okToLeave() && setEditing(u.id)}>
                         edit
                       </button>
                     )}
@@ -74,6 +75,8 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
   const [body, setBody] = useState(update?.body ?? "");
   const pictures = usePictures(update?.pictures);
   const { busy, error, save } = useSave();
+
+  useUnsaved(!busy && (body !== (update?.body ?? "") || pictures.ids.join() !== (update?.pictures ?? []).join()));
 
   const change = (fail: string, work: () => Promise<unknown>) =>
     save(fail, async () => {
@@ -104,7 +107,7 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
         <button type="submit" className="btn primary bottle" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : update ? "save" : "post update"}
         </button>
-        <button type="button" className="btn" onClick={onDone}>
+        <button type="button" className="btn" onClick={() => okToLeave() && onDone()}>
           cancel
         </button>
         {update && (

@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { Modal } from "@/components/Modal";
 import { amountText, formatMoney, parseAmount } from "@/lib/statements";
 import { plural } from "@/lib/text";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
+import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import { StatementRecord } from "./StatementRecord";
 
 // even: split equally between me and them. theirs: they owe all of it,
@@ -60,6 +62,8 @@ export function ShareDialog({
     if (!ids.length || sameShares(evenShares(tx.amount, ids, true), shares)) return "even";
     return sameShares(evenShares(tx.amount, ids, false), shares) ? "theirs" : "custom";
   });
+  const [openedAs] = useState(mode);
+  useUnsaved(picked.length > 0 && mode !== openedAs);
   const [custom, setCustom] = useState<Record<number, string>>(() =>
     Object.fromEntries(shares.map(s => [s.friendId, toText(s.amount)])),
   );
@@ -114,17 +118,15 @@ export function ShareDialog({
       start={
         <>
           {onEdit && (
-            <button type="button" className="btn" onClick={onEdit}>
+            <button type="button" className="btn" onClick={() => okToLeave() && onEdit()}>
               change
             </button>
           )}
-          <button type="button" className="btn" onClick={() => onHide(!tx.hidden)}>
+          <button type="button" className="btn" onClick={() => okToLeave() && onHide(!tx.hidden)}>
             {tx.hidden ? "unhide" : "hide"}
           </button>
           {shares.length > 0 && (
-            <button type="button" className="btn" onClick={() => onSave([])}>
-              not shared
-            </button>
+            <ConfirmButton label="not shared" ask="remove the split?" onConfirm={() => onSave([])} />
           )}
         </>
       }
