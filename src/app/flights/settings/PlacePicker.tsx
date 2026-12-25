@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { liftAboveKeyboard } from "@/lib/hooks";
 import type { Airport, Destination, Haul } from "@/server/flights";
+import { HaulIcon } from "./HaulIcon";
 
 // Airports matching what's typed, once typing pauses; only the latest
 // search's answer counts.
@@ -118,13 +119,21 @@ export function PlacePicker({
           )}
         </div>
         <div className="plist">
-          {mine.map(p => (
-            <button key={p.code} type="button" aria-pressed={chosen.includes(p.code)} onClick={() => { onPick(p.code); picked(); }}>
-              <b className="tick" aria-hidden="true">{chosen.includes(p.code) ? "✓" : ""}</b>
-              {p.name} <i>{p.code}</i>
-              <span>{haulOf(p) ?? ""}</span>
-            </button>
-          ))}
+          {mine.map(p => {
+            const haul = haulOf(p);
+            return (
+              <button key={p.code} type="button" aria-pressed={chosen.includes(p.code)} onClick={() => { onPick(p.code); picked(); }}>
+                <b className="tick" aria-hidden="true">{chosen.includes(p.code) ? "✓" : ""}</b>
+                {p.name} <i>{p.code}</i>
+                {haul && (
+                  <span className="phaul">
+                    {haul}
+                    <HaulIcon haul={haul} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
           {others.map(a => (
             <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); picked(); }}>
               {placeName(a)} <i>{a.iata}</i>

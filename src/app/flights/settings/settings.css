@@ -175,6 +175,32 @@
   }
   .plist .hint { padding: var(--space-2); }
 
+  /* ---- hauls: a wooden boat, a sailboat, a cruise ship (HaulIcon.tsx) ---- */
+  .haul {
+    flex: none;
+    width: 24px;
+    height: 20px;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .h-foam { stroke: var(--foam); stroke-width: 1.4; }
+  .h-wood { fill: #b9794a; stroke: #7d4a28; stroke-width: 0.8; }
+  .h-plank { stroke: #7d4a28; stroke-width: 0.8; }
+  .h-oar { stroke: #d9a873; stroke-width: 1.3; }
+  .h-blade { fill: #d9a873; }
+  .h-sail, .h-cabin { fill: #fff; stroke: #8a857c; stroke-width: 0.8; }
+  .h-jib { fill: #f0a43a; }
+  .h-hull, .h-funnel { fill: #e8664f; }
+  .h-ship { fill: #3f7fa3; }
+  .h-line { stroke: #fff; stroke-width: 0.9; }
+  .h-window { stroke: #3f7fa3; stroke-width: 1.4; }
+  .places .shead { align-items: center; }
+  .placepop .switch > button { display: grid; justify-items: center; gap: var(--space-1); padding-block: var(--space-2); }
+  .plist .phaul { display: inline-flex; align-items: center; gap: 6px; }
+  .plist .phaul .haul { width: 20px; height: 17px; }
+  .rl b { display: flex; align-items: center; gap: var(--space-2); font-weight: 500; }
+
   /* ---- the places tab: names in columns, by haul. A name opens .placepop. ---- */
   .places { display: flex; flex-direction: column; gap: var(--space-6); }
   .pgrid {

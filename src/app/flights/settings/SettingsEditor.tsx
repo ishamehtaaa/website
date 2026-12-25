@@ -8,6 +8,7 @@ import { plural } from "@/lib/text";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
 import { addDays, daysBetween, fmt, isoOf, md } from "../days";
 import { marksFor, ptoIn, weekdaysOf, type DayUse, type PtoYear } from "../timeoff";
+import { HaulIcon } from "./HaulIcon";
 import { PlacePicker, placeName } from "./PlacePicker";
 
 // Flights settings, a tab each for trips, places, pto and booking. Trips are a
@@ -604,6 +605,7 @@ function Places({
         return (
           <div key={h}>
             <h2 className="shead">
+              <HaulIcon haul={h} />
               {h} haul <span>{here.length}</span>
             </h2>
             <ul className="pgrid">
@@ -694,6 +696,7 @@ function PlaceOptions({
               disabled={busy}
               onClick={() => (h === haul ? pop.current?.hidePopover() : run(() => onPick(h)))}
             >
+              <HaulIcon haul={h} />
               {h}
             </button>
           ))}
@@ -755,7 +758,10 @@ function Rules({
           return (
             <div key={h} className="rrow">
               <span className="rl">
-                {h} flights
+                <b>
+                  <HaulIcon haul={h} />
+                  {h} flights
+                </b>
                 <i>{examples(h)}</i>
               </span>
               <span className="rline">
