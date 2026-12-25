@@ -360,7 +360,7 @@ export function Scrapbook({
               <button type="button" className="btn" onClick={addLink} title="add a link (l)">
                 link
               </button>
-              <button type="button" className="btn primary" onClick={addNote} title="add a note (n)">
+              <button type="button" className="btn primary towel" onClick={addNote} title="add a note (n)">
                 + note
               </button>
             </div>

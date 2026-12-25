@@ -23,7 +23,7 @@ export function StatementsDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal title="statements" okLabel="done" onlyOk onSubmit={onClose} onCancel={onClose}>
+    <Modal title="statements" okLabel="done" look="good" onlyOk onSubmit={onClose} onCancel={onClose}>
       {!documents.length && <p className="note">no statements left.</p>}
       <ul className="mn-docs">
         {documents.map(d => {

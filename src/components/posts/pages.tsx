@@ -32,7 +32,7 @@ export async function PostList({ kind }: { kind: PostKind }) {
     <div className={pageClass(kind)}>
       <TopBar title={plural}>
         {owner && (
-          <Link className="btn primary add" href={`${path}/new`}>
+          <Link className="btn primary towel add" href={`${path}/new`}>
             {add}
           </Link>
         )}
@@ -58,7 +58,7 @@ export async function PostList({ kind }: { kind: PostKind }) {
         )}
       </main>
       {owner && (
-        <Link className="btn primary addbar" href={`${path}/new`}>
+        <Link className="btn primary towel addbar" href={`${path}/new`}>
           {add}
         </Link>
       )}

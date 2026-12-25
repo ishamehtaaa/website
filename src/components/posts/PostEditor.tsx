@@ -116,7 +116,7 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
       </label>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="form-actions stick">
-        <button type="submit" className="btn primary" disabled={busy || pictures.uploading > 0}>
+        <button type="submit" className="btn primary plank" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : "save"}
         </button>
         <Link className="btn" href={post ? `${path}/${post.slug}` : path}>

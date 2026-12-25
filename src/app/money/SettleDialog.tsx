@@ -64,6 +64,7 @@ export function SettleDialog({
     <Modal
       title={toThem ? `you paid ${friend.name} back` : `${friend.name} paid you back`}
       okLabel={`settle ${formatMoney(Math.abs(total))}`}
+      look="good"
       okDisabled={!ticked.size}
       onSubmit={() => onSettle([...ticked], paidWith)}
       onCancel={onCancel}

@@ -197,7 +197,7 @@ export function Money({ initial }: { initial: MoneyState }) {
         <button type="button" className="btn" onClick={() => setOpen({ kind: "expense", id: null })}>
           + expense
         </button>
-        <button type="button" className="btn primary" onClick={() => setOpen({ kind: "upload" })}>
+        <button type="button" className="btn primary towel" onClick={() => setOpen({ kind: "upload" })}>
           + statement
         </button>
       </TopBar>

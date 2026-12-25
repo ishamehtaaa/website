@@ -40,6 +40,7 @@ export function DescribeDialog({
     <Modal
       title={`descriptions in ${name}`}
       okLabel={changed ? `change ${changed}` : "no changes"}
+      look="primary plank"
       okDisabled={!changed}
       onSubmit={() => onSave(columns)}
       onCancel={onCancel}

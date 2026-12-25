@@ -108,6 +108,7 @@ export function ShareDialog({
     <Modal
       title={tx.description}
       okLabel="save"
+      look="primary plank"
       onSubmit={save}
       onCancel={onCancel}
       start={

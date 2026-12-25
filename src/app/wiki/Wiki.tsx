@@ -305,7 +305,7 @@ export function Wiki() {
             try again
           </button>
         ) : (
-          <button type="button" className="btn primary" disabled={!rewrite} onClick={copy}>
+          <button type="button" className="btn primary bottle" disabled={!rewrite} onClick={copy}>
             copy markup
           </button>
         )}

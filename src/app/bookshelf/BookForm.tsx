@@ -324,7 +324,7 @@ export function BookForm({
       </details>
 
       <div className="full form-actions stick">
-        <button type="submit" className="btn primary" disabled={busy}>
+        <button type="submit" className="btn primary plank" disabled={busy}>
           save
         </button>
         <button type="button" className="btn" onClick={onCancel}>

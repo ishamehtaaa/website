@@ -47,7 +47,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   return (
     <div className="recipes-page shell">
       <TopBar title={archived ? "archive" : "recipes"} parent={archived ? { href: "/recipes", label: "recipes" } : undefined}>
-        {owner && <Link className="btn primary" href="/recipes/paste">paste recipe</Link>}
+        {owner && <Link className="btn primary towel" href="/recipes/paste">paste recipe</Link>}
       </TopBar>
       <main>
         <form action="/recipes" method="get" className="form recipe-search">

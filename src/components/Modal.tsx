@@ -11,6 +11,7 @@ import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
 export function Modal({
   title,
   okLabel = "add",
+  look = "primary towel",
   okDisabled = false,
   onlyOk = false,
   start,
@@ -20,6 +21,7 @@ export function Modal({
 }: {
   title: string;
   okLabel?: string;
+  look?: "primary" | "primary towel" | "primary plank" | "good"; // see .btn in globals.css
   okDisabled?: boolean;
   // nothing to cancel, just ok
   onlyOk?: boolean;
@@ -69,7 +71,7 @@ export function Modal({
               cancel
             </button>
           )}
-          <button type="submit" className="btn primary" disabled={busy || okDisabled}>
+          <button type="submit" className={`btn ${look}`} disabled={busy || okDisabled}>
             {okLabel}
           </button>
         </div>
@@ -104,7 +106,7 @@ export function useDialogs() {
   }
 
   const confirm = (title: string, okLabel = "remove") =>
-    ask<true>(done => <Modal title={title} okLabel={okLabel} onSubmit={() => done(true)} onCancel={() => done(null)} />).then(
+    ask<true>(done => <Modal title={title} okLabel={okLabel} look="primary" onSubmit={() => done(true)} onCancel={() => done(null)} />).then(
       Boolean,
     );
 

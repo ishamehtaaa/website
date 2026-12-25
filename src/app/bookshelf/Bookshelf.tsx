@@ -123,7 +123,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
     <>
       <TopBar title="bookshelf">
         {owner && (
-          <button type="button" className="btn primary add" onClick={() => startAdd()} title="add (n)">
+          <button type="button" className="btn primary towel add" onClick={() => startAdd()} title="add (n)">
             + add
           </button>
         )}
@@ -198,7 +198,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
       </main>
 
       {owner && !adding && editingId == null && (
-        <button type="button" className="btn primary addbar" onClick={() => startAdd()}>
+        <button type="button" className="btn primary towel addbar" onClick={() => startAdd()}>
           + add
         </button>
       )}

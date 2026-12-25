@@ -32,7 +32,7 @@ export function SectionSave({ section, label }: { section: Omit<ReturnType<typeo
       {section.error && <p className="err">{section.error}</p>}
       {section.dirty && (
         <div className="form-actions">
-          <button type="button" className="btn primary" disabled={section.busy} onClick={section.save}>
+          <button type="button" className="btn primary plank" disabled={section.busy} onClick={section.save}>
             {section.busy ? "saving…" : label}
           </button>
           <button type="button" className="btn" disabled={section.busy} onClick={section.cancel}>

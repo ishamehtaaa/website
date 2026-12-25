@@ -45,7 +45,7 @@ export function IngredientManager({ names }: { names: string[] }) {
         {error && <p role="alert" className="err">{error}</p>}
         {message && <p role="status" className="note">{message}</p>}
         <div className="form-actions">
-          <button type="submit" className="btn primary">{busy ? "saving…" : "save ingredient name"}</button>
+          <button type="submit" className="btn primary plank">{busy ? "saving…" : "save ingredient name"}</button>
         </div>
       </fieldset>
     </form>

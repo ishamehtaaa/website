@@ -28,7 +28,7 @@ export function PostUpdates({ postId, updates, owner }: { postId: number; update
           updates {updates.length > 0 && <span>{updates.length}</span>}
         </h2>
         {owner && !adding && (
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+          <button type="button" className="btn primary towel" onClick={() => setAdding(true)}>
             + update
           </button>
         )}
@@ -101,7 +101,7 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
       <textarea value={body} onChange={e => setBody(e.target.value)} rows={6} placeholder="what’s new?" aria-label="what’s new" autoFocus />
       <PictureField pictures={pictures} />
       <div className="form-actions">
-        <button type="submit" className="btn primary" disabled={busy || pictures.uploading > 0}>
+        <button type="submit" className="btn primary bottle" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : update ? "save" : "post update"}
         </button>
         <button type="button" className="btn" onClick={onDone}>

@@ -217,7 +217,7 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
         )}
         <div className="form-actions stick">
           {error && <p role="alert" className="err">{error}</p>}
-          <button type="submit" className="btn primary">{saving ? "saving…" : "save recipe"}</button>
+          <button type="submit" className="btn primary plank">{saving ? "saving…" : "save recipe"}</button>
           <Link className="btn" href={recipePath}>cancel</Link>
         </div>
       </fieldset>

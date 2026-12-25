@@ -220,7 +220,7 @@ export function TripForm({
       {error && <p className="full err">{error}</p>}
 
       <div className="full form-actions stick">
-        <button type="submit" className="btn primary" disabled={busy}>
+        <button type="submit" className={`btn primary ${isNew ? "towel" : "plank"}`} disabled={busy}>
           {busy ? "saving…" : isNew ? "add trip" : "save"}
         </button>
         <button type="button" className="btn" onClick={onCancel}>

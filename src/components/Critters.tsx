@@ -8,7 +8,7 @@ import { useEffect } from "react";
 //                 button always gets the same one
 //   data-splash   a wave breaks on it: "tap" right after a tap, "tide" on
 //                 phones, which have no hover, where it comes in by itself
-// Surfboards (.primary, .good) only get the last one.
+// Main buttons (.primary, .good) only get the last one.
 const KINDS = ["crab", "fish", "turtle", "octopus", "whale", "gull"];
 const WAVES = 4;
 const LASTS = { tap: 1500, tide: 3000 }; // how long each wave takes, the same as --roll

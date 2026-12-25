@@ -58,6 +58,7 @@ export function ExpenseDialog({
     <Modal
       title={expense ? "change expense" : "add an expense"}
       okLabel={expense ? "save" : "add"}
+      look={expense ? "primary plank" : "primary towel"}
       onSubmit={save}
       onCancel={onCancel}
       start={

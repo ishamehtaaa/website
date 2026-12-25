@@ -109,7 +109,7 @@ export function SettingsEditor({
     <>
       <TopBar title="settings" parent={{ href: "/flights", label: "flights" }}>
         {tab === "trips" && (
-          <button type="button" className="btn primary add" onClick={startAdd}>
+          <button type="button" className="btn primary towel add" onClick={startAdd}>
             + trip
           </button>
         )}
@@ -193,7 +193,7 @@ export function SettingsEditor({
       </main>
 
       {tab === "trips" && !panel && (
-        <button type="button" className="btn primary addbar" onClick={startAdd}>
+        <button type="button" className="btn primary towel addbar" onClick={startAdd}>
           + trip
         </button>
       )}

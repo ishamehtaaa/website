@@ -24,6 +24,7 @@ export async function askAboutLink(
     <Modal
       title={title}
       okLabel="done"
+      look="good"
       onlyOk
       onSubmit={() => done(null)}
       onCancel={() => done(null)}

@@ -239,11 +239,11 @@ export function SpeedTool() {
           </p>
           <div className="form-actions">
             {canShare && (
-              <button type="button" className="btn primary" onClick={() => share(job.file)}>
+              <button type="button" className="btn primary bottle" onClick={() => share(job.file)}>
                 save or share
               </button>
             )}
-            <a className={`btn${canShare ? "" : " primary"}`} href={job.url} download={job.file.name}>
+            <a className={`btn${canShare ? "" : " primary bottle"}`} href={job.url} download={job.file.name}>
               download
             </a>
           </div>
