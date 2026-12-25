@@ -63,8 +63,7 @@ export function DescribeDialog({
       <div className="mn-form">
         {!recorded.length ? (
           <p className="note">
-            these were added before statement records were kept, so there's nothing to rebuild them from. add the file again
-            with + statement to fill the records in, then come back.
+            these are too old to change. add the file again with + statement first.
           </p>
         ) : (
           <>
@@ -97,8 +96,8 @@ export function DescribeDialog({
               </tbody>
             </table>
             <p className="note">
-              splits, hidden ones and anything settled stay as they are.
-              {bare > 0 && ` ${bare} added before statement records were kept won't change.`}
+              splits stay as they are.
+              {bare > 0 && ` ${bare} older ones won't change.`}
             </p>
           </>
         )}

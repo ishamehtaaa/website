@@ -564,10 +564,6 @@ function Places({
   return (
     <section>
       <h2 className="shead">places</h2>
-      <p className="note column">
-        watched on any dates, not just your trips. good ones show under other fares. tap a place to switch it between short,
-        medium and long, which decides when to book.
-        </p>
       <div className="hauls">
         {HAULS.map(h => {
           const here = places.filter(p => haulOf(p) === h);
@@ -814,7 +810,7 @@ function Stays({
       <div className="rtable">
         <label className="check">
           <input type="checkbox" checked={r.enabled} onChange={e => set({ enabled: e.target.checked })} />
-          look up hotels and rentals for each trip&rsquo;s places
+          look up hotels and rentals
         </label>
         <span className="rline">
           for
@@ -829,7 +825,7 @@ function Stays({
         <span className="rline">
           use at most
           <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
-          searches a month, deals elsewhere included (the free plan has 250)
+          searches a month (250 are free)
         </span>
       </div>
 

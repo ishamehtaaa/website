@@ -68,7 +68,7 @@ const offline = (flagged: string, why: string): Verdict => ({
   tier: "none",
   badge: "?",
   label: "no verdict",
-  desc: `not scored. the highlighting only marks stance phrasing (${flagged}). AI text often has none, so an empty scan doesn't mean a person wrote it.`,
+  desc: `not scored. ${flagged} AI text often has none.`,
   foot: why,
 });
 

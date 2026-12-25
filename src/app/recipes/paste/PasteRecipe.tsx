@@ -39,7 +39,7 @@ export function PasteRecipe({ ingredientNames }: { ingredientNames: string[] }) 
         <textarea value={text} onChange={event => setText(event.target.value)} required rows={12}
           maxLength={maxRecipePaste} aria-describedby="recipe-paste-help" />
       </label>
-      <p id="recipe-paste-help" className="hint">include the title, ingredients, directions, and original link if you have it.</p>
+      <p id="recipe-paste-help" className="hint">title, ingredients, directions, and the link if you have it</p>
       {error && <p role="alert" className="err">{error}</p>}
       <div className="form-actions">
         <button className="btn primary" type="submit">review recipe</button>

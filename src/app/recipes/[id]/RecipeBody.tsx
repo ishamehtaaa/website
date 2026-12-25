@@ -50,7 +50,7 @@ export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; b
           )}
         </div>
       )}
-      {ratio !== 1 && <p className="hint">measured ingredients are scaled. check amounts written in the directions.</p>}
+      {ratio !== 1 && <p className="hint">amounts in the directions aren't scaled</p>}
       {blocks.map(({ kind, items: [first, ...rest] }) => {
         if (kind === "heading") return <h2 key={first.position} className="shead">{headingText(first.text)}</h2>;
         if (kind === "subheading") return <h3 key={first.position}>{first.text}</h3>;

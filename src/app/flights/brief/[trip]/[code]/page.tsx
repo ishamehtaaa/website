@@ -58,7 +58,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         )}
         {making && (
           <p className="note">
-            {g ? "updating this brief…" : "making this brief. it takes a few minutes."}
+            {g ? "updating this brief…" : "making this brief, give it a few minutes"}
           </p>
         )}
         {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="note">no day-by-day plan for this one yet.</p>}
@@ -161,7 +161,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
 
         {g && (
           <p className="hint">
-            from what people wrote online{b.madeAt && `, as of ${md(b.madeAt.slice(0, 10))}`}. check hours and dates before you go.
+            from what people wrote online{b.madeAt && `, ${md(b.madeAt.slice(0, 10))}`}. double-check hours.
           </p>
         )}
       </main>

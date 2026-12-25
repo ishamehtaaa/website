@@ -34,7 +34,7 @@ export function IngredientManager({ names }: { names: string[] }) {
   return (
     <form onSubmit={save} className="form">
       <fieldset disabled={busy} className="recipe-fields">
-        <p className="note">choose an existing name to combine entries, or type a new name to rename an ingredient across your recipes. cooking descriptions stay the same.</p>
+        <p className="note">renames it in every recipe. pick an existing name to merge the two.</p>
         <label>
           <span className="label">current name</span>
           <select value={from} onChange={event => setFrom(event.target.value)} required>
