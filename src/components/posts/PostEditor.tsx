@@ -7,7 +7,7 @@ import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { slugify } from "@/lib/slug";
-import { POST_KINDS, POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
+import { POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
 import type { PostView } from "@/server/posts";
 import { PictureField, usePictures } from "./Pictures";
 
@@ -15,9 +15,9 @@ import { PictureField, usePictures } from "./Pictures";
 // it. The link follows the title until you change it yourself. A project
 // also gets a status and an optional link out (repo, demo, paper).
 
-export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: PostView }) {
+export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) {
   const router = useRouter();
-  const [kind, setKind] = useState<PostKind>(post?.kind ?? startKind);
+  const { path } = POST_PLACES[kind];
   const [status, setStatus] = useState<ProjectStatus>(post?.status ?? "ongoing");
   const [projectLink, setProjectLink] = useState(post?.link ?? "");
   const [title, setTitle] = useState(post?.title ?? "");
@@ -40,11 +40,11 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
     setError("");
     try {
       const data = { kind, status, link: projectLink, title, slug: link, body, published, pictures: pictures.ids };
-      type Saved = { kind: PostKind; slug: string };
+      type Saved = { slug: string };
       const saved = post
         ? await api<Saved>(`/api/posts/${post.id}`, { method: "PUT", body: data })
         : await api<Saved>("/api/posts", { body: data });
-      router.replace(`${POST_PLACES[saved.kind].path}/${saved.slug}`);
+      router.replace(`${path}/${saved.slug}`);
       router.refresh();
     } catch (err) {
       setBusy(false);
@@ -58,7 +58,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
     setBusy(true);
     try {
       await api(`/api/posts/${post.id}`, { method: "DELETE" });
-      router.replace(POST_PLACES[post.kind].path);
+      router.replace(path);
       router.refresh();
     } catch (err) {
       setBusy(false);
@@ -68,19 +68,11 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
 
   return (
     <form
-      className="thought-editor column form"
+      className="post-editor column form"
       onSubmit={save}
       onKeyDown={submitOnModEnter}
       {...pictures.formProps}
     >
-      <div className="switch" role="radiogroup" aria-label="this is a">
-        {POST_KINDS.map(k => (
-          <label key={k}>
-            <input type="radio" name="kind" checked={k === kind} onChange={() => setKind(k)} />
-            {k}
-          </label>
-        ))}
-      </div>
       <PictureField pictures={pictures} />
       <label>
         <span className="label">title</span>
@@ -88,8 +80,8 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
       </label>
       <label>
         <span className="label">link</span>
-        <span className="thought-slug">
-          <span>{POST_PLACES[kind].path}/</span>
+        <span className="post-slug">
+          <span>{path}/</span>
           <input
             value={link}
             onChange={e => {
@@ -115,7 +107,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
             </select>
           </label>
           <label>
-            <span className="label">link (optional)</span>
+            <span className="label">project link (optional)</span>
             <input type="url" value={projectLink} onChange={e => setProjectLink(e.target.value)} maxLength={2000} placeholder="https://github.com/…" />
           </label>
         </div>
@@ -130,7 +122,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
           </button>
         </div>
         {preview ? (
-          <div className="thought-body thought-preview">
+          <div className="post-body post-preview">
             {body.trim() ? <Markup text={body} /> : <p className="note">nothing written yet</p>}
           </div>
         ) : (
@@ -149,7 +141,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
         <button type="submit" className="btn primary" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : "save"}
         </button>
-        <Link className="btn" href={post ? `${POST_PLACES[post.kind].path}/${post.slug}` : POST_PLACES[startKind].path}>
+        <Link className="btn" href={post ? `${path}/${post.slug}` : path}>
           cancel
         </Link>
         {post && (

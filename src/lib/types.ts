@@ -74,16 +74,18 @@ export type ReportLine = {
 export type PaidBack = { transfer: { date: string; amount: number; fromThem: boolean } | null; lines: ReportLine[] };
 export type FriendReport = { name: string; open: ReportLine[]; paidBack: PaidBack[] };
 
-// Posts are thoughts (/thoughts) or projects (/projects): research, personal
-// projects and experiments. Projects also carry a status and an optional link.
+// Thoughts (/thoughts) and projects (/projects) are separate sections for
+// separate readers: a post is one or the other for good, and neither section
+// mentions the other. They share their code (components/posts, server/posts.ts)
+// and a table. Projects also carry a status and an optional link.
 export const POST_KINDS = ["thought", "project"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 export const PROJECT_STATUSES = ["ongoing", "paused", "done"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 // on one post, or on one update
 export const MAX_PICTURES = 20;
-// where each kind lives, and what to call it
-export const POST_PLACES: Record<PostKind, { path: string; plural: string }> = {
-  thought: { path: "/thoughts", plural: "thoughts" },
-  project: { path: "/projects", plural: "projects" },
+// where each kind lives, and its own words for things
+export const POST_PLACES: Record<PostKind, { path: string; plural: string; add: string; empty: string }> = {
+  thought: { path: "/thoughts", plural: "thoughts", add: "+ write", empty: "nothing here yet" },
+  project: { path: "/projects", plural: "projects", add: "+ project", empty: "no projects up yet" },
 };

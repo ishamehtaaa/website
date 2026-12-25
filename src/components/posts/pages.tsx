@@ -10,7 +10,7 @@ import { PictureGrid, pictureUrl } from "./PictureGrid";
 import { PostEditor } from "./PostEditor";
 import { PostMeta } from "./PostMeta";
 import { PostUpdates } from "./PostUpdates";
-import "./thoughts.css";
+import "./posts.css";
 
 // The pages for a kind of post, shared by /thoughts and /projects. Each
 // route file there just says which kind it is.
@@ -19,21 +19,19 @@ type SlugProps = { params: Promise<{ slug: string }> };
 
 // projects keep every button quiet (.quiet in globals.css)
 const pageClass = (kind: PostKind, draft = false) =>
-  ["thoughts-page shell", kind === "project" && "quiet", draft && "draft"].filter(Boolean).join(" ");
-
-const empty: Record<PostKind, string> = { thought: "nothing here yet", project: "no projects up yet" };
+  ["posts-page shell", kind === "project" && "quiet", draft && "draft"].filter(Boolean).join(" ");
 
 export async function PostList({ kind }: { kind: PostKind }) {
   const owner = await isOwner();
   const posts = listPosts(kind, owner);
-  const { path, plural } = POST_PLACES[kind];
+  const { path, plural, add, empty } = POST_PLACES[kind];
 
   return (
     <div className={pageClass(kind)}>
       <TopBar title={plural}>
         {owner && (
           <Link className="btn primary add" href={`${path}/new`}>
-            + write
+            {add}
           </Link>
         )}
       </TopBar>
@@ -48,18 +46,18 @@ export async function PostList({ kind }: { kind: PostKind }) {
                     <PostMeta post={post} className="r-meta" />
                     {excerpt(post.body) && <p className="r-excerpt">{excerpt(post.body)}</p>}
                   </div>
-                  {post.pictures.length > 0 && <img className="thought-thumb" src={pictureUrl(post.pictures[0])} alt="" loading="lazy" />}
+                  {post.pictures.length > 0 && <img className="post-thumb" src={pictureUrl(post.pictures[0])} alt="" loading="lazy" />}
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="note">{empty[kind]}</p>
+          <p className="note">{empty}</p>
         )}
       </main>
       {owner && (
         <Link className="btn primary addbar" href={`${path}/new`}>
-          + write
+          {add}
         </Link>
       )}
     </div>
@@ -112,7 +110,7 @@ export const PostPage = (kind: PostKind) =>
               </p>
             )}
             <PictureGrid ids={post.pictures} />
-            <div className="thought-body">
+            <div className="post-body">
               <Markup text={post.body} />
             </div>
             <PostUpdates postId={post.id} updates={listUpdates(post.id)} owner={owner} />

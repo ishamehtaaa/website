@@ -177,7 +177,7 @@ export const posts = sqliteTable(
   "posts",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    slug: text("slug").notNull().unique(),
+    slug: text("slug").notNull(), // unique within its kind
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
     // unused: pictures moved to post_pictures. Kept so the version before that
@@ -192,7 +192,7 @@ export const posts = sqliteTable(
     createdAt: createdAt(),
     updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
   },
-  t => [index("idx_posts_published").on(t.publishedAt), index("idx_posts_kind").on(t.kind)],
+  t => [index("idx_posts_published").on(t.publishedAt), uniqueIndex("idx_posts_kind_slug").on(t.kind, t.slug)],
 );
 
 export type Post = typeof posts.$inferSelect;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PostList } from "../thoughts/views";
+import { PostList } from "@/components/posts/pages";
 
 export const metadata: Metadata = { title: "projects" };
 

@@ -1,8 +1,8 @@
 /* thoughts and projects: posts to read, and the forms that write them. The
-   list (.rows), reading column, switch, tabs and form pieces are the shared
+   list (.rows), reading column, tabs and form pieces are the shared
    ones in globals.css. */
 
-.thoughts-page {
+.posts-page {
   /* room under the last entry for the phone's write button */
   main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
 
@@ -14,7 +14,7 @@
   /* ---- the list: an entry can have its picture beside it ---- */
   .post-words { display: grid; gap: var(--space-1); min-width: 0; }
   .rows .row.with-picture { grid-template-columns: 1fr auto; gap: var(--space-4); align-items: start; }
-  .thought-thumb {
+  .post-thumb {
     width: 96px;
     height: 96px;
     object-fit: cover;
@@ -22,10 +22,10 @@
     border: 1px solid var(--line);
   }
 
-  /* ---- one thought ---- */
+  /* ---- one post ---- */
   .post-link { margin-top: var(--space-2); overflow-wrap: anywhere; }
   .post-link a { color: var(--link); }
-  .thought-picture {
+  .post-picture {
     display: block;
     width: 100%;
     max-height: 70svh;
@@ -43,7 +43,7 @@
     img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-md); }
     a:first-child:nth-last-child(odd) { grid-column: 1 / -1; img { aspect-ratio: 2; } }
   }
-  .thought-body {
+  .post-body {
     margin-top: var(--space-4);
     font-size: var(--text-lg);
     line-height: 1.7;
@@ -86,20 +86,20 @@
   }
 
   /* ---- writing ---- */
-  .thought-editor {
+  .post-editor {
     display: grid;
     gap: var(--space-4);
 
     textarea { margin-top: var(--space-2); min-height: 320px; }
-    .thought-preview {
+    .post-preview {
       margin-top: var(--space-2);
       min-height: 320px;
       padding: var(--space-3) var(--space-4);
       border: 1px dashed var(--edge);
       border-radius: var(--radius-md);
     }
-    .thought-body + .hint, textarea + .hint { margin-top: var(--space-2); }
-    .thought-slug {
+    .post-body + .hint, textarea + .hint { margin-top: var(--space-2); }
+    .post-slug {
       display: flex;
       align-items: center;
       gap: var(--space-1);
@@ -166,7 +166,7 @@
     display: grid;
     gap: var(--space-8);
 
-    .thought-body { margin-top: var(--space-1); }
+    .post-body { margin-top: var(--space-1); }
   }
   .update-form {
     display: grid;
@@ -179,7 +179,7 @@
     border-left: 2px dashed var(--edge);
     padding-left: var(--space-4);
     .r-title { color: var(--muted); }
-    .r-excerpt, .thought-thumb { opacity: 0.6; }
+    .r-excerpt, .post-thumb { opacity: 0.6; }
   }
   &.draft .topbar .title { color: var(--muted); }
 }

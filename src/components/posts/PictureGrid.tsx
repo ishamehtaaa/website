@@ -4,7 +4,7 @@ export const pictureUrl = (id: number) => `/api/pictures/${id}`;
 // squares, each opening the whole picture.
 export function PictureGrid({ ids }: { ids: number[] }) {
   if (!ids.length) return null;
-  if (ids.length === 1) return <img className="thought-picture" src={pictureUrl(ids[0])} alt="" />;
+  if (ids.length === 1) return <img className="post-picture" src={pictureUrl(ids[0])} alt="" />;
   return (
     <div className="picture-grid">
       {ids.map((id, i) => (

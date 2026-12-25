@@ -50,7 +50,7 @@ export function PostUpdates({ postId, updates, owner }: { postId: number; update
                     )}
                   </p>
                   {u.body && (
-                    <div className="thought-body">
+                    <div className="post-body">
                       <Markup text={u.body} />
                     </div>
                   )}

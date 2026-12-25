@@ -9,8 +9,8 @@ import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
 import { imageBytes, imageDataUrl } from "@/server/images";
 
 // Posts I write: thoughts at /thoughts, projects at /projects. Drafts
-// (publishedAt null) are mine alone; published ones are public. Links are
-// unique across both kinds, so a post can move between them.
+// (publishedAt null) are mine alone; published ones are public. Each
+// kind has its own links, and a post never changes kind.
 
 // A column with its table's name on it. Drizzle drops the name from columns
 // selected from a single table, and in a subquery a bare "id" is the wrong one.
@@ -106,9 +106,7 @@ function setPictures(tx: Tx, on: { postId: number } | { updateId: number }, ids:
   });
 }
 
-function fields(data: Record<string, unknown>) {
-  if (!POST_KINDS.includes(data.kind as PostKind)) throw new HttpError(400, "expected kind to be thought or project");
-  const kind = data.kind as PostKind;
+function fields(kind: PostKind, data: Record<string, unknown>) {
   const title = requiredText(data.title, 200, "a title");
   const body = optionalText(data.body, 200_000) ?? "";
   const slug = slugify(optionalText(data.slug, 120) ?? "") || slugify(title);
@@ -117,7 +115,7 @@ function fields(data: Record<string, unknown>) {
   if (slug === "new") throw new HttpError(400, "the link can’t be just “new”");
   if (typeof data.published !== "boolean") throw new HttpError(400, "expected published to be true or false");
 
-  // a thought keeps no status or link, so switching kinds doesn't leave them behind
+  // only projects have these
   let status: ProjectStatus | null = null;
   let link: string | null = null;
   if (kind === "project") {
@@ -128,30 +126,28 @@ function fields(data: Record<string, unknown>) {
     link = optionalText(data.link, 2000);
     if (link && !isHttpUrl(link)) throw new HttpError(400, "the project link should start with http:// or https://");
   }
-  return { kind, title, body, slug, status, link, published: data.published };
+  return { title, body, slug, status, link, published: data.published };
 }
 
-function slugTaken(slug: string, exceptId?: number) {
-  return getDb()
-    .select({ kind: t.posts.kind })
+function checkSlug(kind: PostKind, slug: string, exceptId?: number) {
+  const other = getDb()
+    .select({ id: t.posts.id })
     .from(t.posts)
-    .where(and(eq(t.posts.slug, slug), exceptId ? ne(t.posts.id, exceptId) : undefined))
+    .where(and(eq(t.posts.kind, kind), eq(t.posts.slug, slug), exceptId ? ne(t.posts.id, exceptId) : undefined))
     .get();
-}
-
-function checkSlug(slug: string, exceptId?: number) {
-  const other = slugTaken(slug, exceptId);
-  if (other) throw new HttpError(409, `another post already uses ${POST_PLACES[other.kind].path}/${slug}`);
+  if (other) throw new HttpError(409, `another ${kind} already uses ${POST_PLACES[kind].path}/${slug}`);
 }
 
 export function createPost(data: Record<string, unknown>) {
-  const { published, ...post } = fields(data);
+  if (!POST_KINDS.includes(data.kind as PostKind)) throw new HttpError(400, "expected kind to be thought or project");
+  const kind = data.kind as PostKind;
+  const { published, ...post } = fields(kind, data);
   const pictures = pictureIds(data.pictures);
-  checkSlug(post.slug);
+  checkSlug(kind, post.slug);
   return getDb().transaction(tx => {
     const { id, ...saved } = tx
       .insert(t.posts)
-      .values({ ...post, publishedAt: published ? sql`datetime('now')` : null })
+      .values({ kind, ...post, publishedAt: published ? sql`datetime('now')` : null })
       .returning({ id: t.posts.id, kind: t.posts.kind, slug: t.posts.slug })
       .get();
     setPictures(tx, { postId: id }, pictures);
@@ -160,9 +156,11 @@ export function createPost(data: Record<string, unknown>) {
 }
 
 export function updatePost(id: number, data: Record<string, unknown>) {
-  const { published, ...post } = fields(data);
+  const was = getDb().select({ kind: t.posts.kind }).from(t.posts).where(eq(t.posts.id, id)).get();
+  if (!was) throw notFound();
+  const { published, ...post } = fields(was.kind, data);
   const pictures = pictureIds(data.pictures);
-  checkSlug(post.slug, id);
+  checkSlug(was.kind, post.slug, id);
   return getDb().transaction(tx => {
     const row = tx
       .update(t.posts)

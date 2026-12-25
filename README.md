@@ -1,6 +1,6 @@
 # isha's house
 
-ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, a bookshelf reading log, thoughts (a blog), and a private page for splitting expenses with friends.
+ishamehta.ca: a home page with a guestbook, a scrapbook board anyone can pin notes, photos and links to, a bookshelf reading log, thoughts (a blog), projects, and a private page for splitting expenses with friends.
 
 Next.js (App Router) + React + TypeScript, with SQLite through Drizzle. One server process, one database file.
 
@@ -33,7 +33,7 @@ Logged in, you can:
 - add, edit and delete bookshelf entries
 - make and manage scrapbook boards
 - delete guestbook notes
-- write, edit and delete thoughts
+- write, edit and delete thoughts and projects
 - use the wiki rewriter and money
 
 ### The friend link
@@ -95,6 +95,12 @@ Writing is plain text with a little markdown:
 | `![description](https://…)` on its own line | an image (hosted elsewhere) |
 
 A blank line starts a new paragraph; a single line break stays a line break.
+
+## Projects
+
+`/projects` is for research, personal projects and experiments, for different readers than `/thoughts`: neither section shows or mentions the other, and each has its own links. Writing one (**+ project**) works like a thought, plus a **status** (ongoing, paused, done) and an optional **link** out (repo, demo, paper). A post can't move between the two.
+
+They share their code: the pages and editor are in `src/components/posts`, and `src/server/posts.ts` keeps both in one table. The words that differ are in `POST_PLACES` (`src/lib/types.ts`).
 
 ## Recipes
 
