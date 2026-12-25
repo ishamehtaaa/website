@@ -7,6 +7,7 @@ import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { Status } from "@/components/Sun";
 import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
+import { weekdaysOf } from "./timeoff";
 import { OpenOnHash } from "./OpenOnHash";
 import "./flights.css";
 
@@ -150,6 +151,11 @@ function Calendar({ data }: { data: FlightsData }) {
 
   return (
     <section className="calendar" aria-label="calendar">
+      <p className="ckey">
+        <span className="pto">pto</span>
+        <span className="wfh">wfh</span>
+        <span>weekend or off</span>
+      </p>
       <div className="months">
         {months.map((m, i) => (
           <Month
@@ -274,6 +280,7 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
       </summary>
 
       <div className="tbody">
+        <WorkDays trip={w} />
         {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
           <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
@@ -318,6 +325,26 @@ function Surprises({ fares }: { fares: Fare[] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// What the trip takes from work, day by day: "pto Wed 10, Fri 12 · wfh Thu 11
+// · off Mon 15 (Family Day)".
+function WorkDays({ trip }: { trip: Trip }) {
+  const days = weekdaysOf({ ...trip, return_on: trip.return });
+  if (!days.length) return null;
+  return (
+    <p className="workline">
+      {(["pto", "wfh", "off"] as const).map(use => {
+        const mine = days.filter(d => d.use === use);
+        if (!mine.length) return null;
+        return (
+          <span key={use}>
+            <b>{use}</b> {mine.map(d => `${wd(d.date)} ${fmt(d.date, { day: "numeric" })}${d.holiday ? ` (${d.holiday})` : ""}`).join(", ")}
+          </span>
+        );
+      })}
+    </p>
   );
 }
 

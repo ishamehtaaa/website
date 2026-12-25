@@ -6,7 +6,8 @@ import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { Airport, Destination, FlightSettings, Haul, SettingsPayload, StaySettings, TravelWindow } from "@/server/flights";
-import { addDays, daysBetween, fmt, isoOf, md, ms } from "../days";
+import { addDays, daysBetween, fmt, isoOf, md } from "../days";
+import { marksFor, ptoIn, weekdaysOf, type DayUse, type PtoYear } from "../timeoff";
 import { PlacePicker, placeName } from "./PlacePicker";
 
 // Flights settings, in the shape of the bookshelf: a plain list of trips, each
@@ -14,6 +15,7 @@ import { PlacePicker, placeName } from "./PlacePicker";
 // booking windows work fine as they are, so they're folded away at the bottom.
 // Every save goes straight to the scanner (which starts a fresh scan).
 
+const DAY_USES: DayUse[] = ["pto", "wfh", "off"];
 const HAULS: Haul[] = ["short", "medium", "long"];
 
 const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
@@ -22,8 +24,17 @@ const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "
 // place in travel_windows.
 type Panel = { kind: "new"; key: number } | { kind: "trip"; index: number } | null;
 
-export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
+export function SettingsEditor({
+  initial,
+  initialPto,
+  today,
+}: {
+  initial: SettingsPayload;
+  initialPto: PtoYear[];
+  today: string;
+}) {
   const [saved, setSaved] = useState(initial);
+  const [pto, setPto] = useState(initialPto);
   const [panel, setPanel] = useState<Panel>(null);
   const s = saved.settings;
   const places = s.destinations.curated;
@@ -51,6 +62,26 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
     return err;
   }
 
+  async function savePto(years: PtoYear[]): Promise<string | null> {
+    try {
+      setPto(await api<PtoYear[]>("/api/flights/pto", { method: "PUT", body: { years } }));
+      flash("saved");
+      return null;
+    } catch (e) {
+      return errorMessage(e, "couldn't save");
+    }
+  }
+
+  // Under a trip's work days: what it costs, and what that leaves for the year.
+  function ptoNote(trip: TravelWindow, others: TravelWindow[]): string {
+    const left = [...new Set(trip.pto.map(d => Number(d.slice(0, 4))))].flatMap(year => {
+      const y = pto.find(p => p.year === year);
+      if (y?.allowance == null) return [];
+      return `${ptoLeft(y.allowance - y.other - ptoIn([...others, trip], year))} for ${year}`;
+    });
+    return [`uses ${trip.pto.length} pto`, ...left].join(" · ");
+  }
+
   async function removeTrip(index: number) {
     const err = await commit({ ...s, travel_windows: s.travel_windows.filter((_, i) => i !== index) }, "trip removed");
     if (err) flash(err);
@@ -76,8 +107,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
     destinations: [],
     max_stops: 1,
     flex_days: 2,
-    pto: [],
-    wfh: [],
+    ...marksFor(newDepart, addDays(newDepart, 5)),
   };
 
   return (
@@ -89,6 +119,8 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
       </TopBar>
 
       <main className="settings form">
+        <Pto trips={s.travel_windows} years={pto} today={today} onSave={savePto} />
+
         <section>
           <h2 className="shead">trips</h2>
           {panel?.kind === "new" && (
@@ -98,6 +130,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                 initial={blank}
                 places={places}
                 others={s.travel_windows}
+                ptoNote={t => ptoNote(t, s.travel_windows)}
                 hauls={saved.hauls}
                 isNew
                 onSave={(t, added) => saveTrip(null, t, added)}
@@ -121,7 +154,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                     <span className="r-title">{w.name || "untitled trip"}</span>
                     <span className="r-meta">
                       {wmd(w.depart)} → {wmd(w.return_on)} · {plural(nights, "night")}
-                      {w.flex_days > 0 && ` · ±${plural(w.flex_days, "day")}`}
+                      {w.flex_days > 0 && ` · ±${plural(w.flex_days, "day")}`} · {w.pto.length} pto
                     </span>
                     <span className="r-excerpt">{w.destinations.map(nameOf).join(", ") || "no places yet"}</span>
                   </button>
@@ -130,6 +163,7 @@ export function SettingsEditor({ initial }: { initial: SettingsPayload }) {
                       initial={w}
                       places={places}
                       others={s.travel_windows.filter((_, j) => j !== i)}
+                      ptoNote={t => ptoNote(t, s.travel_windows.filter((_, j) => j !== i))}
                       hauls={saved.hauls}
                       onSave={(t, added) => saveTrip(i, t, added)}
                       onCancel={() => setPanel(null)}
@@ -204,11 +238,63 @@ function CopyPlaces({
   );
 }
 
+const ptoLeft = (n: number) => (n < 0 ? `${-n} over` : `${n} left`);
+
+// ---- pto: a line per year, what trips take and what's left ----
+function Pto({
+  trips,
+  years,
+  today,
+  onSave,
+}: {
+  trips: TravelWindow[];
+  years: PtoYear[];
+  today: string;
+  onSave: (years: PtoYear[]) => Promise<string | null>;
+}) {
+  const thisYear = Number(today.slice(0, 4));
+  // from this year on: every year with a pto day on a trip, or one I've
+  // filled in (just this year when there's neither)
+  const known = [...trips.flatMap(t => t.pto.map(d => Number(d.slice(0, 4)))), ...years.map(y => y.year)].filter(y => y >= thisYear);
+  const shown = known.length ? [...new Set(known)].sort((a, b) => a - b) : [thisYear];
+  const rowFor = (list: PtoYear[], year: number) => list.find(y => y.year === year) ?? { year, allowance: null, other: 0 };
+  const section = useSection(years, draft => onSave(shown.map(y => rowFor(draft, y))));
+  const set = (row: PtoYear) => section.setDraft([...section.draft.filter(y => y.year !== row.year), row].sort((a, b) => a.year - b.year));
+
+  return (
+    <section className="ptoyears">
+      <h2 className="shead">pto</h2>
+      {shown.map(year => {
+        const row = rowFor(section.draft, year);
+        const used = ptoIn(trips, year);
+        const left = row.allowance === null ? null : row.allowance - row.other - used;
+        return (
+          <div key={year} className="ptoyear">
+            <b className="py">{year}</b>
+            <span className="rline">
+              <Num value={row.allowance} step={0.5} label={`pto days in ${year}`} onChange={allowance => set({ ...row, allowance })} />
+              days a year
+            </span>
+            <span className="rline">{used} on trips</span>
+            <span className="rline">
+              <Num value={row.other} step={0.5} label={`pto used on other things in ${year}`} onChange={v => set({ ...row, other: v ?? 0 })} />
+              on other things
+            </span>
+            <span className={left !== null && left < 0 ? "pleft over" : "pleft"}>{left === null ? "" : ptoLeft(left)}</span>
+          </div>
+        );
+      })}
+      <SectionSave section={section} label="save pto" />
+    </section>
+  );
+}
+
 // ---- one trip: name, dates, places, then the optional bits ----
 function TripForm({
   initial,
   places,
   others,
+  ptoNote,
   hauls,
   isNew,
   onSave,
@@ -219,6 +305,7 @@ function TripForm({
   places: Destination[];
   /** the other trips, to copy places from */
   others: TravelWindow[];
+  ptoNote: (t: TravelWindow) => string;
   hauls: Record<string, Haul>;
   isNew?: boolean;
   onSave: (t: TravelWindow, added: Destination[]) => Promise<string | null>;
@@ -226,6 +313,8 @@ function TripForm({
   onDelete?: () => void;
 }) {
   const [w, setTrip] = useState(initial);
+  // the trip as of its last good dates, for carrying the day marks over
+  const [marked, setMarked] = useState(initial);
   // any change clears the last complaint
   const setW = (t: TravelWindow) => {
     setTrip(t);
@@ -259,14 +348,24 @@ function TripForm({
     // keeping the trip's length when the leaving day moves is what you'd want
     // nearly every time; the coming-home day can still be changed after
     if (depart !== w.depart && ok) return_on = addDays(depart, nights);
-    const inside = (d: string) => d >= depart && d <= return_on;
-    setW({ ...w, depart, return_on, pto: w.pto.filter(inside), wfh: w.wfh.filter(inside) });
+    // measured from the trip as last valid, so passing through a bad date
+    // on the way to a good one doesn't lose what you'd marked
+    const length = daysBetween(depart, return_on);
+    if (length < 1 || length > 60) return setW({ ...w, depart, return_on });
+    const next = { ...w, depart, return_on, ...marksFor(depart, return_on, marked) };
+    setMarked(next);
+    setW(next);
   }
 
-  function cycle(d: string) {
-    if (w.pto.includes(d)) setW({ ...w, pto: w.pto.filter(x => x !== d), wfh: [...w.wfh, d].sort() });
-    else if (w.wfh.includes(d)) setW({ ...w, wfh: w.wfh.filter(x => x !== d) });
-    else setW({ ...w, pto: [...w.pto, d].sort() });
+  function mark(d: string, use: DayUse) {
+    const without = (list: string[]) => list.filter(x => x !== d);
+    const next = {
+      ...w,
+      pto: use === "pto" ? [...without(w.pto), d].sort() : without(w.pto),
+      wfh: use === "wfh" ? [...without(w.wfh), d].sort() : without(w.wfh),
+    };
+    setMarked(next);
+    setW(next);
   }
 
   async function submit(e: FormEvent) {
@@ -281,7 +380,7 @@ function TripForm({
     if (err) setError(err);
   }
 
-  const days = ok ? Array.from({ length: nights + 1 }, (_, i) => addDays(w.depart, i)) : [];
+  const weekdays = ok ? weekdaysOf(w) : [];
 
   return (
     <form className="tripform column" onSubmit={submit} onKeyDown={submitOnModEnter}>
@@ -365,38 +464,35 @@ function TripForm({
         </select>
       </label>
 
-      {days.length > 0 && (
-        <details className="frow full fold" open={w.pto.length + w.wfh.length > 0 || undefined}>
-          <summary>
-            days off
-            {w.pto.length + w.wfh.length > 0 && (
-              <span className="hint">
-                {" "}
-                · {[w.pto.length && `${w.pto.length} pto`, w.wfh.length && `${w.wfh.length} wfh`].filter(Boolean).join(", ")}
-              </span>
-            )}
-          </summary>
-          <div className="daystrip" role="group" aria-label="tap a day to mark it pto, wfh or off">
-            {days.map(d => {
-              const wk = new Date(ms(d)).getUTCDay();
-              const kind = w.pto.includes(d) ? "pto" : w.wfh.includes(d) ? "wfh" : "";
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  className={`day ${kind}${wk === 0 || wk === 6 ? " we" : ""}`}
-                  onClick={() => cycle(d)}
-                  title={`${kind || "off"} · tap to change`}
-                >
-                  <span className="dw">{fmt(d, { weekday: "narrow" })}</span>
-                  <span className="dn">{fmt(d, { day: "numeric" })}</span>
-                  <span className="dk">{kind}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="hint">optional, just for your own counting. tap a day: pto, then wfh, then off.</span>
-        </details>
+      {ok && (
+        <div className="full frow">
+          <span className="label">work days</span>
+          {weekdays.length > 0 && (
+            <ul className="workdays">
+              {weekdays.map(d => (
+                <li key={d.date}>
+                  <span className="wday">
+                    {wmd(d.date)}
+                    {d.holiday && <i>{d.holiday}</i>}
+                  </span>
+                  <span className="switch" role="group" aria-label={wmd(d.date)}>
+                    {DAY_USES.map(use => (
+                      <button
+                        key={use}
+                        type="button"
+                        aria-pressed={d.use === use}
+                        onClick={() => mark(d.date, use)}
+                      >
+                        {use}
+                      </button>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <span className="hint">{weekdays.length ? ptoNote(w) : "all weekend, so no pto needed"}</span>
+        </div>
       )}
 
       {error && <p className="full err">{error}</p>}

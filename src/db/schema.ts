@@ -279,3 +279,11 @@ export const travelPlacePrefs = sqliteTable("travel_place_prefs", {
   code: text("code").primaryKey(),
   interests: text("interests").notNull(), // JSON array
 });
+
+// My pto by calendar year, for /flights/settings. Days on trips aren't here:
+// they're counted from the trips (the scanner's settings).
+export const ptoYears = sqliteTable("pto_years", {
+  year: integer("year").primaryKey(),
+  allowance: real("allowance"), // days I get; null = not said yet
+  other: real("other").notNull().default(0), // days used on things that aren't trips
+});

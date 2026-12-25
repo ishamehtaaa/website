@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
+import { loadPto } from "@/server/pto";
 import { loadSettings, type SettingsPayload } from "@/server/flights";
+import { isoOf } from "../days";
 import { SettingsEditor } from "./SettingsEditor";
 import "../flights.css";
 import "./settings.css";
@@ -22,7 +24,7 @@ export default async function FlightSettingsPage() {
   return (
     <div className="flights-page shell">
       {loaded ? (
-        <SettingsEditor initial={loaded} />
+        <SettingsEditor initial={loaded} initialPto={loadPto()} today={isoOf(Date.now())} />
       ) : (
         <>
           <TopBar title="settings" parent={{ href: "/flights", label: "flights" }} />
