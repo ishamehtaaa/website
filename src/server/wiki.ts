@@ -15,7 +15,7 @@ const MAX_TEXT = 40_000; // characters; a long article, not a book
 export function draftText(value: unknown): string {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) throw new HttpError(400, "paste some text first");
-  if (text.length > MAX_TEXT) throw new HttpError(413, `that's ${text.length.toLocaleString()} characters; the limit is ${MAX_TEXT.toLocaleString()}`);
+  if (text.length > MAX_TEXT) throw new HttpError(413, `that's ${text.length.toLocaleString()} characters. the limit is ${MAX_TEXT.toLocaleString()}`);
   return text;
 }
 

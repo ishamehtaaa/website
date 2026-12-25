@@ -126,7 +126,7 @@ export function SettleDialog({
             </p>
           ) : (
             <p className="note">
-              the transfer is {formatMoney(sent)}; what&rsquo;s ticked comes to {formatMoney(Math.abs(total))}.
+              the transfer is {formatMoney(sent)}, but what&rsquo;s ticked comes to {formatMoney(Math.abs(total))}.
             </p>
           ))}
       </div>

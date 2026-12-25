@@ -58,7 +58,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         )}
         {making && (
           <p className="note">
-            {g ? "updating this brief…" : "making this brief: it reads what people say about the place, so it takes a few minutes."}
+            {g ? "updating this brief…" : "making this brief. it takes a few minutes."}
           </p>
         )}
         {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="note">no day-by-day plan for this one yet.</p>}

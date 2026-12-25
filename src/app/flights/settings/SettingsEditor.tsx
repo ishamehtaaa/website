@@ -565,8 +565,8 @@ function Places({
     <section>
       <h2 className="shead">places</h2>
       <p className="note column">
-        watched on any dates, as well as on your trips. a good fare to one shows under other fares. tap a place to move
-        it between short, medium and long: that decides when to book.
+        watched on any dates, not just your trips. good ones show under other fares. tap a place to switch it between short,
+        medium and long, which decides when to book.
         </p>
       <div className="hauls">
         {HAULS.map(h => {

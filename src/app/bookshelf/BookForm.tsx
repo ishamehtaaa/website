@@ -121,7 +121,7 @@ export function BookForm({
       medium: cur.medium || found.medium || "",
       readingTime: cur.readingTime || (found.readingTime ? String(found.readingTime) : ""),
     }));
-    setLookupNote(found.title ? "" : "couldn't read that page — add a title");
+    setLookupNote(found.title ? "" : "couldn't read that page, add a title");
     if (!found.title) titleRef.current?.focus();
   }
 
@@ -169,7 +169,7 @@ export function BookForm({
       onSaved(book);
     } catch (err) {
       setBusy(false);
-      flash(errorMessage(err, "that didn't save — check your connection and try again"));
+      flash(errorMessage(err, "that didn't save. check your connection and try again"));
     }
   }
 
@@ -292,7 +292,7 @@ export function BookForm({
           <div>
             <label className="label" htmlFor={`${id}-medium`}>medium</label>
             <select id={`${id}-medium`} value={v.medium} onChange={e => set({ medium: e.target.value })}>
-              <option value="">—</option>
+              <option value="">none</option>
               {BOOK_MEDIA.map(m => (
                 <option key={m}>{m}</option>
               ))}

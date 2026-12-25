@@ -110,7 +110,7 @@ export function ExpenseDialog({
           <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
         </Field>
         {theyPaid && <p className="note">only your share counts as your spending.</p>}
-        {reopens && <p className="note">this is settled; changing who paid or how much opens it again.</p>}
+        {reopens && <p className="note">this is settled. changing who paid or how much opens it again.</p>}
         {error && <p className="err">{error}</p>}
       </div>
     </Modal>

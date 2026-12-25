@@ -598,10 +598,10 @@ async function shape<T>(
 // Only links the searches actually returned: a made-up URL is worse than none.
 const keepFound = (sources: Source[], urls: Set<string>) => sources.filter(s => urls.has(s.url));
 
-const VOICE = "Write like a well-travelled friend texting advice: plain, specific, short. No hype, no filler.";
+const VOICE = "Write like a well-travelled friend texting advice: plain, specific, short. No hype, no filler, no em dashes, no semicolons.";
 
 // What I want from a trip, in every prompt that picks things to do.
-const TASTE = `They want things to do, each concrete enough to act on: not "Waikiki Beach" but "snorkel off the Diamond Head end of Waikiki; rent fins at (named shop), about $15". Popular is fine if it's worth doing; skip the packaged version of a place (tour buses, drive-up photo stops, souvenir streets, dinner shows).`;
+const TASTE = `They want things to do, each concrete enough to act on: not "Waikiki Beach" but "snorkel off the Diamond Head end of Waikiki, rent fins at (named shop), about $15". Popular is fine if it's worth doing; skip the packaged version of a place (tour buses, drive-up photo stops, souvenir streets, dinner shows).`;
 
 const RESEARCH_SYSTEM = `You research travel. Trust real people (Reddit, local forums, personal blogs, recent reviews) over listicles and sponsored pages, and prefer the last two years. Write notes with the source URL after each point.
 

@@ -71,7 +71,7 @@ export async function convert(file: File, { speed, signal, onProgress }: Convert
     const bitrate = Math.round(Math.min(10e6, Math.max(2e6, (10e6 * width * height) / (1920 * 1080))));
     const videoQuality = new Quality({ bitrate });
     if (!(await canEncodeVideo("avc", { width, height, quality: videoQuality, frameRate: FPS }))) {
-      throw new Error("this browser can't make H.264 video; try Safari or Chrome");
+      throw new Error("this browser can't make H.264 video. try Safari or Chrome");
     }
 
     const audioQuality = new Quality({ bitrate: 128_000 });

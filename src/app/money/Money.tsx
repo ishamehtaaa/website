@@ -291,8 +291,8 @@ export function Money({ initial }: { initial: MoneyState }) {
 
       {!transactions.length ? (
         <p className="note column">
-          add a bank or credit card statement to start (a CSV export), or an expense by hand. then tap anything you split with
-          someone to say who owes you what. it stays here, just for you.
+          add a bank or credit card statement (a CSV export) or an expense by hand. tap anything you split to say who owes you
+          what.
         </p>
       ) : (
         <>

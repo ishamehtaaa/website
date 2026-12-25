@@ -76,9 +76,9 @@ The bookshelf installs as a home-screen app ("notes"). On Android, sharing a lin
 `/thoughts` is a blog: anyone can read it. Logged in, **+ write** starts a new one, and **edit** on a thought changes or deletes it.
 
 - **link**: the address (`/thoughts/<link>`). It follows the title until you change it yourself. Changing it later breaks old links to that thought.
-- **+ pictures**: up to 20 pictures, shown above the thought (the first is the thumbnail in the list). Pick several at once, paste (`Cmd/Ctrl+V`) or drop them anywhere in the editor. **←** moves one earlier and **×** takes it off on the next save. They're shrunk to 1600px and upload as you add them; ones you never save are thrown away after a week. A draft's pictures are private too.
+- **+ pictures**: up to 20 pictures, shown above the thought (the first is the thumbnail in the list). Pick several at once, paste (`Cmd/Ctrl+V`) or drop them anywhere in the editor. **←** moves one earlier and **×** takes it off on the next save. They're shrunk to 1600px and upload as you add them. Ones you never save are thrown away after a week. A draft's pictures are private too.
 - **+ update**, on the thought's own page: add to it later. Each update has its own words and pictures and is stamped with the date and time, newest first. A thought with a new update moves back to the top of the list.
-- **published**: unticked, it's a draft only you can see (it shows in your list marked *draft*, with when you last edited it). Publishing stamps the date and time; edits keep it. Unpublishing and publishing again stamps a new one.
+- **published**: unticked, it's a draft only you can see (it shows in your list marked *draft*, with when you last edited it). Publishing stamps the date and time, and edits keep it. Unpublishing and publishing again stamps a new one.
 - **preview** shows how it'll look. `Cmd/Ctrl+Enter` saves.
 
 Writing is plain text with a little markdown:
@@ -94,7 +94,7 @@ Writing is plain text with a little markdown:
 | `---` | a divider |
 | `![description](https://…)` on its own line | an image (hosted elsewhere) |
 
-A blank line starts a new paragraph; a single line break stays a line break.
+A blank line starts a new paragraph. A single line break stays a line break.
 
 ## Projects
 
@@ -141,15 +141,15 @@ Tools for you and friends at `/utils`, also served at the root of `utils.ishameh
 
 ## Money
 
-`/money` is just for you (log in; friends never see it or its menu link). Add a bank or credit card statement with **+ statement**:
+`/money` is just for you (log in first, friends never see it or its menu link). Add a bank or credit card statement with **+ statement**:
 - **CSV** (or tab-separated) exports from any bank, with or without a header row. It guesses which column is the date, description and amount (or separate money out / in columns). Open **columns** in the dialog to fix a wrong guess. Check the preview's spent / in totals: if they look swapped, tick or untick **spending is negative in this file**.
 - **PDF**, OFX and QFX statements can't be read.
 
-The file is read in your browser; only its transactions are saved, each with its line from the statement (tap a transaction to see it). Adding a file again fills in that line for transactions added before lines were kept, splits and all. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe. **statements** (at the top) lists them: **columns** picks again which columns make up a statement's descriptions (splits stay), and **remove** takes one out.
+The file is read in your browser. Only its transactions are saved, each with its line from the statement (tap a transaction to see it). Adding a file again fills in that line for transactions added before lines were kept, splits and all. Statements can overlap: anything already added is skipped, so adding this month's export after last month's is safe. **statements** (at the top) lists them: **columns** picks again which columns make up a statement's descriptions (splits stay), and **remove** takes one out.
 
 Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back: tick what they paid for and pick their transfer from your statements, if it's there. Their report then shows what that transfer paid back. Tap the transfer to **unlink** it if you picked the wrong one. Friends here are only names, separate from the friend link.
 
-**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off; **stop sharing** turns it off entirely.
+**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off, and **stop sharing** turns it off entirely.
 
 **hide** (in a transaction) takes it out of your list and monthly totals, e.g. transfers between your own accounts. Hidden things live under the **hidden** tab, where you can unhide them. A hidden charge you split still shows in that friend's report and still counts toward what they owe.
 
@@ -157,9 +157,9 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 `/wiki` (also the root of `wiki.ishamehta.ca`) is just for you: a rewriter for cleaning AI-written or promotional prose out of Wikipedia drafts. Paste a draft and **analyze**. The AI detector scores it, and stance phrasing (promotion, editorializing, stock AI wording and so on) is highlighted. Then **rewrite as neutral**: Claude rewrites it in two passes (a rewrite, then a critic review against the same neutrality test), streamed in beside the flagged source. Every rewrite is paid for with `ANTHROPIC_API_KEY`, which is why only you can use it.
 
-The detector is `wikidetect`, a Python package in `wikidetect/` (its own README covers scoring, sweeps, the corpus and training). It runs as its own service, at `WIKIDETECT_URL`; locally, `cd wikidetect && uv run wikidetect serve`. Without it, the page still highlights and rewrites, but gives no verdict.
+The detector is `wikidetect`, a Python package in `wikidetect/` (its own README covers scoring, sweeps, the corpus and training). It runs as its own service, at `WIKIDETECT_URL`. Locally, run `cd wikidetect && uv run wikidetect serve`. Without it, the page still highlights and rewrites, but gives no verdict.
 
-What "neutral" means lives in `src/wiki/`: `rules.ts` (the prompts), `pipeline.ts` (the two passes), `stance.json` (the phrasing the evals forbid; display only, never in the prompt) and `exemplars.json` (human-written Wikipedia prose embedded in the prompt as a style target, regenerated by `wikidetect exemplars`).
+What "neutral" means lives in `src/wiki/`: `rules.ts` (the prompts), `pipeline.ts` (the two passes), `stance.json` (the phrasing the evals forbid, display only, never in the prompt) and `exemplars.json` (human-written Wikipedia prose embedded in the prompt as a style target, regenerated by `wikidetect exemplars`).
 
 Evals run every case in `src/wiki/evals/cases/` through the same pipeline the site uses and check the output: no stance phrasing left, short enough, the case's facts kept. Outputs are cached by a hash of the model, prompts and input (in `data/wiki-evals/`), so changing an assertion costs nothing and changing a prompt re-runs.
 
@@ -181,7 +181,7 @@ src/components/   shared UI: top bar, ☰ menu, dialogs, toast, file drop
 src/server/       server-only logic: auth, validation, data access
 src/db/           Drizzle schema and connection (runs migrations on start)
 src/lib/          types and helpers shared by browser and server
-src/wiki/         the wiki rewriter's prompts, pipeline and evals (plain TS; Node runs it)
+src/wiki/         the wiki rewriter's prompts, pipeline and evals (plain TS, Node runs it)
 wikidetect/       the wiki's AI detector: a Python package and its own Docker service
 drizzle/          SQL migrations
 ```
@@ -197,7 +197,7 @@ Push to `main`. `.github/workflows/deploy.yml` SSHes into the VM and runs the [d
 
 Pull requests run a typecheck and build first (`ci.yml`).
 
-The production `docker-compose.yml` and Caddy config live in the deploy repo; a push there deploys the same way, and Caddy changes go live on reload. The website service needs:
+The production `docker-compose.yml` and Caddy config live in the deploy repo. A push there deploys the same way, and Caddy changes go live on reload. The website service needs:
 - port 3000
 - `DB_PATH=/data/site.db`
 - `SITE_PASSWORD`

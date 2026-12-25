@@ -57,7 +57,7 @@ function verdictFrom(r: Detection, flagged: string): Verdict {
     badge: `${pct(r.pAI)}%`,
     label: r.verdict,
     desc: bits.join(" "),
-    foot: `p(AI) ${r.pAI} · ${bench}. not proof of authorship: a triage signal. judge content against sources and history.`,
+    foot: `p(AI) ${r.pAI} · ${bench}. this isn't proof. check the sources and page history.`,
   };
 }
 
@@ -68,7 +68,7 @@ const offline = (flagged: string, why: string): Verdict => ({
   tier: "none",
   badge: "?",
   label: "no verdict",
-  desc: `this draft hasn't been scored. the highlighting only marks stance phrasing (${flagged}); AI text often has none, so an empty scan says nothing about who wrote it.`,
+  desc: `not scored. the highlighting only marks stance phrasing (${flagged}). AI text often has none, so an empty scan doesn't mean a person wrote it.`,
   foot: why,
 });
 
