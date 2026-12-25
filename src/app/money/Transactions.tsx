@@ -1,5 +1,5 @@
 "use client";
-import { memo, useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Status } from "@/components/Sun";
 import { Tabs } from "@/components/Tabs";
 import { amountText, dayText, formatMoney, monthText } from "@/lib/statements";
@@ -19,16 +19,29 @@ export const Transactions = memo(function Transactions({
   books,
   friendId,
   onOpen,
+  onSplit,
 }: {
   books: Books;
   // only what's between me and this friend
   friendId: number | null;
   onOpen: (tx: MoneyTransaction) => void;
+  onSplit: (txs: MoneyTransaction[]) => void;
 }) {
   const { transactions, sharesOf, settledBy } = books;
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  // picking several to split together, by id; null when I'm not
+  const [ticked, setTicked] = useState<ReadonlySet<number> | null>(null);
+  const toggle = useCallback(
+    (tx: MoneyTransaction) =>
+      setTicked(ids => {
+        const next = new Set(ids);
+        if (!next.delete(tx.id)) next.add(tx.id);
+        return next;
+      }),
+    [],
+  );
   // the list catches up when typing pauses
   const q = useDeferredValue(query.trim().toLowerCase());
 
@@ -70,6 +83,10 @@ export const Transactions = memo(function Transactions({
     return { spent, mine };
   }
 
+  // what's ticked and still open to splitting (not once it has been)
+  const chosen = ticked ? transactions.filter(tx => ticked.has(tx.id) && splittable(tx, books)) : [];
+  const found = ticked && q ? list.filter(tx => splittable(tx, books)) : [];
+
   let room = limit;
   return (
     <>
@@ -96,6 +113,11 @@ export const Transactions = memo(function Transactions({
             setLimit(PAGE);
           }}
         />
+        {!ticked && (
+          <button type="button" className="btn" onClick={() => setTicked(new Set())}>
+            split several
+          </button>
+        )}
       </div>
 
       {!list.length && <p className="note">nothing matches.</p>}
@@ -117,7 +139,7 @@ export const Transactions = memo(function Transactions({
             </h2>
             <ul className="lines">
               {rows.map(tx => (
-                <Row key={tx.id} tx={tx} books={books} markHidden={show !== "hidden"} onOpen={onOpen} />
+                <Row key={tx.id} tx={tx} books={books} markHidden={show !== "hidden"} ticked={ticked?.has(tx.id)} onOpen={ticked ? toggle : onOpen} />
               ))}
             </ul>
           </section>
@@ -128,26 +150,67 @@ export const Transactions = memo(function Transactions({
           show more ({list.length - limit} left)
         </button>
       )}
+      {ticked && (
+        <div className="mn-split" role="region" aria-label="split several">
+          <span aria-live="polite">
+            {chosen.length ? (
+              <>
+                {chosen.length} picked · <b>{formatMoney(chosen.reduce((n, tx) => n + tx.amount, 0))}</b>
+              </>
+            ) : (
+              "tap what you want to split"
+            )}
+          </span>
+          {found.length > 0 && !found.every(tx => ticked.has(tx.id)) && (
+            <button type="button" className="textlink" onClick={() => setTicked(new Set([...ticked, ...found.map(tx => tx.id)]))}>
+              pick all {found.length} found
+            </button>
+          )}
+          <span className="mn-split-end">
+            <button type="button" className="btn" onClick={() => setTicked(null)}>
+              done
+            </button>
+            <button type="button" className="btn good" disabled={!chosen.length} onClick={() => onSplit(chosen)}>
+              split
+            </button>
+          </span>
+        </div>
+      )}
     </>
   );
 });
 
+// not split yet, mine to split, and not a friend paying me back
+const splittable = (tx: MoneyTransaction, { sharesOf, settledBy }: Books) =>
+  tx.paidBy === null && tx.amount !== 0 && !sharesOf.has(tx.id) && !settledBy.has(tx.id);
+
 const Row = memo(function Row({
   tx,
-  books: { sharesOf, settledBy, nameOf },
+  books,
   markHidden,
+  ticked,
   onOpen,
 }: {
   tx: MoneyTransaction;
   books: Books;
   markHidden: boolean;
+  // set while picking several
+  ticked?: boolean;
   onOpen: (tx: MoneyTransaction) => void;
 }) {
+  const { sharesOf, settledBy, nameOf } = books;
+  const picking = ticked !== undefined;
   const back = settledBy.get(tx.id);
   const shares = sharesOf.get(tx.id);
   return (
     <li>
-      <button type="button" className="mn-tx" onClick={() => onOpen(tx)}>
+      <button
+        type="button"
+        className="mn-tx"
+        aria-pressed={ticked}
+        disabled={picking && !splittable(tx, books)}
+        onClick={() => onOpen(tx)}
+      >
         <span className="mn-date">{dayText(tx.date)}</span>
         <span className="mn-desc">
           {tx.description}

@@ -13,6 +13,7 @@ import { DescribeDialog } from "./DescribeDialog";
 import { ExpenseDialog } from "./ExpenseDialog";
 import { SettleDialog } from "./SettleDialog";
 import { ShareDialog } from "./ShareDialog";
+import { SplitDialog } from "./SplitDialog";
 import { StatementsDialog } from "./StatementsDialog";
 import { Transactions } from "./Transactions";
 import { UploadDialog } from "./UploadDialog";
@@ -24,6 +25,8 @@ type Open =
   | { kind: "describe"; id: number }
   | { kind: "settle"; id: number }
   | { kind: "share"; id: number }
+  // several at once
+  | { kind: "split"; txs: MoneyTransaction[] }
   // an expense added by hand: a new one (id null), or changing one
   | { kind: "expense"; id: number | null }
   | null;
@@ -73,6 +76,15 @@ export function Money({ initial }: { initial: MoneyState }) {
       setOpen(null);
     });
 
+  const saveSplits = (list: { id: number; shares: ShareInput[] }[]) =>
+    attempt("couldn't split those", async () => {
+      const fresh = await api<MoneySplit[]>("/api/money/shares", { method: "PUT", body: { transactions: list } });
+      const ids = new Set(list.map(x => x.id));
+      setState(s => ({ ...s, splits: [...s.splits.filter(x => !ids.has(x.transactionId)), ...fresh] }));
+      setOpen(null);
+      flash(`split ${plural(list.length, "thing")}`);
+    });
+
   const setHidden = (tx: MoneyTransaction, hidden: boolean) =>
     attempt("couldn't change that", async () => {
       const fresh = await api<MoneyTransaction>(`/api/money/transactions/${tx.id}/hidden`, { method: "PUT", body: { hidden } });
@@ -93,6 +105,10 @@ export function Money({ initial }: { initial: MoneyState }) {
   // A friend's read-only report: what they owe and for what, always current.
   // Showing the link again doesn't change it.
   async function showReport(f: MoneyFriend, token = f.shareToken) {
+    if (!token && !f.shareToken) {
+      const made = await confirm(`make a link to ${f.name}'s report? anyone with it can see what they owe you and for what.`, "make a link");
+      if (!made) return;
+    }
     token ??=
       (await attempt("couldn't make a link", async () => {
         const made = (await api<{ shareToken: string }>(`/api/money/friends/${f.id}/report`, { method: "POST" })).shareToken;
@@ -172,6 +188,8 @@ export function Money({ initial }: { initial: MoneyState }) {
     [],
   );
 
+  const openSplit = useCallback((txs: MoneyTransaction[]) => setOpen({ kind: "split", txs }), []);
+
   const picked = friendId === null ? null : (friends.find(f => f.id === friendId) ?? null);
   const pickedOwes = picked && owed.get(picked.id);
   const describing = open?.kind === "describe" ? documents.find(d => d.id === open.id) : undefined;
@@ -243,7 +261,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                   </button>
                 )}
                 <button type="button" className="btn" onClick={() => showReport(picked)}>
-                  report
+                  share report
                 </button>
                 <button type="button" className="btn" onClick={() => removeFriend(picked)}>
                   remove
@@ -252,7 +270,7 @@ export function Money({ initial }: { initial: MoneyState }) {
             </div>
           )}
 
-          <Transactions books={books} friendId={friendId} onOpen={openTransaction} />
+          <Transactions books={books} friendId={friendId} onOpen={openTransaction} onSplit={openSplit} />
         </>
       )}
 
@@ -284,6 +302,9 @@ export function Money({ initial }: { initial: MoneyState }) {
         />
       )}
       {open?.kind === "upload" && <UploadDialog onImport={imported} onCancel={close} />}
+      {open?.kind === "split" && (
+        <SplitDialog txs={open.txs} friends={friends} onAddFriend={addFriend} onSave={saveSplits} onCancel={close} />
+      )}
       {sharing && (
         <ShareDialog
           tx={sharing}

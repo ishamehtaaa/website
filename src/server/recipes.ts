@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, count, eq, exists, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { getDb, t, type DB } from "@/db";
 import type { RecipeLine } from "@/db/schema";
 import { recipeSourceUrl, recipeTimeFields, type RecipeDetails } from "@/lib/recipe-draft";
 import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
-import { formatIngredient, ingredientKey, parseAmount, recipeUnits } from "../../scripts/recipe-measurements.mjs";
+import { formatIngredient, ingredientKey, ingredientName, parseAmount, recipeUnits } from "../../scripts/recipe-measurements.mjs";
 
 function findIngredient(db: Pick<DB, "select">, name: string) {
   return db.select({ id: t.ingredientAliases.ingredientId }).from(t.ingredientAliases)
@@ -14,18 +15,38 @@ function findIngredient(db: Pick<DB, "select">, name: string) {
 
 export type RecipeWorkFilter = "needs-work" | "no-ingredients" | "no-directions";
 
-export function listRecipes(query: string, terms: readonly string[], work?: RecipeWorkFilter, archived = false) {
+const fillers = new Set(["and", "or", "with", "the", "a", "of", "in", "&", "+"]);
+
+// What a search asks for. "lemon garlic" is two things and "olive oil" is
+// one, because that's an ingredient. Commas say it outright.
+function searchTerms(query: string) {
+  const phrase = ingredientKey(query);
+  if (!phrase) return [];
+  if (phrase.includes(",")) return phrase.split(",").map(ingredientKey).filter(Boolean);
+  if (findIngredient(getDb(), phrase)) return [phrase];
+  const words = phrase.split(" ");
+  const telling = words.filter(word => !fillers.has(word));
+  return telling.length ? telling : words;
+}
+
+// A recipe is found when its name or its ingredients have every term.
+export function listRecipes(query: string, work?: RecipeWorkFilter, archived = false) {
   const db = getDb();
-  const ingredientConditions = terms.map(ingredient => {
-    const term = ingredientKey(ingredient);
-    const exact = findIngredient(db, term);
-    return exists(db.select({ id: t.recipeIngredients.recipeId })
-      .from(t.recipeIngredients)
-      .innerJoin(t.ingredients, eq(t.ingredients.id, t.recipeIngredients.ingredientId))
-      .where(and(
-        eq(t.recipeIngredients.recipeId, t.recipes.id),
-        exact ? eq(t.ingredients.id, exact.id) : sql`instr(${t.ingredients.name}, ${term}) > 0`,
-      )));
+  const searched = searchTerms(query).map(term => {
+    // "lemons" finds lemon too
+    const spellings = [...new Set([term, ingredientName(term) ?? term])];
+    const has = (column: SQLiteColumn) => or(...spellings.map(word => sql`instr(' ' || lower(${column}), ${` ${word}`}) > 0`));
+    return or(
+      has(t.recipes.title),
+      exists(db.select({ id: t.recipeIngredients.recipeId })
+        .from(t.recipeIngredients)
+        .innerJoin(t.ingredients, eq(t.ingredients.id, t.recipeIngredients.ingredientId))
+        .leftJoin(t.ingredientAliases, eq(t.ingredientAliases.ingredientId, t.ingredients.id))
+        .where(and(
+          eq(t.recipeIngredients.recipeId, t.recipes.id),
+          or(has(t.ingredients.name), has(t.ingredientAliases.name)),
+        ))),
+    );
   });
   const missingIngredients = notExists(db.select({ id: t.recipeIngredients.recipeId })
     .from(t.recipeIngredients).where(eq(t.recipeIngredients.recipeId, t.recipes.id)));
@@ -42,8 +63,7 @@ export function listRecipes(query: string, terms: readonly string[], work?: Reci
   }).from(t.recipes)
     .where(and(
       archived ? isNotNull(t.recipes.archivedAt) : isNull(t.recipes.archivedAt),
-      query ? sql`instr(lower(${t.recipes.title}), ${query.toLowerCase()}) > 0` : undefined,
-      ...ingredientConditions,
+      ...searched,
       workCondition,
     ))
     .orderBy(asc(sql`lower(${t.recipes.title})`), asc(t.recipes.id)).all();

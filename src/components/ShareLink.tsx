@@ -12,21 +12,23 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-// Shows a secret link, already copied, and asks what to do with it: nothing, swap it for
+// Shows a secret link to copy, and asks what else to do with it: nothing, swap it for
 // a new one ("new", which turns the old one off), or turn it off ("stop").
 export async function askAboutLink(
   ask: ReturnType<typeof useDialogs>["ask"],
   { title, label, path }: { title: string; label: string; path: string },
 ) {
   const url = window.location.origin + path;
-  if (await copyText(url)) flash("link copied");
   return ask<"new" | "stop">(done => (
     <Modal
       title={title}
-      okLabel="done"
+      okLabel="copy link"
       look="good"
-      onlyOk
-      onSubmit={() => done(null)}
+      onSubmit={async () => {
+        const copied = await copyText(url);
+        flash(copied ? "link copied" : "couldn't copy it. hold or select the link to copy it yourself");
+        if (copied) done(null);
+      }}
       onCancel={() => done(null)}
       start={
         <>

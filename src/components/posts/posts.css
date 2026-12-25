@@ -109,7 +109,7 @@
     }
   }
 
-  /* the pictures on what's being written: remove, or move earlier */
+  /* the pictures on what's being written: remove, or move either way */
   .picture-field { display: grid; gap: var(--space-2); }
   .picture-edit {
     display: grid;
@@ -132,7 +132,8 @@
       border: 1px solid var(--line);
       border-radius: var(--radius-md);
     }
-    .picture-earlier { left: var(--space-1); }
+    .picture-earlier { top: auto; bottom: var(--space-1); left: var(--space-1); }
+    .picture-later { top: auto; bottom: var(--space-1); right: var(--space-1); }
     .picture-remove { right: var(--space-1); }
   }
 

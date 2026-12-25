@@ -82,6 +82,7 @@ export function BriefControls({
 
   return (
     <div className="b-controls">
+      <span className="label">{owner ? "plan more of (changing this re-plans the days)" : "planned around"}</span>
       <div className="chips" role="group" aria-label="what this brief leans towards">
         {ALL.map(i => (
           <button

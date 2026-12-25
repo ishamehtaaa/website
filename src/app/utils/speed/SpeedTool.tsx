@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { FileDrop } from "@/components/FileDrop";
 import { flash } from "@/components/Flash";
 import { useHydrated } from "@/lib/hooks";
+import { useUnsaved } from "@/lib/unsaved";
 import type { Probe } from "./convert";
 import { FPS, INSTAGRAM_MIN_SECONDS, MAX_SPEED, MIN_SPEED, frameCount, outputSize } from "./limits";
 
@@ -48,6 +50,7 @@ export function SpeedTool() {
   const [lengthText, setLengthText] = useState("");
   const [job, setJob] = useState<Job>({ state: "idle" });
   const abort = useRef<AbortController | null>(null);
+  useUnsaved(job.state === "working");
 
   useEffect(() => () => abort.current?.abort(), []);
   // object URLs are freed once replaced
@@ -72,11 +75,14 @@ export function SpeedTool() {
     }
   }
 
+  // a finished video stays until another is made
+  const clearError = () => setJob(j => (j.state === "error" ? { state: "idle" } : j));
+
   function changeSpeed(s: number) {
     const next = clampSpeed(s);
     setSpeed(next);
     if (info) setLengthText(fmtTime(info.duration / next));
-    if (job.state !== "working") setJob({ state: "idle" });
+    clearError();
   }
 
   function onSpeedText(e: ChangeEvent<HTMLInputElement>) {
@@ -92,7 +98,7 @@ export function SpeedTool() {
     const s = clampSpeed(info.duration / len);
     setSpeed(s);
     setSpeedText(fmtSpeed(s));
-    if (job.state !== "working") setJob({ state: "idle" });
+    clearError();
   }
 
   function preset(s: number) {
@@ -216,9 +222,7 @@ export function SpeedTool() {
               <>
                 <progress className="ut-progress" value={job.progress} max={1} />
                 <span className="ut-pct">{Math.floor(job.progress * 100)}%</span>
-                <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-                  stop
-                </button>
+                <ConfirmButton label="stop" ask="stop and lose it?" onConfirm={() => abort.current?.abort()} />
               </>
             ) : (
               <button type="button" className="btn primary" onClick={run} disabled={!info}>

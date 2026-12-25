@@ -47,10 +47,10 @@ export function usePictures(saved: number[] = []) {
     error,
     add,
     remove: (id: number) => setIds(now => now.filter(i => i !== id)),
-    earlier: (id: number) =>
+    move: (id: number, by: -1 | 1) =>
       setIds(now => {
         const at = now.indexOf(id);
-        return at < 1 ? now : [...now.slice(0, at - 1), id, now[at - 1], ...now.slice(at + 1)];
+        return now.toSpliced(at, 1).toSpliced(Math.max(0, at + by), 0, id);
       }),
     // for the <form>: pasted or dropped images become pictures; pasted text pastes as usual
     formProps: {
@@ -74,7 +74,7 @@ export function usePictures(saved: number[] = []) {
 }
 
 export function PictureField({ pictures }: { pictures: ReturnType<typeof usePictures> }) {
-  const { ids, uploading, error, add, remove, earlier } = pictures;
+  const { ids, uploading, error, add, remove, move } = pictures;
   const fileInput = useRef<HTMLInputElement>(null);
 
   return (
@@ -85,8 +85,13 @@ export function PictureField({ pictures }: { pictures: ReturnType<typeof usePict
             <li key={id}>
               <img src={pictureUrl(id)} alt={`picture ${i + 1}`} />
               {i > 0 && (
-                <button type="button" className="picture-earlier" aria-label={`move picture ${i + 1} earlier`} title="move earlier" onClick={() => earlier(id)}>
+                <button type="button" className="picture-earlier" aria-label={`move picture ${i + 1} earlier`} title="move earlier" onClick={() => move(id, -1)}>
                   ←
+                </button>
+              )}
+              {i < ids.length - 1 && (
+                <button type="button" className="picture-later" aria-label={`move picture ${i + 1} later`} title="move later" onClick={() => move(id, 1)}>
+                  →
                 </button>
               )}
               <button type="button" className="picture-remove" aria-label={`remove picture ${i + 1}`} title="remove" onClick={() => remove(id)}>

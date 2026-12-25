@@ -293,6 +293,19 @@ export function setShares(transactionId: number, body: Record<string, unknown>):
   });
 }
 
+// Several at once: all of them, or none if any won't go.
+export function setManyShares(body: Record<string, unknown>): MoneySplit[] {
+  const list = body.transactions;
+  if (!Array.isArray(list) || !list.length || list.length > 1000) throw new HttpError(400, "transactions must be a list of up to 1000");
+  return getDb().transaction(() =>
+    list.flatMap(v => {
+      const { id, shares } = (v ?? {}) as Record<string, unknown>;
+      if (typeof id !== "number" || !Number.isSafeInteger(id)) throw new HttpError(400, "bad transaction");
+      return setShares(id, { shares });
+    }),
+  );
+}
+
 // We're square on some of what's open between us (splitIds; all of it when
 // left out), maybe with a transfer in my statements (paidWith): money in when
 // they paid me back, money out when I paid them. The transfer then stands

@@ -23,7 +23,8 @@ function minutes(text: string) {
   return total > 0 && total <= 10_080 ? total : undefined;
 }
 
-function draftIngredient(text: string): RecipeDraftRow {
+// "2 cups flour, sifted", split into its amount, unit, words and plain name
+export function draftIngredient(text: string): Extract<RecipeDraftRow, { kind: "ingredient" }> {
   const sizedCan = /^(\d+(?:\.\d+)?)\s*(oz|g|ml)\s+can(?:\s+of)?\s+(.+?)(?:\s+about\s+(.+))?$/i.exec(text);
   const line = sizedCan
     ? `1 can ${sizedCan[3]} (${sizedCan[1]} ${sizedCan[2]}${sizedCan[4] ? `, about ${sizedCan[4]}` : ""} per can)`

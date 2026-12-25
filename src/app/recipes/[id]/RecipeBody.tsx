@@ -31,7 +31,7 @@ export function RecipeBody({ lines, baseServings, archived }: { lines: Line[]; b
       ? formatIngredient({ ...line, description: line.description }, ratio)
       : line.text;
     return line.name ? (
-      <Link href={`/recipes?ingredient=${encodeURIComponent(line.name)}${archived ? "&view=archived" : ""}`} className="recipe-ingredient-link"
+      <Link href={`/recipes?q=${encodeURIComponent(line.name)}${archived ? "&view=archived" : ""}`} className="recipe-ingredient-link"
         title={`find recipes with ${line.name}`}>{text}</Link>
     ) : text;
   }

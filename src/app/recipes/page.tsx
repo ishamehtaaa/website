@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
-import { recipeIngredientTerms } from "@/lib/recipe-filters";
 import { plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
-import { listIngredientNames, listRecipes, type RecipeWorkFilter } from "@/server/recipes";
-import { IngredientFilters } from "./IngredientFilters";
+import { listRecipes, type RecipeWorkFilter } from "@/server/recipes";
+import { RecipeSearch } from "./RecipeSearch";
 import "./recipes.css";
 
 export const metadata: Metadata = {
@@ -27,18 +26,15 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const owner = who === "owner";
   const filters = await searchParams;
   const query = filterValue(filters.q);
-  const ingredients = recipeIngredientTerms(filters.ingredient);
   const work = quickFilters.find(filter => filter.value === filters.work)?.value || undefined;
   const archived = owner && filters.view === "archived";
-  const filtered = Boolean(query || ingredients.length || work);
-  const recipes = listRecipes(query, ingredients, work, archived);
-  const ingredientNames = listIngredientNames();
+  const filtered = Boolean(query || work);
+  const recipes = listRecipes(query, work, archived);
   const clearHref = archived ? "/recipes?view=archived" : "/recipes";
 
   function filterHref(value: "" | RecipeWorkFilter, archiveView = archived) {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    for (const ingredient of ingredients) params.append("ingredient", ingredient);
     if (value) params.set("work", value);
     if (archiveView) params.set("view", "archived");
     return params.size ? `/recipes?${params}` : "/recipes";
@@ -50,16 +46,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         {owner && <Link className="btn primary towel" href="/recipes/paste">paste recipe</Link>}
       </TopBar>
       <main>
-        <form action="/recipes" method="get" className="form recipe-search">
-          {work && <input type="hidden" name="work" value={work} />}
-          {archived && <input type="hidden" name="view" value="archived" />}
-          <label>
-            <span className="label">recipe name</span>
-            <input type="search" name="q" defaultValue={query} placeholder="e.g. roasted potatoes" maxLength={100} />
-          </label>
-          <IngredientFilters key={JSON.stringify([ingredients, work, archived])} initial={ingredients} names={ingredientNames} />
-          <button type="submit" className="btn">find recipes</button>
-        </form>
+        <RecipeSearch query={query} work={work} archived={archived} />
         <div className="recipe-views">
           <nav className="tabs" aria-label="recipe completeness">
             {quickFilters.map(({ value, label }) => {
@@ -96,7 +83,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
         ) : <p className="note">
-          {filtered ? "no recipes match these filters." : archived ? "no archived recipes yet." : "no recipes yet."}
+          {filtered ? query ? `nothing found for “${query}”.` : "no recipes match this." : archived ? "no archived recipes yet." : "no recipes yet."}
         </p>}
       </main>
     </div>

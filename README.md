@@ -107,11 +107,11 @@ They share their code: the pages and editor are in `src/components/posts`, and `
 
 ## Recipes
 
-The owner and anyone signed in through the friend link can open `/recipes` from the menu. Search by recipe name or add multiple ingredients to find recipes that contain every selected ingredient. **Share** copies the recipe's URL. Friends still need to have used the friend link before opening it.
+The owner and anyone signed in through the friend link can open `/recipes` from the menu. The one search box looks at names and ingredients as you type: `lemon garlic` finds recipes with both. An ingredient of two words (`olive oil`) counts as one thing, and commas separate things outright. **Share** copies the recipe's URL. Friends still need to have used the friend link before opening it.
 
 The owner can use **Archive recipe** to hide a recipe from the collection and its search results. Open **View archive** to search archived recipes or restore one. Drive imports preserve the archive status of recipes already on the site. Archived recipes are visible only to the owner.
 
-**Edit recipe** lets you correct the title, base servings, ingredient rows, and directions. Enter an amount as a decimal, fraction, mixed number, or range. Choose a standard unit and use the ingredient name field for filtering. The cooking description can retain details such as “finely chopped” or a particular type of olive oil. When base servings are set, the recipe page can scale measured ingredients. Amounts without a numeric value, oven settings, and amounts written in the directions are left as written.
+**Edit recipe** lets you correct the title, base servings, ingredients, and directions. Type a new ingredient as one line (`2 cups flour, sifted`) and it's split into its parts. Tap an ingredient to change them. Drag a line by its grip to move it, or focus the grip and use the arrow keys. Enter an amount as a decimal, fraction, mixed number, or range. Choose a standard unit and use the plain name for search. What the recipe says can retain details such as “finely chopped” or a particular type of olive oil. When base servings are set, the recipe page can scale measured ingredients. Amounts without a numeric value, oven settings, and amounts written in the directions are left as written.
 
 **Manage ingredients** renames or combines commonly used ingredient names across all recipes. Previous names remain aliases for filters and new imports. A change to a single recipe can also select an existing ingredient name without changing other recipes.
 
@@ -152,7 +152,9 @@ The file is read in your browser. Only its transactions are saved, each with its
 
 Tap a transaction to split it. Pick friends (or type a new name), then choose **split with me** (equal shares, you included), **all theirs**, or **custom** amounts. Each friend's card at the top shows what they still owe. Tap a card to see just their things, then **settle up** when they pay you back: tick what they paid for and pick their transfer from your statements, if it's there. Their report then shows what that transfer paid back. Tap the transfer to **unlink** it if you picked the wrong one. Friends here are only names, separate from the friend link.
 
-**report** (on a friend's bar) copies a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off, and **stop sharing** turns it off entirely.
+**split several** splits a whole trip at once: tick the transactions (or search, then **pick all found**), then **split** them all the same way. Things already split are left alone.
+
+**share report** (on a friend's bar) gives you a link to their own read-only page (`/owed/…`): what they owe you, for which charges, and what they've paid back. Each charge in it has its **statement record**, the line from your statement as the bank wrote it, minus account numbers, emails, ids, balances and your own notes and tags. It keeps itself up to date, so send it once. **new link** turns the old one off, and **stop sharing** turns it off entirely.
 
 **hide** (in a transaction) takes it out of your list and monthly totals, e.g. transfers between your own accounts. Hidden things live under the **hidden** tab, where you can unhide them. A hidden charge you split still shows in that friend's report and still counts toward what they owe.
 

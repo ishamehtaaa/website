@@ -14,7 +14,7 @@ type Mode = "even" | "theirs" | "custom";
 
 // Equal shares in cents. With me in it, the odd cents are mine; without, they
 // go one each to the first friends so the shares add up exactly.
-function evenShares(amount: number, ids: number[], withMe: boolean): Map<number, number> {
+export function evenShares(amount: number, ids: number[], withMe: boolean): Map<number, number> {
   const n = ids.length + (withMe ? 1 : 0);
   const base = Math.trunc(amount / n);
   let extra = withMe ? 0 : amount - base * n;
@@ -67,7 +67,6 @@ export function ShareDialog({
   const [custom, setCustom] = useState<Record<number, string>>(() =>
     Object.fromEntries(shares.map(s => [s.friendId, toText(s.amount)])),
   );
-  const [newName, setNewName] = useState("");
   const [error, setError] = useState("");
 
   const computed: Map<number, number | null> =
@@ -87,15 +86,6 @@ export function ShareDialog({
     // custom starts from whatever the shares were just now
     if (next === "custom") setCustom(Object.fromEntries([...computed].map(([id, c]) => [id, c === null ? "" : toText(c)])));
     setMode(next);
-  }
-
-  async function add() {
-    const name = newName.trim();
-    if (!name) return;
-    const friend = await onAddFriend(name);
-    if (!friend) return;
-    setNewName("");
-    setPicked(p => [...p, friend.id]);
   }
 
   function save() {
@@ -176,24 +166,7 @@ export function ShareDialog({
           </ul>
         )}
 
-        <div className="mn-newfriend">
-          <input
-            className="input"
-            placeholder={friends.length ? "someone new" : "who did you split it with?"}
-            value={newName}
-            onChange={e => setNewName(e.target.value)}
-            onKeyDown={e => {
-              // Enter here adds the friend; it doesn't save the dialog
-              if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
-                e.preventDefault();
-                add();
-              }
-            }}
-          />
-          <button type="button" className="btn" onClick={add} disabled={!newName.trim()}>
-            add
-          </button>
-        </div>
+        <NewFriend first={!friends.length} onAddFriend={onAddFriend} onAdded={f => setPicked(p => [...p, f.id])} />
 
         {picked.length > 0 && (
           <>
@@ -219,5 +192,47 @@ export function ShareDialog({
         <StatementRecord fields={tx.source} />
       </div>
     </Modal>
+  );
+}
+
+// Someone I haven't split with before.
+export function NewFriend({
+  first,
+  onAddFriend,
+  onAdded,
+}: {
+  first: boolean;
+  onAddFriend: (name: string) => Promise<MoneyFriend | null>;
+  onAdded: (friend: MoneyFriend) => void;
+}) {
+  const [name, setName] = useState("");
+
+  async function add() {
+    if (!name.trim()) return;
+    const friend = await onAddFriend(name.trim());
+    if (!friend) return;
+    setName("");
+    onAdded(friend);
+  }
+
+  return (
+    <div className="mn-newfriend">
+      <input
+        className="input"
+        placeholder={first ? "who did you split it with?" : "someone new"}
+        value={name}
+        onChange={e => setName(e.target.value)}
+        onKeyDown={e => {
+          // Enter here adds the friend; it doesn't save the dialog
+          if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+            e.preventDefault();
+            add();
+          }
+        }}
+      />
+      <button type="button" className="btn" onClick={add} disabled={!name.trim()}>
+        add
+      </button>
+    </div>
   );
 }

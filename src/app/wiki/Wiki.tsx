@@ -220,8 +220,16 @@ export function Wiki() {
     setStage(to);
   }
 
-  // The saved rewrite stays until the next check, so a refresh undoes this.
+  // A rewrite is paid for, so clearing one can be undone.
   function reset() {
+    const undo = () => {
+      setInput(input);
+      setSource(source);
+      setBefore(before);
+      setRewrite(rewrite);
+      setStage(stage);
+    };
+    flash("cleared", { ms: 8000, action: { label: "undo", run: undo } });
     setInput("");
     setSource("");
     setBefore(null);
