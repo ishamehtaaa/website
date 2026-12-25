@@ -272,7 +272,7 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
         </span>
         <span className="tright">
           {c && (
-            <span className="tprice" title={`${c.dest_name} · ${wd(c.depart)} ${md(c.depart)} → ${md(c.return)}`}>
+            <span className="tprice amount" title={`${c.dest_name} · ${wd(c.depart)} ${md(c.depart)} → ${md(c.return)}`}>
               {c.price}
             </span>
           )}
@@ -319,7 +319,7 @@ function WorkDays({ trip }: { trip: Trip }) {
   return (
     <ul className="workline">
       {days.map(d => (
-        <li key={d.date} className={d.use}>
+        <li key={d.date} className={`tile ${d.use}`}>
           <span>
             {wd(d.date)} {fmt(d.date, { day: "numeric" })}
           </span>
@@ -335,7 +335,7 @@ function WorkDays({ trip }: { trip: Trip }) {
 function Place({ trip, code, name }: { trip: Trip; code: string; name: string }) {
   if (!briefsEnabled() && briefFor(trip, code).status === "none") return name;
   return (
-    <Link href={`/flights/brief/${encodeURIComponent(trip.id)}/${code}`} className="place" title={`plan for ${name}`}>
+    <Link href={`/flights/brief/${encodeURIComponent(trip.id)}/${code}`} className="textlink" title={`plan for ${name}`}>
       {name}
     </Link>
   );
@@ -384,7 +384,7 @@ function StayList({ kind, items }: { kind: "hotel" | "rental"; items: Stay[] }) 
                 {s.rating != null && `${s.rating}★`}
                 {s.reviews != null && ` · ${s.reviews.toLocaleString("en")}`}
               </span>
-              <span className="st-p">{s.night}</span>
+              <span className="st-p amount">{s.night}</span>
             </Out>
           </li>
         ))}
@@ -545,7 +545,7 @@ function FareList({ fares, nights }: { fares: Fare[]; nights?: boolean }) {
             {wd(f.depart)} {md(f.depart)} → {md(f.return)}
             {nights && ` · ${f.nights}n`}
           </span>
-          <span className="dp">{f.price}</span>
+          <span className="dp amount">{f.price}</span>
           <span className="badges">
             <Moves f={f} />
             {f.usual ? <span className="was">usually {f.usual}</span> : f.is_deal && <Status at="noon">deal</Status>}

@@ -96,7 +96,7 @@ export function PictureField({ pictures }: { pictures: ReturnType<typeof usePict
           ))}
         </ol>
       )}
-      <div className="picture-actions">
+      <div className="form-actions">
         <button type="button" className="btn" disabled={uploading > 0 || ids.length >= MAX_PICTURES} onClick={() => fileInput.current?.click()}>
           {uploading ? `adding ${uploading}…` : "+ pictures"}
         </button>

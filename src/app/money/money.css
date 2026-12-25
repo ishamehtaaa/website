@@ -10,15 +10,20 @@
     gap: var(--space-2);
     margin-bottom: var(--space-4);
   }
-  /* a chip with two lines: who, and what they owe */
+  /* a tile you can press: who, and what they owe */
   .mn-friend {
-    display: grid;
     justify-items: start;
     gap: 2px;
-    border-radius: var(--radius-lg);
     padding: var(--space-2) var(--space-3);
     min-width: 110px;
-    b { font-weight: 600; font-size: var(--text-base); color: var(--strong); }
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    border: 0;
+    cursor: pointer;
+    b { font-size: var(--text-base); }
+    &[aria-pressed="true"] { --deep: 30%; .owes { color: var(--strong); } }
+    @media (hover: hover) { &:not([aria-pressed="true"]):hover { --deep: 14%; } }
     .owes { color: var(--accent); }
   }
 
@@ -73,8 +78,6 @@
   .mn-date { color: var(--faint); font-size: var(--text-sm); white-space: nowrap; }
   .mn-desc { min-width: 0; overflow-wrap: anywhere; }
   .mn-who { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
-  .mn-amt { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--strong); }
-  .mn-amt.in { color: var(--positive); }
   .mn-hidden { margin-left: var(--space-2); }
   .mn-more { margin-bottom: var(--space-6); }
 

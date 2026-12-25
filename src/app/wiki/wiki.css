@@ -52,9 +52,9 @@
     .badge {
       flex: none;
       min-width: 64px;
+      --c: var(--t);
+      --deep: 14%;
       padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--t);
-      border-radius: var(--radius-pill);
       color: var(--t);
       font-size: var(--text-xl);
       font-weight: 600;

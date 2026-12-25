@@ -4,8 +4,7 @@
 
 .posts-page {
   /* when it went up, and how a project is going */
-  .post-meta { color: var(--muted); font-size: var(--text-sm); }
-  .post-meta .textlink { margin-left: var(--space-2); }
+  .meta .textlink { margin-left: var(--space-2); }
   time { white-space: nowrap; }
 
   /* ---- the list: an entry can have its picture beside it ---- */
@@ -112,7 +111,6 @@
 
   /* the pictures on what's being written: remove, or move earlier */
   .picture-field { display: grid; gap: var(--space-2); }
-  .picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
   .picture-edit {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

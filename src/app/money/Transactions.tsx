@@ -109,13 +109,13 @@ export const Transactions = memo(function Transactions({
             <h2 className="shead">
               {monthText(ym)}
               {spent > 0 && (
-                <span>
-                  spent {formatMoney(spent)}
-                  {mine !== spent && ` · your share ${formatMoney(mine)}`}
+                <span className="end">
+                  {mine !== spent && `your share ${formatMoney(mine)} of `}
+                  <span className="amount">{formatMoney(spent)}</span>
                 </span>
               )}
             </h2>
-            <ul className="mn-list lines">
+            <ul className="lines">
               {rows.map(tx => (
                 <Row key={tx.id} tx={tx} books={books} markHidden={show !== "hidden"} onOpen={onOpen} />
               ))}
@@ -175,7 +175,7 @@ const Row = memo(function Row({
             </span>
           )}
         </span>
-        <span className={tx.amount < 0 ? "mn-amt in" : "mn-amt"}>{amountText(tx.amount)}</span>
+        <span className={tx.amount < 0 ? "amount in" : "amount"}>{amountText(tx.amount)}</span>
       </button>
     </li>
   );

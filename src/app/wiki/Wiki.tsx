@@ -261,7 +261,7 @@ export function Wiki() {
       {stage === "review" && (
         <div className="column wiki-stack">
           <section className={`verdict tier-${verdict?.tier ?? "none"}`} aria-live="polite">
-            <div className="badge">{verdict?.badge ?? "…"}</div>
+            <div className="tile badge">{verdict?.badge ?? "…"}</div>
             <div>
               <h2>{verdict?.label ?? "scoring…"}</h2>
               <p>{verdict?.desc ?? "running the AI detector on this draft."}</p>

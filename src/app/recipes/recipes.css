@@ -58,7 +58,6 @@
     .recipe-source { margin-top: var(--space-6); color: var(--muted); }
     .form-actions { margin-top: var(--space-6); }
   }
-  .recipe-meta { color: var(--muted); font-size: var(--text-sm); }
   .recipe-notes { white-space: pre-line; }
   .recipe-servings {
     display: flex;

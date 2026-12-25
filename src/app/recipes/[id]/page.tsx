@@ -32,7 +32,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
         {owner && <Link className="btn" href={`/recipes/${recipe.id}/edit`}>edit</Link>}
       </TopBar>
       <main className="recipe column">
-        {details && <p className="recipe-meta">{details}</p>}
+        {details && <p className="meta">{details}</p>}
         <RecipeBody key={recipe.revision} lines={recipe.lines} baseServings={recipe.servings} archived={archived} />
         {recipe.details?.notes && <>
           <h2 className="shead">notes</h2>

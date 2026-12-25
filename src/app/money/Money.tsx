@@ -213,7 +213,7 @@ export function Money({ initial }: { initial: MoneyState }) {
                 <button
                   key={f.id}
                   type="button"
-                  className="chip mn-friend"
+                  className="tile mn-friend"
                   aria-pressed={friendId === f.id}
                   onClick={() => setFriendId(id => (id === f.id ? null : f.id))}
                 >

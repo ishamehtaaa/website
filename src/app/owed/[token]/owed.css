@@ -16,7 +16,6 @@
   .ow-date { color: var(--faint); white-space: nowrap; font-size: var(--text-sm); min-width: 6.5em; }
   .ow-what { min-width: 0; overflow-wrap: anywhere; }
   .ow-of { display: block; color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-  .ow-share { color: var(--strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* the record lines up under the description */
   .ow-lines .stmt-record { margin: var(--space-2) 0 0 calc(6.5em + var(--space-3)); }
   @media (max-width: 640px) {

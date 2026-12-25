@@ -14,6 +14,7 @@
       both themes on purpose (notes and the guestbook use --paper-*).
    3. Pages are put together from the shared pieces below, not their own:
       .shell and TopBar (the page's one title), .column, .shead, .rows, .card,
+      .meta, .amount, .tile, .lines,
       .btn, .tab, .chip, .switch, .fold, .form, .label, .form-actions, .note,
       .hint, .err. Words are lowercase, names people typed aside.
    4. Phones:
@@ -77,6 +78,7 @@
      sticker, the crab that takes deleted things away, and who turns up on
      an everyday button (components/Critters.tsx picks one per button) */
   --foam:  light-dark(#5f9dc0, #86bedc);
+  --sun:   light-dark(#ec9549, #f4b17c);
   /* four seas: a swell, chop, a long lazy one, little curls */
   --wave-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 8'%3E%3Cpath d='M0 4.5Q6 .5 12 4.5T24 4.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --wave-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 8'%3E%3Cpath d='M0 2.4Q3.7 8.4 7.5 2.4Q11.2 8.4 15 2.4' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -260,6 +262,27 @@ button:disabled { opacity: 0.6; }
   padding-bottom: var(--space-2);
 }
 .shead span { color: var(--faint); font-weight: 400; font-size: var(--text-sm); }
+.shead .end { margin-left: auto; } /* what it comes to, over the amounts below */
+
+/* a quiet line of facts under a title */
+.meta, .rows .r-meta { color: var(--muted); font-size: var(--text-sm); }
+
+/* money, wherever it's the point of the line */
+.amount, .shead .amount { color: var(--strong); font-size: inherit; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amount.in { color: var(--positive); }
+
+/* a small tinted tile: a quiet line and a strong word (<b>). --c is its
+   colour, --deep how much of it. */
+.tile {
+  display: grid;
+  padding: 5px var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--c, var(--accent)) var(--deep, 6%), transparent);
+  b { font-size: var(--text-xs); font-weight: 600; color: var(--strong); }
+}
 
 /* ---- site menu (components/SideNav*.tsx): a ☰ button on every page opens
    a panel from the left: the site's pages, then deals and utils for me and
@@ -565,7 +588,6 @@ dialog.sidenav::backdrop {
 /* a status: a little sun through its day and a plain word (Sun.tsx) */
 .status { white-space: nowrap; }
 .sun {
-  --sun: light-dark(#ec9549, #f4b17c);
   --sunset: light-dark(#e0683f, #f08a5d);
   --moon: light-dark(#a3b0b8, #c3ced5);
   --cloud: light-dark(#ffffff, #2a3035);
@@ -737,12 +759,11 @@ dialog.sidenav::backdrop {
   }
   .entry .row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
   .entry .row:active { transform: none; }
-  .r-title { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); overflow-wrap: anywhere; }
+  .r-title { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; color: var(--fg); overflow-wrap: anywhere; }
   @media (hover: hover) {
     .entry .row:hover .r-title { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
   }
   .entry.open .r-title { color: var(--strong); }
-  .r-meta { color: var(--muted); font-size: var(--text-sm); }
   .r-excerpt { color: var(--muted); }
 }
 /* what opens in it slides down into place */

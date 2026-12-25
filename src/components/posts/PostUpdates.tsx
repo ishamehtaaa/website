@@ -42,7 +42,7 @@ export function PostUpdates({ postId, updates, owner }: { postId: number; update
                 <UpdateForm key={u.updatedAt} update={u} onDone={() => setEditing(null)} />
               ) : (
                 <>
-                  <p className="post-meta">
+                  <p className="meta">
                     <LocalDate value={u.createdAt} options={WHEN} />
                     {owner && (
                       <button type="button" className="textlink" onClick={() => setEditing(u.id)}>

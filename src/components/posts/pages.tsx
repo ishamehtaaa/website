@@ -103,7 +103,7 @@ export const PostPage = (kind: PostKind) =>
         </TopBar>
         <main>
           <article className="column">
-            <PostMeta post={post} className="post-meta" draftNote="unpublished, only you can see it" />
+            <PostMeta post={post} className="meta" draftNote="unpublished, only you can see it" />
             {post.link && (
               <p className="post-link">
                 <Out href={post.link}>{post.link.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")} ↗</Out>

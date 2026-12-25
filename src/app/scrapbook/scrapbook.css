@@ -211,11 +211,10 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 
   /* link card */
   .item.link {
-    background: #16202b;
-    border: 1px solid #2a3a4a;
-    color: #cfe3f5;
+    background: var(--surface);
+    border: 1px solid var(--edge);
     padding: 10px var(--space-3);
-    border-radius: 5px;
+    border-radius: var(--radius-md);
     box-shadow: 0 6px 18px var(--shadow);
     width: min(68vw, 240px);
     font-size: var(--text-md);
@@ -224,12 +223,12 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
       font-size: var(--text-sm);
     }
   }
-  .item.link a { color: #8fc7ff; text-decoration: none; word-break: break-all; }
+  .item.link a { color: var(--link); text-decoration: none; word-break: break-all; }
   @media (hover: hover) {
     .item.link a:hover { text-decoration: underline; }
   }
   .item.link .cap {
-    color: #cfe3f5;
+    color: var(--strong);
     margin-bottom: var(--space-1);
     font-weight: 600;
     font-size: var(--text-md);

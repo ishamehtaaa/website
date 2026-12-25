@@ -38,7 +38,7 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
                 {l.description}
                 <span className="ow-of">{l.theyPaid ? "you paid · isha's share" : `of ${amountText(l.total)}`}</span>
               </span>
-              <span className="ow-share">{formatMoney(l.share)}</span>
+              <span className="amount">{formatMoney(l.share)}</span>
             </div>
             <StatementRecord fields={l.record} />
           </li>
