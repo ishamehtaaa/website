@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { flash } from "@/components/Flash";
 import { copyText } from "@/components/ShareLink";
 import { Tabs } from "@/components/Tabs";
@@ -33,10 +32,9 @@ function recall(): Saved | null {
     return null;
   }
 }
-function remember(saved: Saved | null) {
+function remember(saved: Saved) {
   try {
-    if (saved) localStorage.setItem(SAVED, JSON.stringify(saved));
-    else localStorage.removeItem(SAVED);
+    localStorage.setItem(SAVED, JSON.stringify(saved));
   } catch {
     // full or blocked: it just won't be here after a refresh
   }
@@ -221,8 +219,8 @@ export function Wiki() {
     setStage(to);
   }
 
+  // The saved rewrite stays until the next check, so a refresh undoes this.
   function reset() {
-    remember(null);
     setInput("");
     setSource("");
     setBefore(null);
@@ -314,7 +312,11 @@ export function Wiki() {
         <button type="button" className="btn" onClick={() => leave("check")}>
           {rewrite || error ? "back" : "stop"}
         </button>
-        {rewrite && <ConfirmButton label="start over" ask="lose this rewrite?" onConfirm={reset} />}
+        {rewrite && (
+          <button type="button" className="btn" onClick={reset}>
+            start over
+          </button>
+        )}
       </div>
       {rewrite && <CutList cut={rewrite.cut} />}
       <div className="sides" data-side={side}>
