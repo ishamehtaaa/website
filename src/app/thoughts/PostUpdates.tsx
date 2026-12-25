@@ -1,29 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { LocalDate } from "@/components/LocalDate";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
-import { downscale } from "@/lib/photos";
 import type { UpdateView } from "@/server/posts";
-import { updateImageUrl } from "./picture";
+import { PictureGrid } from "./PictureGrid";
+import { PictureField, usePictures } from "./Pictures";
 
-// A project's updates, newest first, under the project itself. I can add,
+// A post's updates, newest first, under the post itself. I can add,
 // edit and delete them right here; everyone else just reads.
 
-const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "long" };
-const imageIn = (data: DataTransfer) => Array.from(data.files).find(f => f.type.startsWith("image/"));
+const WHEN: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short" };
 
-export function ProjectUpdates({ postId, updates, owner }: { postId: number; updates: UpdateView[]; owner: boolean }) {
+export function PostUpdates({ postId, updates, owner }: { postId: number; updates: UpdateView[]; owner: boolean }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   if (!updates.length && !owner) return null;
 
   return (
-    <section className="project-updates">
-      <div className="project-updates-head">
+    <section className="post-updates">
+      <div className="post-updates-head">
         <h2 className="shead">
           updates {updates.length > 0 && <span>{updates.length}</span>}
         </h2>
@@ -55,7 +54,7 @@ export function ProjectUpdates({ postId, updates, owner }: { postId: number; upd
                       <Markup text={u.body} />
                     </div>
                   )}
-                  {u.hasImage && <img className="thought-picture" src={updateImageUrl(u)} alt="" loading="lazy" />}
+                  <PictureGrid ids={u.pictures} />
                 </>
               )}
             </li>
@@ -72,24 +71,10 @@ export function ProjectUpdates({ postId, updates, owner }: { postId: number; upd
 function UpdateForm({ postId, update, onDone }: { postId?: number; update?: UpdateView; onDone: () => void }) {
   const router = useRouter();
   const [body, setBody] = useState(update?.body ?? "");
-  // undefined: the picture is as saved; null: taken away; a data URL: a new one
-  const [image, setImage] = useState<string | null | undefined>(undefined);
-  const [picking, setPicking] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const pictures = usePictures(update?.pictures);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useArmed<true>();
   const [error, setError] = useState("");
-  const picture = image === undefined ? (update?.hasImage ? updateImageUrl(update) : null) : image;
-
-  async function pick(file: File | undefined) {
-    if (!file) return;
-    setPicking(true);
-    setError("");
-    const dataUrl = await downscale(file, 1600);
-    setPicking(false);
-    if (dataUrl) setImage(dataUrl);
-    else setError("couldn’t read that picture");
-  }
 
   async function run(work: () => Promise<unknown>, failed: string) {
     setBusy(true);
@@ -107,8 +92,8 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
 
   function save(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    const data = { body, image };
+    if (busy || pictures.uploading) return;
+    const data = { body, pictures: pictures.ids };
     run(
       () => (update ? api(`/api/updates/${update.id}`, { method: "PUT", body: data }) : api(`/api/posts/${postId}/updates`, { body: data })),
       "couldn’t save that",
@@ -126,36 +111,14 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
       className="update-form form"
       onSubmit={save}
       onKeyDown={submitOnModEnter}
-      onPaste={e => {
-        const file = imageIn(e.clipboardData);
-        if (!file) return;
-        e.preventDefault();
-        pick(file);
-      }}
-      onDragOver={e => {
-        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-      }}
-      onDrop={e => {
-        const file = imageIn(e.dataTransfer);
-        if (!file) return;
-        e.preventDefault();
-        pick(file);
-      }}
+      {...pictures.formProps}
     >
       <textarea value={body} onChange={e => setBody(e.target.value)} rows={6} placeholder="what’s new?" aria-label="what’s new" autoFocus />
-      {picture && <img className="thought-picture" src={picture} alt="" />}
+      <PictureField pictures={pictures} />
       <div className="form-actions">
-        <button type="submit" className="btn primary" disabled={busy || picking}>
+        <button type="submit" className="btn primary" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : update ? "save" : "post update"}
         </button>
-        <button type="button" className="btn" disabled={picking} onClick={() => fileInput.current?.click()}>
-          {picking ? "reading…" : picture ? "change picture" : "+ picture"}
-        </button>
-        {picture && (
-          <button type="button" className="btn" onClick={() => setImage(null)}>
-            remove picture
-          </button>
-        )}
         <button type="button" className="btn" onClick={onDone}>
           cancel
         </button>
@@ -166,16 +129,6 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
         )}
       </div>
       {error && <p className="err" role="alert">{error}</p>}
-      <input
-        ref={fileInput}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={e => {
-          pick(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
     </form>
   );
 }

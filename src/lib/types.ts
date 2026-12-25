@@ -80,6 +80,8 @@ export const POST_KINDS = ["thought", "project"] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 export const PROJECT_STATUSES = ["ongoing", "paused", "done"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+// on one post, or on one update
+export const MAX_PICTURES = 20;
 // where each kind lives, and what to call it
 export const POST_PLACES: Record<PostKind, { path: string; plural: string }> = {
   thought: { path: "/thoughts", plural: "thoughts" },

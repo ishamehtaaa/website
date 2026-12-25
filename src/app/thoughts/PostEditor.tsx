@@ -2,21 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
-import { downscale } from "@/lib/photos";
 import { slugify } from "@/lib/slug";
 import { POST_KINDS, POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
 import type { PostView } from "@/server/posts";
-import { postImageUrl } from "./picture";
+import { PictureField, usePictures } from "./Pictures";
 
-// Writing a thought or a project, optionally to a picture that sits above
+// Writing a thought or a project, optionally to pictures that sit above
 // it. The link follows the title until you change it yourself. A project
 // also gets a status and an optional link out (repo, demo, paper).
-
-const imageIn = (data: DataTransfer) => Array.from(data.files).find(f => f.type.startsWith("image/"));
 
 export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: PostView }) {
   const router = useRouter();
@@ -28,35 +25,21 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
   const [slugEdited, setSlugEdited] = useState(!!post);
   const [body, setBody] = useState(post?.body ?? "");
   const [published, setPublished] = useState(post ? post.publishedAt !== null : false);
-  // undefined: the picture is as saved; null: taken away; a data URL: a new one
-  const [image, setImage] = useState<string | null | undefined>(undefined);
-  const [picking, setPicking] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const pictures = usePictures(post?.pictures);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useArmed<true>();
   const [error, setError] = useState("");
 
   const link = slugEdited ? slug : slugify(title);
-  const picture = image === undefined ? (post?.hasImage ? postImageUrl(post) : null) : image;
-
-  async function pick(file: File | undefined) {
-    if (!file) return;
-    setPicking(true);
-    setError("");
-    const dataUrl = await downscale(file, 1600);
-    setPicking(false);
-    if (dataUrl) setImage(dataUrl);
-    else setError("couldn’t read that picture");
-  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || pictures.uploading) return;
     setBusy(true);
     setError("");
     try {
-      const data = { kind, status, link: projectLink, title, slug: link, body, published, image };
+      const data = { kind, status, link: projectLink, title, slug: link, body, published, pictures: pictures.ids };
       type Saved = { kind: PostKind; slug: string };
       const saved = post
         ? await api<Saved>(`/api/posts/${post.id}`, { method: "PUT", body: data })
@@ -88,22 +71,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
       className="thought-editor column form"
       onSubmit={save}
       onKeyDown={submitOnModEnter}
-      // a pasted or dropped image becomes the picture; pasted text pastes as usual
-      onPaste={e => {
-        const file = imageIn(e.clipboardData);
-        if (!file) return;
-        e.preventDefault();
-        pick(file);
-      }}
-      onDragOver={e => {
-        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-      }}
-      onDrop={e => {
-        const file = imageIn(e.dataTransfer);
-        if (!file) return;
-        e.preventDefault();
-        pick(file);
-      }}
+      {...pictures.formProps}
     >
       <div className="switch" role="radiogroup" aria-label="this is a">
         {POST_KINDS.map(k => (
@@ -113,30 +81,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
           </label>
         ))}
       </div>
-      <div className="thought-picture-field">
-        {picture && <img className="thought-picture" src={picture} alt="" />}
-        <div className="thought-picture-actions">
-          <button type="button" className="btn" disabled={picking} onClick={() => fileInput.current?.click()}>
-            {picking ? "reading…" : picture ? "change picture" : "+ picture"}
-          </button>
-          {!picture && !picking && <span className="hint">or paste or drop one in</span>}
-          {picture && (
-            <button type="button" className="btn" onClick={() => setImage(null)}>
-              remove picture
-            </button>
-          )}
-        </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={e => {
-            pick(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </div>
+      <PictureField pictures={pictures} />
       <label>
         <span className="label">title</span>
         <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required autoFocus={!post} />
@@ -201,7 +146,7 @@ export function PostEditor({ kind: startKind, post }: { kind: PostKind; post?: P
       </label>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="form-actions stick">
-        <button type="submit" className="btn primary" disabled={busy}>
+        <button type="submit" className="btn primary" disabled={busy || pictures.uploading > 0}>
           {busy ? "saving…" : "save"}
         </button>
         <Link className="btn" href={post ? `${POST_PLACES[post.kind].path}/${post.slug}` : POST_PLACES[startKind].path}>

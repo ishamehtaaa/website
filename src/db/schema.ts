@@ -180,7 +180,8 @@ export const posts = sqliteTable(
     slug: text("slug").notNull().unique(),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
-    // the picture I'm writing to, as a data URL (served by /api/posts/[id]/image)
+    // unused: pictures moved to post_pictures. Kept so the version before that
+    // still runs on this database.
     image: text("image"),
     kind: text("kind", { enum: POST_KINDS }).notNull().default("thought"),
     // projects only: how it's going, and where it lives (repo, demo, paper)
@@ -196,8 +197,8 @@ export const posts = sqliteTable(
 
 export type Post = typeof posts.$inferSelect;
 
-// Dated updates on a project, shown newest first under it. They're as public
-// as their project. Deleting the project deletes them (server/posts.ts).
+// Dated updates on a post, shown newest first under it. They're as public as
+// their post. Deleting the post deletes them (server/posts.ts).
 export const postUpdates = sqliteTable(
   "post_updates",
   {
@@ -206,7 +207,7 @@ export const postUpdates = sqliteTable(
       .notNull()
       .references(() => posts.id),
     body: text("body").notNull().default(""),
-    // a picture, as a data URL (served by /api/updates/[id]/image)
+    // unused, like posts.image
     image: text("image"),
     createdAt: createdAt(),
     updatedAt: text("updated_at").notNull().default(sql`(datetime('now'))`),
@@ -215,6 +216,23 @@ export const postUpdates = sqliteTable(
 );
 
 export type PostUpdate = typeof postUpdates.$inferSelect;
+
+// The pictures on a post or on an update, in order. A picture belongs to one
+// or the other, or to neither while the post it's for is still being written
+// (see addPicture in server/posts.ts).
+export const postPictures = sqliteTable(
+  "post_pictures",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    postId: integer("post_id").references(() => posts.id),
+    updateId: integer("update_id").references(() => postUpdates.id),
+    position: integer("position").notNull().default(0),
+    // a data URL (served by /api/pictures/[id])
+    image: text("image").notNull(),
+    createdAt: createdAt(),
+  },
+  t => [index("idx_post_pictures_post").on(t.postId, t.position), index("idx_post_pictures_update").on(t.updateId, t.position)],
+);
 
 // ---- trip briefs (server/briefs.ts): what to do in a place, made by Claude
 // with web search. A place's guide is made once and shared by every trip

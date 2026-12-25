@@ -6,10 +6,10 @@ import { excerpt, Markup } from "@/lib/markup";
 import { POST_PLACES, type PostKind } from "@/lib/types";
 import { isOwner, requireViewer } from "@/server/auth";
 import { getPost, listPosts, listUpdates } from "@/server/posts";
-import { postImageUrl } from "./picture";
+import { PictureGrid, pictureUrl } from "./PictureGrid";
 import { PostEditor } from "./PostEditor";
 import { PostMeta } from "./PostMeta";
-import { ProjectUpdates } from "./ProjectUpdates";
+import { PostUpdates } from "./PostUpdates";
 import "./thoughts.css";
 
 // The pages for a kind of post, shared by /thoughts and /projects. Each
@@ -42,13 +42,13 @@ export async function PostList({ kind }: { kind: PostKind }) {
           <ul className="rows">
             {posts.map(post => (
               <li key={post.id} className={post.publishedAt ? "entry" : "entry draft"}>
-                <Link href={`${path}/${post.slug}`} className={post.hasImage ? "row with-picture" : "row"}>
+                <Link href={`${path}/${post.slug}`} className={post.pictures.length ? "row with-picture" : "row"}>
                   <div className="post-words">
                     <h2 className="r-title">{post.title}</h2>
                     <PostMeta post={post} className="r-meta" />
                     {excerpt(post.body) && <p className="r-excerpt">{excerpt(post.body)}</p>}
                   </div>
-                  {post.hasImage && <img className="thought-thumb" src={postImageUrl(post)} alt="" loading="lazy" />}
+                  {post.pictures.length > 0 && <img className="thought-thumb" src={pictureUrl(post.pictures[0])} alt="" loading="lazy" />}
                 </Link>
               </li>
             ))}
@@ -111,11 +111,11 @@ export const PostPage = (kind: PostKind) =>
                 </a>
               </p>
             )}
-            {post.hasImage && <img className="thought-picture" src={postImageUrl(post)} alt="" />}
+            <PictureGrid ids={post.pictures} />
             <div className="thought-body">
               <Markup text={post.body} />
             </div>
-            {post.kind === "project" && <ProjectUpdates postId={post.id} updates={listUpdates(post.id)} owner={owner} />}
+            <PostUpdates postId={post.id} updates={listUpdates(post.id)} owner={owner} />
           </article>
         </main>
       </div>

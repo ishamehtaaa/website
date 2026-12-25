@@ -33,6 +33,16 @@
     margin-top: var(--space-4);
     border-radius: var(--radius-md);
   }
+  /* several pictures: squares, the first one wide when they don't pair up */
+  .picture-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+
+    img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-md); }
+    a:first-child:nth-last-child(odd) { grid-column: 1 / -1; img { aspect-ratio: 2; } }
+  }
   .thought-body {
     margin-top: var(--space-4);
     font-size: var(--text-lg);
@@ -89,9 +99,6 @@
       border-radius: var(--radius-md);
     }
     .thought-body + .hint, textarea + .hint { margin-top: var(--space-2); }
-    .thought-picture-field { display: grid; gap: var(--space-2); }
-    .thought-picture { margin-top: 0; max-height: 50svh; }
-    .thought-picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
     .thought-slug {
       display: flex;
       align-items: center;
@@ -106,13 +113,44 @@
     }
   }
 
-  /* ---- a project's updates, newest first ---- */
-  .project-updates {
+  /* the pictures on what's being written: remove, or move earlier */
+  .picture-field { display: grid; gap: var(--space-2); }
+  .picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .picture-edit {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: var(--space-2);
+
+    li { position: relative; }
+    img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--line); }
+    button {
+      position: absolute;
+      top: var(--space-1);
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      font: inherit;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--fg);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+    }
+    .picture-earlier { left: var(--space-1); }
+    .picture-remove { right: var(--space-1); }
+  }
+
+  /* ---- a post's updates, newest first ---- */
+  .post-updates {
     margin-top: var(--space-12);
     display: grid;
     gap: var(--space-6);
   }
-  .project-updates-head {
+  .post-updates-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -133,8 +171,6 @@
   .update-form {
     display: grid;
     gap: var(--space-3);
-
-    .thought-picture { margin-top: 0; max-height: 40svh; }
   }
 
   /* ---- drafts look unfinished: faded, a dashed edge, the note in italics ---- */
