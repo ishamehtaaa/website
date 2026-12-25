@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
-import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Surprise, type Trip } from "@/server/flights";
 import { Status } from "@/components/Sun";
 import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
@@ -247,6 +247,7 @@ function Month({
 // ---- trips ----
 function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
   const c = w.cheapest;
+  const surprises = w.surprises ?? [];
   return (
     <details className={`card trip ${w.level}`} id={w.id}>
       <summary>
@@ -259,6 +260,7 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
           <span className="tname">{w.name}</span>
           <span className="tmeta" title={`in ${w.days_away}d${w.flex_days ? ` · ±${w.flex_days}d flex` : ""}`}>
             {w.nights} nights{w.pto.length > 0 && ` · ${w.pto.length} pto`}
+            {surprises.length > 0 && <span className="tsur"> · {surprises.length} surprise{surprises.length > 1 && "s"}</span>}
           </span>
         </span>
         <span className="tright">
@@ -276,10 +278,46 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
         {w.missing.length > 0 && (
           <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
         )}
+        {surprises.length > 0 && <Surprises fares={surprises} />}
         {w.stays && w.stays.length > 0 && <Stays groups={w.stays} />}
         <Plans trip={w} />
       </div>
     </details>
+  );
+}
+
+// Places I didn't pick for this trip that are unusually cheap on its dates:
+// well under the route's usual price, or suddenly down from the last few weeks.
+function Surprises({ fares }: { fares: Surprise[] }) {
+  return (
+    <div>
+      <div className="label" title="places not on this trip's list, unusually cheap on its dates">
+        surprises
+      </div>
+      <div className="olist">
+        {fares.map(f => (
+          <div key={`${f.origin}-${f.dest}`} className="orow srow">
+            <span className="dest">
+              <span className="dn">{f.dest_name}</span>
+              <span className="dc">
+                {f.origin}–{f.dest}
+              </span>
+            </span>
+            <span className="odates">
+              {wd(f.depart)} {md(f.depart)} → {md(f.return)}
+            </span>
+            <span className="dp">{f.price}</span>
+            <span className="badges">
+              <span className="mv down">−{f.vs_median.toFixed(0)}%</span>
+              <span className="was">{f.found_by === "drop" ? `dropped from ${f.reference}` : `usually ${f.reference}`}</span>
+            </span>
+            <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>
+              ↗
+            </a>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

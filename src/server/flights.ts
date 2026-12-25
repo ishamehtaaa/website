@@ -86,6 +86,16 @@ export type Trip = {
   missing: { dest: string; dest_name: string }[];
   /** hotels and rentals; absent from scanners that don't search them */
   stays?: StayGroup[];
+  /** cheap places not picked for this trip, best first; absent from older scanners */
+  surprises?: Surprise[];
+};
+
+/** A place I didn't pick that's unusually cheap on a trip's dates. vs_median is % under `reference`. */
+export type Surprise = Omit<Fare, "flex" | "vs_median"> & {
+  vs_median: number;
+  /** the price it's cheap against: the route's usual, or (drop) what these dates were going for lately */
+  reference: string;
+  found_by: "usual" | "drop";
 };
 
 export type Health =

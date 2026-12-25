@@ -323,4 +323,11 @@
   .orow .odates { grid-area: dates; font-size: var(--text-sm); color: var(--muted); }
   .orow .badges { grid-area: sigs; }
   .orow .dest { grid-area: dest; }
+
+  /* ---- surprises: cheap places not on the trip's list, as rows like other fares ---- */
+  .tsur { color: var(--positive); }
+  .srow {
+    @media (min-width: 641px) { grid-template-columns: minmax(110px, 1fr) 150px 70px 170px 20px; gap: var(--space-3); }
+  }
+  .srow .was { color: var(--muted); }
 }
