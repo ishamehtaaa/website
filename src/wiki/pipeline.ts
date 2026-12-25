@@ -16,6 +16,14 @@ export type CallClaude = (system: string, user: string, onDelta?: (soFar: string
 // anything longer is the corrected text.
 const criticPassed = (review: string) => /^PASS\b/.test(review) && review.length < 10;
 
+// The sentences outside quotations that hang together on a semicolon or an em
+// dash, which reads as AI however neutral the words are.
+export const joined = (text: string) =>
+  text
+    .replace(/&#?\w+;/g, " ")
+    .split(/(?<=[.!?](?:\[\d+\])*)\s+|\n+/)
+    .filter(s => /[;—]/.test(s.replace(/[“"][^“”"]*[”"]/g, "")));
+
 // Runs rewrite then critic review. Callbacks may throw to abort (the route
 // uses this to stop a run whose visitor has gone, before paying for the
 // second call).
@@ -28,9 +36,15 @@ export async function runPipeline(
 ) {
   const draft = (await callClaude(SYS, "Text:\n" + text, onDraftDelta)).trim();
   onDraft?.(draft);
-  const review = (await callClaude(CRITIC_SYS, "Original:\n" + text + "\n\nRewrite:\n" + draft)).trim();
-  const passed = criticPassed(review);
-  return { final: passed ? draft : review, draft, review, criticRevised: !passed };
+  let final = draft;
+  // A second review only when joined-up sentences survived the first.
+  for (let pass = 0; pass < 2 && (pass === 0 || joined(final).length); pass++) {
+    const found = joined(final);
+    const fix = found.length ? "\n\nThese sentences use a semicolon or an em dash. Split each one:\n" + found.map(f => "- " + f).join("\n") : "";
+    const review = (await callClaude(CRITIC_SYS, "Original:\n" + text + "\n\nRewrite:\n" + final + fix)).trim();
+    if (!criticPassed(review)) final = review;
+  }
+  return { final, draft, criticRevised: final !== draft };
 }
 
 const AT_ONCE = 3; // sections rewritten at the same time

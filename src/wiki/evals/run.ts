@@ -25,7 +25,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { claudeCaller } from "../claude.ts";
 import { compare, plainText } from "../markup.ts";
-import { MODEL, rewriteArticle } from "../pipeline.ts";
+import { joined, MODEL, rewriteArticle } from "../pipeline.ts";
 import { CRITIC_SYS, SYS } from "../rules.ts";
 import { stanceHits } from "../stance.ts";
 
@@ -100,6 +100,7 @@ function checkCase(c: Case, out: string) {
       problems.push(`kept ${found.length} ${c.atMostOf.label} (max ${c.atMostOf.max}): ${found.join(", ")}`);
     }
   }
+  for (const s of joined(plainText(out))) problems.push(`semicolon or em dash: ${s}`);
   const { added } = compare(c.input, out);
   if (added.length) problems.push(`markup that wasn’t in the input: ${added.join(", ")}`);
   if (/(^|\n)#|\*\*|\n- /.test(out)) problems.push("markdown formatting in output");
