@@ -464,7 +464,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                   .filter(Boolean)
                   .join(" ");
                 if (!p) return <span key={s} className={cls} aria-hidden="true" />;
-                const why = `${f.usual ? ` · usually ${f.usual}` : ""}${p.is_deal ? " · deal" : ""}`;
+                const why = `${p.usual ? ` · usually ${p.usual}` : ""}${p.is_deal ? " · deal" : ""}`;
                 return (
                   <a
                     key={s}

@@ -22,6 +22,7 @@ export type FlexPoint = {
   return: string;
   price: string;
   price_num: number;
+  usual?: string | null;
   is_deal: boolean;
   link: string;
 };
@@ -36,7 +37,7 @@ export type Fare = {
   price: string;
   /** % under what Google says it usually costs (negative = over); null when Google doesn't say */
   vs_median: number | null;
-  /** that usual price, as a range for a trip's own places; absent from older scanners */
+  /** that usual price; absent from older scanners */
   usual?: string | null;
   /** at least 20% under usual */
   is_deal: boolean;
@@ -186,7 +187,7 @@ export type SettingsPayload = {
   airports: Record<string, string | null>;
   origin: string;
   currency: string;
-  /** SerpApi searches spent this calendar month: stays, usual prices and deals */
+  /** SerpApi searches spent this calendar month: stays and deals elsewhere */
   stays_used?: number;
   /** whether the scanner has a SerpApi key */
   stays_key?: boolean;

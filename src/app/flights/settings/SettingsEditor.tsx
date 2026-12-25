@@ -469,7 +469,8 @@ function Places({
     <section>
       <h2 className="shead">places</h2>
       <p className="note column">
-        the places your trips can pick from. tap one to move it between short, medium and long: that decides when to book.
+        watched on any dates, as well as on your trips. a good fare to one shows under other fares. tap a place to move
+        it between short, medium and long: that decides when to book.
         </p>
       <div className="hauls">
         {HAULS.map(h => {
@@ -732,7 +733,7 @@ function Stays({
         <span className="rline">
           use at most
           <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
-          searches a month, flight prices included (the free plan has 250)
+          searches a month, deals elsewhere included (the free plan has 250)
         </span>
       </div>
 
