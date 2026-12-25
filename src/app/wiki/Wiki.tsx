@@ -295,6 +295,29 @@ export function Wiki() {
     );
   }
 
+  // Nothing to read twice: just say so.
+  if (rewrite?.text === source) {
+    const score = before?.score;
+    return (
+      <main className="column wiki-stack">
+        <div aria-live="polite">
+          <p>
+            <b>nothing changed.</b> {score ? `AI score: ${outOf100(score)}/100` : "no AI score"}
+          </p>
+          <p className="meta">{score ? "no paragraph was AI enough to cut, and no sentence needed fixing" : "no sentence needed fixing, but AI paragraphs couldn’t be checked"}</p>
+        </div>
+        <div className="form-actions">
+          <button type="button" className="btn primary" onClick={reset}>
+            start over
+          </button>
+          <button type="button" className="btn" onClick={() => leave("check")}>
+            back
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="wiki-stack">
       <div className="column" aria-live="polite">
@@ -319,8 +342,8 @@ export function Wiki() {
           </button>
         )}
       </div>
-      {rewrite && (rewrite.text === source ? <p className="note">nothing needed changing</p> : <CutList cut={rewrite.cut} />)}
-      <div className="sides" data-side={side}>
+      {rewrite && <CutList cut={rewrite.cut} />}
+      {(rewrite || before?.paras.some(p => p.ai)) && <div className="sides" data-side={side}>
         <Tabs label="which version" options={SIDES} value={side} onPick={setSide} />
         <section>
           <h2 className="shead">rewrite</h2>
@@ -330,7 +353,7 @@ export function Wiki() {
           <h2 className="shead">original</h2>
           <Article paras={before?.paras ?? []} />
         </section>
-      </div>
+      </div>}
     </main>
   );
 }
