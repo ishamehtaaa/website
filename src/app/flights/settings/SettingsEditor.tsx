@@ -11,7 +11,7 @@ import { PlacePicker, placeName } from "./PlacePicker";
 
 // Flights settings, in the shape of the bookshelf: a plain list of trips, each
 // opening in place to a small form with its own save. Places are chips. The
-// deal rules work fine as they are, so they're folded away at the bottom.
+// booking windows work fine as they are, so they're folded away at the bottom.
 // Every save goes straight to the scanner (which starts a fresh scan).
 
 const HAULS: Haul[] = ["short", "medium", "long"];
@@ -469,9 +469,8 @@ function Places({
     <section>
       <h2 className="shead">places</h2>
       <p className="note column">
-        watched on any dates, as well as on your trips. a good fare to one shows under other fares. tap a place to move
-        it between short, medium and long: that decides which deal price it gets.
-      </p>
+        the places your trips can pick from. tap one to move it between short, medium and long: that decides when to book.
+        </p>
       <div className="hauls">
         {HAULS.map(h => {
           const here = places.filter(p => haulOf(p) === h);
@@ -609,7 +608,8 @@ function HaulPicker({
   );
 }
 
-// ---- deal rules: per haul, when it's a deal and when to book ----
+// ---- when to book: per haul, how far ahead (what counts as a deal is
+// Google's call, so there's nothing to set) ----
 function Rules({
   settings: s,
   hauls,
@@ -622,7 +622,7 @@ function Rules({
   commit: (next: FlightSettings, done?: string) => Promise<string | null>;
 }) {
   // only the numbers: trips and places save on their own
-  const section = useSection({ thresholds: s.thresholds, dashboard: s.dashboard }, r => commit({ ...s, ...r }));
+  const section = useSection(s.dashboard, r => commit({ ...s, dashboard: r }));
   const { draft: r, setDraft: setR } = section;
 
   // a few of your places per haul, so the rows read as "Mexico City, Cancún…" not "medium"
@@ -630,44 +630,25 @@ function Rules({
     const mine = s.destinations.curated.filter(p => (p.haul ?? hauls[p.code]) === h).map(p => p.name);
     return mine.length ? mine.slice(0, 3).join(", ") + (mine.length > 3 ? ` +${mine.length - 3}` : "") : "none of your places";
   };
-  const price = (n: number | undefined) => (n == null ? "–" : n.toLocaleString("en"));
-  const setT = (t: Partial<FlightSettings["thresholds"]>) => setR({ ...r, thresholds: { ...r.thresholds, ...t } });
-  const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, dashboard: { ...r.dashboard, ...d } });
+  const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, ...d });
 
   return (
     <details className="fold rules">
       <summary className="shead">
-        deal rules
-        <span>
-          a deal is under {HAULS.map(h => price(s.thresholds.max_price[h])).join(" / ")} {currency}, or {s.thresholds.below_median_pct}% under the usual price
-        </span>
+        when to book
+        <span>a deal is 20% under what Google says it usually costs</span>
       </summary>
 
       <div className="rtable">
         {HAULS.map(h => {
-          const range = r.dashboard.sweet_spot[h] ?? { min: 0, max: 0 };
+          const range = r.sweet_spot[h] ?? { min: 0, max: 0 };
           const setRange = (k: "min" | "max", v: number | null) =>
-            setD({ sweet_spot: { ...r.dashboard.sweet_spot, [h]: { ...range, [k]: v ?? 0 } } });
+            setD({ sweet_spot: { ...r.sweet_spot, [h]: { ...range, [k]: v ?? 0 } } });
           return (
             <div key={h} className="rrow">
               <span className="rl">
                 {h} flights
                 <i>{examples(h)}</i>
-              </span>
-              <span className="rline">
-                a deal under
-                <Num
-                  value={r.thresholds.max_price[h] ?? null}
-                  step={10}
-                  label={`${h} deal price`}
-                  onChange={v => {
-                    const max_price = { ...r.thresholds.max_price };
-                    if (v === null) delete max_price[h];
-                    else max_price[h] = v;
-                    setT({ max_price });
-                  }}
-                />
-                {currency}
               </span>
               <span className="rline">
                 book
@@ -679,46 +660,25 @@ function Rules({
             </div>
           );
         })}
-        <div className="rrow">
-          <span className="rl">any flight</span>
-          <span className="rline">
-            also a deal at
-            <Num value={r.thresholds.below_median_pct} label="percent under usual" onChange={v => setT({ below_median_pct: v ?? 25 })} />
-            % under its usual price
-          </span>
-        </div>
       </div>
 
       <details className="fold">
         <summary>fine-tuning</summary>
         <div className="rtable">
           <span className="rline">
-            the usual price needs
-            <Num value={r.thresholds.min_history_points} label="days of history" onChange={v => setT({ min_history_points: v ?? 5 })} />
-            days of prices
-          </span>
-          <span className="rline">
             warn when the last scan is over
-            <Num value={r.dashboard.stale_after_hours} label="hours" onChange={v => setD({ stale_after_hours: v ?? 12 })} />
+            <Num value={r.stale_after_hours} label="hours" onChange={v => setD({ stale_after_hours: v ?? 12 })} />
             hours old
           </span>
           <span className="rline">
             ignore price moves under
-            <Num value={r.dashboard.min_change} label="smallest move" onChange={v => setD({ min_change: v ?? 0 })} />
+            <Num value={r.min_change} label="smallest move" onChange={v => setD({ min_change: v ?? 0 })} />
             {currency}
           </span>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={r.thresholds.abs_requires_history_ok}
-              onChange={e => setT({ abs_requires_history_ok: e.target.checked })}
-            />
-            a price under the limit isn&rsquo;t a deal if it&rsquo;s above its usual price
-          </label>
         </div>
       </details>
 
-      <SectionSave section={section} label="save rules" />
+      <SectionSave section={section} label="save" />
     </details>
   );
 }
@@ -772,7 +732,7 @@ function Stays({
         <span className="rline">
           use at most
           <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
-          searches a month (the free plan has 250)
+          searches a month, flight prices included (the free plan has 250)
         </span>
       </div>
 

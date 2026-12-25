@@ -329,5 +329,5 @@
   .srow {
     @media (min-width: 641px) { grid-template-columns: minmax(110px, 1fr) 150px 70px 170px 20px; gap: var(--space-3); }
   }
-  .srow .was { color: var(--muted); }
+  .orow .was { color: var(--muted); }
 }

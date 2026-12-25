@@ -23,7 +23,6 @@ export type FlexPoint = {
   price: string;
   price_num: number;
   is_deal: boolean;
-  deal_by: "cap" | "median" | null;
   link: string;
 };
 
@@ -35,8 +34,11 @@ export type Fare = {
   return: string;
   nights: number;
   price: string;
-  /** % under the route's usual price (negative = over); null without history */
+  /** % under what Google says it usually costs (negative = over); null when Google doesn't say */
   vs_median: number | null;
+  /** that usual price, as a range for a trip's own places; absent from older scanners */
+  usual?: string | null;
+  /** at least 20% under usual */
   is_deal: boolean;
   change: Change | null;
   link: string;
@@ -87,15 +89,7 @@ export type Trip = {
   /** hotels and rentals; absent from scanners that don't search them */
   stays?: StayGroup[];
   /** cheap places not picked for this trip, best first; absent from older scanners */
-  surprises?: Surprise[];
-};
-
-/** A place I didn't pick that's unusually cheap on a trip's dates. vs_median is % under `reference`. */
-export type Surprise = Omit<Fare, "flex" | "vs_median"> & {
-  vs_median: number;
-  /** the price it's cheap against: the route's usual, or (drop) what these dates were going for lately */
-  reference: string;
-  found_by: "usual" | "drop";
+  surprises?: Fare[];
 };
 
 export type Health =
@@ -141,7 +135,7 @@ function check(data: FlightsData): { data: FlightsData } | { error: string } {
   return { data };
 }
 
-// ---- settings: your places, trips and limits, stored by the scanner ----
+// ---- settings: your places and trips, stored by the scanner ----
 // (airplane's settings.json on its data volume; edited at /flights/settings)
 
 export type Destination = {
@@ -168,12 +162,6 @@ export type Range = { min: number; max: number };
 export type FlightSettings = {
   destinations: { curated: Destination[] };
   travel_windows: TravelWindow[];
-  thresholds: {
-    max_price: Partial<Record<Haul, number>>;
-    below_median_pct: number;
-    min_history_points: number;
-    abs_requires_history_ok: boolean;
-  };
   dashboard: {
     sweet_spot: Partial<Record<Haul, Range>>;
     stale_after_hours: number;
@@ -198,7 +186,7 @@ export type SettingsPayload = {
   airports: Record<string, string | null>;
   origin: string;
   currency: string;
-  /** SerpApi searches spent this calendar month */
+  /** SerpApi searches spent this calendar month: stays, usual prices and deals */
   stays_used?: number;
   /** whether the scanner has a SerpApi key */
   stays_key?: boolean;

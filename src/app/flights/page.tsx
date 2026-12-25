@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
-import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Surprise, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { Status } from "@/components/Sun";
 import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
 import { OpenOnHash } from "./OpenOnHash";
@@ -286,9 +286,9 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
   );
 }
 
-// Places I didn't pick for this trip that are unusually cheap on its dates:
-// well under the route's usual price, or suddenly down from the last few weeks.
-function Surprises({ fares }: { fares: Surprise[] }) {
+// Places I didn't pick for this trip that Google says are well under their
+// usual price around its dates.
+function Surprises({ fares }: { fares: Fare[] }) {
   return (
     <div>
       <div className="label" title="places not on this trip's list, unusually cheap on its dates">
@@ -308,8 +308,8 @@ function Surprises({ fares }: { fares: Surprise[] }) {
             </span>
             <span className="dp">{f.price}</span>
             <span className="badges">
-              <span className="mv down">−{f.vs_median.toFixed(0)}%</span>
-              <span className="was">{f.found_by === "drop" ? `dropped from ${f.reference}` : `usually ${f.reference}`}</span>
+              <Moves f={f} />
+              {f.usual && <span className="was">usually {f.usual}</span>}
             </span>
             <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>
               ↗
@@ -447,6 +447,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
             <div key={`${f.origin}-${f.dest}`} className="prow">
               <span className="pdest" title={`${f.origin}–${f.dest}`}>
                 <span className="dn">{f.dest_name}</span>
+                {f.usual && <span className="dc">usually {f.usual}</span>}
                 <span className="dc">
                   <Moves f={f} />
                 </span>
@@ -463,7 +464,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                   .filter(Boolean)
                   .join(" ");
                 if (!p) return <span key={s} className={cls} aria-hidden="true" />;
-                const why = p.is_deal ? (p.deal_by === "median" ? " · deal: under usual" : " · deal: under limit") : "";
+                const why = `${f.usual ? ` · usually ${f.usual}` : ""}${p.is_deal ? " · deal" : ""}`;
                 return (
                   <a
                     key={s}
@@ -539,8 +540,8 @@ function OtherList({ fares }: { fares: Fare[] }) {
           </span>
           <span className="dp">{f.price}</span>
           <span className="badges">
-            {f.is_deal && <Status at="noon">deal</Status>}
             <Moves f={f} />
+            {f.usual ? <span className="was">usually {f.usual}</span> : f.is_deal && <Status at="noon">deal</Status>}
           </span>
           <a className="go" href={f.link} target="_blank" rel="noopener noreferrer" aria-label={`${f.dest_name} on Google Flights`}>
             ↗
