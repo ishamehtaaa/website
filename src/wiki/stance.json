@@ -244,7 +244,7 @@
     },
     {
       "key": "voice",
-      "regex": "\\b(?:I|[Ww]e|[Oo]ur|[Uu]s|[Mm]y|[Oo]urselves)\\b",
+      "regex": "\\b(?:(?:(?<!\\b[A-Z][a-z]{1} )(?<!\\b[A-Z][a-z]{2} )(?<!\\b[A-Z][a-z]{3} )(?<!\\b[A-Z][a-z]{4} )(?<!\\b[A-Z][a-z]{5} )(?<!\\b[A-Z][a-z]{6} )(?<!\\b[A-Z][a-z]{7} )(?<!\\b[A-Z][a-z]{8} )(?<!\\b[A-Z][a-z]{9} )(?<!\\b[A-Z][a-z]{10} )(?<!\\b[A-Z][a-z]{11} )(?<!\\b[A-Z][a-z]{12} )(?<!\\btype )(?<!\\bphase )(?<!\\bclass )(?<!\\bstage )(?<!\\bpart )(?<!\\bgrade )(?<!\\bgroup )(?<!\\bdivision )|(?<=\\bWhen )|(?<=\\bThen )|(?<=\\bToday )|(?<=\\bAnd )|(?<=\\bBut )|(?<=\\bAs )|(?<=\\bIf )|(?<=\\bWhile )|(?<=\\bSo )|(?<=\\bHere )|(?<=\\bWhat )|(?<=\\bThat )|(?<=\\bBecause )|(?<=\\bAlthough )|(?<=\\bSince )|(?<=\\bYet ))I(?![-–])|[Ww]e|[Oo]ur|[Uu]s|[Mm]y|[Oo]urselves)\\b",
       "flags": "g"
     }
   ]

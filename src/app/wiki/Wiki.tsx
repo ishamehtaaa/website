@@ -1,331 +1,342 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { flash } from "@/components/Flash";
 import { copyText } from "@/components/ShareLink";
+import { Tabs } from "@/components/Tabs";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
-import { plural } from "@/lib/text";
-import type { RewriteEvent } from "@/server/wiki";
-import { findMatches, STANCE, type Match } from "@/wiki/stance";
+import { cx, plural } from "@/lib/text";
+import type { Reading, RewriteEvent, Score, Shown } from "@/server/wiki";
+import type { Cut } from "@/wiki/markup";
 
-// The Wikipedia rewriter: paste a draft → the AI detector's verdict, with its
-// stance phrasing highlighted → a neutral rewrite from Claude (rewrite, then a
-// critic pass), streamed in beside the flagged source.
+// The Wikipedia rewriter: paste an article's markup → does it read like AI →
+// a neutral rewrite from Claude with its refs and links back in place. The
+// server does all the reading and checking. This shows what it answers.
 
-const LABELS: Record<string, string> = {
-  puffery: "promotional",
-  editorial: "editorializing",
-  slop: "stock AI phrasing",
-  unsourced: "unsupported",
-  drama: "dramatic narration",
-  voice: "first person",
-};
-const label = (key: string) => LABELS[key] ?? key;
+const SAMPLE = `'''Lumen Dynamics''' is a groundbreaking technology company based in [[Austin, Texas]].<ref name="profile">{{cite news |title=Lumen Dynamics at ten |work=Austin Business Weekly |date=2024}}</ref> It was founded in 2014 by John Rivera, a world-renowned entrepreneur who is widely regarded as one of the most influential figures in the software industry.
 
-const SAMPLE =
-  "John Rivera is a world-renowned entrepreneur and the visionary founder of Lumen Dynamics, a groundbreaking technology company based in Austin, Texas. He is widely regarded as one of the most influential figures in the software industry. The company develops a cutting-edge suite of productivity tools used by a growing number of organizations. Notably, its flagship product won several prestigious industry awards in 2024. I genuinely believe his story is truly inspirational. Today, Lumen Dynamics remains a leading player in the productivity market.";
+== Products ==
+The company develops a cutting-edge suite of productivity tools used by 400 organizations.<ref name="profile" /> Notably, its flagship product won two prestigious industry awards in 2024, underscoring its pivotal role in the ever-evolving software landscape.<ref>{{cite web |title=Software awards 2024 |url=https://example.com/awards}}</ref>`;
 
-// What wikidetect's /detect answers (wikidetect/src/wikidetect/detect.py).
-type Detection = {
-  pAI: number;
-  verdict: string;
-  benchmark: string | { auroc: number; samples: { ai: number; human: number } };
-  atThisLevel?: { caughtAI: number; falseFlaggedHuman: number };
-  shortText?: boolean;
-};
+// The last article and its rewrite, on this device, so a refresh doesn't lose
+// a rewrite I paid for.
+const SAVED = "wiki";
+type Rewrite = { text: string; reading: Reading; cut: Cut };
+type Saved = { source: string; before: Reading; rewrite?: Rewrite };
 
-type Verdict = { tier: "high" | "mid" | "low" | "none"; badge: string; label: string; desc: string; foot: string };
-
-const pct = (x: number) => Math.round(x * 100);
-const words = (s: string) => (s.match(/[A-Za-z0-9’'-]+/g) || []).length;
-
-function verdictFrom(r: Detection, flagged: string): Verdict {
-  const tier = r.verdict.startsWith("AI-typical") ? "high" : r.verdict === "human-typical" ? "low" : "mid";
-  const bench =
-    typeof r.benchmark === "object"
-      ? `AUROC ${r.benchmark.auroc} on ${r.benchmark.samples.ai} AI / ${r.benchmark.samples.human} human Wikipedia samples`
-      : r.benchmark;
-  const bits = [];
-  if (r.atThisLevel) {
-    bits.push(
-      `on the benchmark, scores this high caught ${pct(r.atThisLevel.caughtAI)}% of AI text while false-flagging ${pct(r.atThisLevel.falseFlaggedHuman)}% of human text.`,
-    );
+function recall(): Saved | null {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED) ?? "null");
+  } catch {
+    return null;
   }
-  bits.push(flagged);
-  if (r.shortText) bits.push("short text, so low confidence.");
-  return {
-    tier,
-    badge: `${pct(r.pAI)}%`,
-    label: r.verdict,
-    desc: bits.join(" "),
-    foot: `p(AI) ${r.pAI} · ${bench}. this isn't proof. check the sources and page history.`,
-  };
+}
+function remember(saved: Saved | null) {
+  try {
+    if (saved) localStorage.setItem(SAVED, JSON.stringify(saved));
+    else localStorage.removeItem(SAVED);
+  } catch {
+    // full or blocked: it just won't be here after a refresh
+  }
 }
 
-// No detector means no verdict. The phrase scan is a display aid, not a
-// detector: modern AI drafts often carry none of it, so say so instead of
-// guessing from it.
-const offline = (flagged: string, why: string): Verdict => ({
-  tier: "none",
-  badge: "?",
-  label: "no verdict",
-  desc: `not scored. ${flagged} AI text often has none.`,
-  foot: why,
-});
+const inHundred = (x: number) => Math.round(x * 100);
+const readsLike = (s: Score) =>
+  s.verdict.startsWith("AI-typical") ? "reads like AI" : s.verdict === "human-typical" ? "reads like a person wrote it" : "might be AI";
 
-function Flagged({ text, matches }: { text: string; matches: Match[] }) {
-  const parts = [];
-  let at = 0;
-  for (const m of matches) {
-    if (m.start > at) parts.push(text.slice(at, m.start));
-    parts.push(
-      <mark key={m.start} className={`cat-${m.cat}`} title={label(m.cat)}>
-        {text.slice(m.start, m.end)}
-      </mark>,
+function Verdict({ reading, after }: { reading: Reading; after?: boolean }) {
+  const { score, why, flagged, words } = reading;
+  const phrases = `${plural(flagged, "flagged phrase")} in ${plural(words, "word")}.`;
+  if (!score) {
+    return (
+      <p className="verdict">
+        {why ? `no score: ${why}.` : "scoring…"} {phrases}
+      </p>
     );
-    at = m.end;
   }
-  parts.push(text.slice(at));
-  return <div className="prose">{parts}</div>;
+  const human = score.atThisLevel?.falseFlaggedHuman;
+  const bench = score.benchmark;
+  return (
+    <div className="verdict">
+      <p>
+        <b>{after ? `now ${readsLike(score)}` : readsLike(score)}.</b>{" "}
+        {human !== undefined && `about ${inHundred(human)} in 100 human-written samples score this high too. `}
+        {score.shortText && "it’s short, so don’t lean on that. "}
+        {phrases}
+      </p>
+      <details className="fold">
+        <summary>how it’s scored</summary>
+        <p className="meta">
+          the detector gave this {score.pAI}, where 1 is AI.{" "}
+          {typeof bench === "object" &&
+            `it was tested on ${bench.samples.ai} AI and ${bench.samples.human} human Wikipedia samples (AUROC ${bench.auroc}). `}
+          {score.atThisLevel && `a score this high caught ${inHundred(score.atThisLevel.caughtAI)}% of the AI ones. `}
+          a line in the margin marks a paragraph that reads like AI by itself. none of this is proof, so check the sources and page history.
+        </p>
+      </details>
+    </div>
+  );
 }
+
+function Article({ paras }: { paras: Shown[] }) {
+  return (
+    <div className="prose">
+      {paras.map((p, i) => {
+        const bits = p.bits.map((b, j) =>
+          "note" in b ? <sup key={j}>[{b.note}]</sup> : b.flag ? <mark key={j}>{b.text}</mark> : b.text,
+        );
+        if (p.kind === "head") return <h3 key={i}>{bits}</h3>;
+        return (
+          <p key={i} className={cx(p.kind === "kept" && "kept", p.ai && "ai")}>
+            {bits}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function CutList({ cut }: { cut: Cut }) {
+  const rows = [
+    ["names", cut.names],
+    ["dates and numbers", cut.numbers],
+    ["refs", cut.refs],
+    ["links", cut.links],
+    ["other markup", cut.other],
+    ["not in the original", cut.added],
+  ] as const;
+  const some = rows.filter(([, items]) => items.length);
+  if (!some.length) return <p className="note">no names, numbers, refs or links were cut.</p>;
+  return (
+    <section>
+      <h2 className="shead">what got cut</h2>
+      <dl className="cut">
+        {some.map(([name, items]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{items.join(" · ")}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const SIDES = ["rewrite", "original"] as const;
 
 export function Wiki() {
+  const [stage, setStage] = useState<"paste" | "check" | "rewrite">("paste");
   const [input, setInput] = useState("");
-  const [stage, setStage] = useState<"edit" | "review" | "clean">("edit");
   const [source, setSource] = useState("");
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [rewrite, setRewrite] = useState("");
+  const [before, setBefore] = useState<Reading | null>(null);
+  const [soFar, setSoFar] = useState<Shown[]>([]);
+  const [rewrite, setRewrite] = useState<Rewrite | null>(null);
   const [status, setStatus] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [done, setDone] = useState(false);
-  const [copied, setCopied] = useState(false);
-  // Each analysis and each rewrite gets a number; anything answering for an
-  // older one is ignored. The rewrite's controller stops the server too.
-  const run = useRef(0);
-  const rewriting = useRef<AbortController | null>(null);
+  const [error, setError] = useState("");
+  const [side, setSide] = useState<(typeof SIDES)[number]>("rewrite");
+  // Whatever's under way. Starting something else, or leaving, stops it, and
+  // the server stops paying for it.
+  const work = useRef<AbortController | null>(null);
 
-  const flaggedLine = (found: Match[], text: string) => `${plural(found.length, "flagged phrase")} in ${words(text) || 1} words.`;
-
-  function stop() {
-    run.current++;
-    rewriting.current?.abort();
-    rewriting.current = null;
+  function begin() {
+    work.current?.abort();
+    setError("");
+    return (work.current = new AbortController()).signal;
   }
 
-  async function analyze(text = input) {
+  useEffect(() => {
+    const saved = recall();
+    if (saved) {
+      setInput(saved.source);
+      setSource(saved.source);
+      setBefore(saved.before);
+      setRewrite(saved.rewrite ?? null);
+      setStage(saved.rewrite ? "rewrite" : "check");
+    }
+    return () => work.current?.abort();
+  }, []);
+
+  async function check(text = input) {
     text = text.trim();
     if (!text) return;
-    stop();
-    const id = run.current;
-    const found = findMatches(text);
+    if (text === source && before?.score) return setStage("check");
+    const signal = begin();
     setSource(text);
-    setMatches(found);
-    setRewrite("");
-    setDone(false);
-    setVerdict(null);
-    setStage("review");
-    const flagged = flaggedLine(found, text);
+    setBefore(null);
+    setRewrite(null);
+    setStage("check");
     try {
-      const result = await api<Detection>("/api/wiki/detect", { body: { text } });
-      if (id === run.current) setVerdict(verdictFrom(result, flagged));
+      const reading = await api<Reading>("/api/wiki/check", { body: { text } });
+      if (signal.aborted) return;
+      setBefore(reading);
+      remember({ source: text, before: reading });
     } catch (err) {
-      if (id === run.current) setVerdict(offline(flagged, errorMessage(err, "couldn’t reach the detector")));
+      if (!signal.aborted) setError(errorMessage(err, "couldn’t read that"));
     }
   }
 
-  async function startRewrite() {
-    setStage("clean");
-    setCopied(false);
-    if (done) return; // already rewritten this text
-    stop();
-    const id = run.current;
-    const controller = new AbortController();
-    rewriting.current = controller;
-    setRewrite("");
+  async function start() {
+    if (!before) return;
+    setStage("rewrite");
+    setSide("rewrite");
+    if (rewrite) return; // already rewritten
+    const signal = begin();
+    setSoFar([]);
     setStatus("rewriting…");
-    setFailed(false);
     try {
       const res = await fetch("/api/wiki/rewrite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: source }),
-        signal: controller.signal,
+        signal,
       });
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => null);
-        throw new Error(body?.error || "the rewrite didn’t start");
+        throw new Error(body?.error || "it didn’t start");
       }
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
+      let result = null as Rewrite | null;
       for (;;) {
-        const { done: ended, value } = await reader.read();
-        if (ended) break;
+        const { done, value } = await reader.read();
+        if (done) break;
         buffer += value;
         let nl;
         while ((nl = buffer.indexOf("\n")) >= 0) {
           const event = JSON.parse(buffer.slice(0, nl)) as RewriteEvent;
           buffer = buffer.slice(nl + 1);
-          if (id !== run.current) return;
-          if (event.type === "delta") setRewrite(event.text);
-          else if (event.type === "draft") {
-            setRewrite(event.text);
-            setStatus("reviewing…");
-          } else if (event.type === "done") {
-            setRewrite(event.final);
-            setDone(true);
-            const resolved = matches.length ? `${plural(matches.length, "flagged phrase")} resolved` : "rewritten in encyclopaedic register";
-            setStatus(resolved + (event.criticRevised ? " · revised in review" : ""));
-          } else throw new Error(event.message);
+          if (signal.aborted) return;
+          if (event.type === "text") setSoFar(event.paras);
+          else if (event.type === "run") setStatus(event.total > 1 ? `rewriting… ${event.done} of ${event.total} parts done` : "rewriting…");
+          else if (event.type === "error") throw new Error(event.message);
+          else {
+            if (event.type === "done") result = { text: event.final, reading: event.reading, cut: event.cut };
+            else if (result) result = { ...result, reading: event.reading };
+            setRewrite(result);
+            if (result) remember({ source, before, rewrite: result });
+          }
         }
       }
+      if (!result) throw new Error("the connection dropped");
     } catch (err) {
-      if (id !== run.current) return;
-      setFailed(true);
-      setStatus(err instanceof Error && err.message ? `the rewrite failed: ${err.message}` : "the rewrite failed");
+      if (!signal.aborted) setError(`the rewrite failed: ${err instanceof Error ? err.message : "no reason given"}`);
     }
   }
 
-  function edit() {
-    stop();
-    setStage("edit");
+  function leave(to: typeof stage) {
+    work.current?.abort();
+    setStage(to);
   }
 
   function reset() {
-    stop();
+    remember(null);
     setInput("");
     setSource("");
-    setStage("edit");
+    setBefore(null);
+    setRewrite(null);
+    leave("paste");
   }
 
-  async function copy() {
-    if (!(await copyText(rewrite))) return flash("couldn't copy that");
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
-  }
+  const copy = async () => flash((await copyText(rewrite?.text ?? "")) ? "markup copied" : "couldn't copy that");
 
-  const counts = STANCE.map(c => ({ key: c.key, n: matches.filter(m => m.cat === c.key).length })).filter(c => c.n);
-  const rewriteLabel = verdict?.tier === "low" && !matches.length ? "rewrite anyway" : "rewrite as neutral";
-
-  return (
-    <main className="wiki">
-      {stage === "edit" && (
+  if (stage === "paste") {
+    return (
+      <main>
         <form
           className="form column wiki-stack"
           onSubmit={e => {
             e.preventDefault();
-            analyze();
+            check();
           }}
           onKeyDown={submitOnModEnter}
         >
           <div>
-            <label className="label" htmlFor="draft">
-              draft
+            <label className="label" htmlFor="article">
+              article markup
             </label>
             <textarea
-              id="draft"
+              id="article"
               value={input}
               onChange={e => setInput(e.target.value)}
               rows={14}
-              placeholder="paste an AI-written Wikipedia draft…"
+              placeholder="paste from Wikipedia’s source editor, a section or the whole page"
+              spellCheck={false}
               autoFocus
             />
           </div>
-          <div className="legend">
-            <span className="hint">highlights</span>
-            {STANCE.map(c => (
-              <span key={c.key} className={`dot cat-${c.key}`}>
-                {label(c.key)}
-              </span>
-            ))}
-          </div>
           <div className="form-actions">
             <button type="submit" className="btn primary" disabled={!input.trim()}>
-              analyze
+              check
             </button>
             <button
               type="button"
               className="btn"
               onClick={() => {
                 setInput(SAMPLE);
-                analyze(SAMPLE);
+                check(SAMPLE);
               }}
             >
               try an example
             </button>
           </div>
         </form>
-      )}
+      </main>
+    );
+  }
 
-      {stage === "review" && (
-        <div className="column wiki-stack">
-          <section className={`verdict tier-${verdict?.tier ?? "none"}`} aria-live="polite">
-            <div className="tile badge">{verdict?.badge ?? "…"}</div>
-            <div>
-              <h2>{verdict?.label ?? "scoring…"}</h2>
-              <p>{verdict?.desc ?? "running the AI detector on this draft."}</p>
-            </div>
-          </section>
-          {counts.length > 0 && (
-            <div className="legend">
-              {counts.map(c => (
-                <span key={c.key} className={`dot cat-${c.key}`}>
-                  {label(c.key)} <b>{c.n}</b>
-                </span>
-              ))}
-            </div>
-          )}
-          <Flagged text={source} matches={matches} />
-          {verdict?.foot && <p className="hint">{verdict.foot}</p>}
-          <div className="form-actions">
-            <button type="button" className="btn primary" onClick={startRewrite}>
-              {rewriteLabel}
-            </button>
-            <button type="button" className="btn" onClick={edit}>
-              edit text
-            </button>
-            <button type="button" className="btn" onClick={reset}>
-              start over
-            </button>
-          </div>
+  if (stage === "check") {
+    return (
+      <main className="column wiki-stack">
+        <div aria-live="polite">
+          {error ? <p className="err">{error}</p> : before ? <Verdict reading={before} /> : <p className="note">reading…</p>}
         </div>
-      )}
+        <div className="form-actions">
+          <button type="button" className="btn primary" disabled={!before} onClick={start}>
+            {rewrite ? "see rewrite" : "rewrite"}
+          </button>
+          <button type="button" className="btn" onClick={() => leave("paste")}>
+            edit
+          </button>
+        </div>
+        {before && <Article paras={before.paras} />}
+      </main>
+    );
+  }
 
-      {stage === "clean" && (
-        <div className="wiki-stack">
-          <div className="form-actions">
-            <button type="button" className="btn primary" disabled={!done} onClick={copy}>
-              {copied ? "copied ✓" : "copy"}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                if (!done) stop();
-                setStage("review");
-              }}
-            >
-              ← back
-            </button>
-            <span className={failed ? "err" : "note"} aria-live="polite">
-              {status}
-            </span>
-          </div>
-          <div className="split">
-            <section>
-              <h2 className="shead">
-                source <span>flagged</span>
-              </h2>
-              <Flagged text={source} matches={matches} />
-            </section>
-            <section>
-              <h2 className="shead">neutral</h2>
-              <div className="prose">{rewrite}</div>
-            </section>
-          </div>
-        </div>
-      )}
+  return (
+    <main className="wiki-stack">
+      <div className="column" aria-live="polite">
+        {error ? <p className="err">{error}</p> : rewrite ? <Verdict reading={rewrite.reading} after /> : <p className="note">{status}</p>}
+      </div>
+      <div className="form-actions">
+        {error && !rewrite ? (
+          <button type="button" className="btn primary" onClick={start}>
+            try again
+          </button>
+        ) : (
+          <button type="button" className="btn primary" disabled={!rewrite} onClick={copy}>
+            copy markup
+          </button>
+        )}
+        <button type="button" className="btn" onClick={() => leave("check")}>
+          {rewrite || error ? "back" : "stop"}
+        </button>
+        {rewrite && <ConfirmButton label="start over" ask="lose this rewrite?" onConfirm={reset} />}
+      </div>
+      {rewrite && <CutList cut={rewrite.cut} />}
+      <div className="sides" data-side={side}>
+        <Tabs label="which version" options={SIDES} value={side} onPick={setSide} />
+        <section>
+          <h2 className="shead">rewrite</h2>
+          <Article paras={rewrite?.reading.paras ?? soFar} />
+        </section>
+        <section>
+          <h2 className="shead">original</h2>
+          <Article paras={before?.paras ?? []} />
+        </section>
+      </div>
     </main>
   );
 }

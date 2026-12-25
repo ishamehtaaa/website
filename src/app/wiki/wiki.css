@@ -1,91 +1,62 @@
 .wiki-page {
-  /* one colour per kind of stance phrasing, and per detector verdict */
-  --cat-puffery:   light-dark(#2f55c0, #86a4f7);
-  --cat-editorial: light-dark(#8a4fb8, #c79af0);
-  --cat-slop:      light-dark(#c0506a, #e08ca0);
-  --cat-unsourced: light-dark(#1c8573, #5cc9b0);
-  --cat-drama:     light-dark(#c4622d, #eb9a6b);
-  --cat-voice:     light-dark(#5a7d2a, #9fc266);
-  --tier-high: var(--danger);
-  --tier-mid:  var(--warn);
-  --tier-low:  var(--positive);
-  --tier-none: var(--faint);
+  .wiki-stack { display: grid; gap: var(--space-5); }
+  .wiki-stack > * { min-width: 0; }
 
-  .cat-puffery   { --cat: var(--cat-puffery); }
-  .cat-editorial { --cat: var(--cat-editorial); }
-  .cat-slop      { --cat: var(--cat-slop); }
-  .cat-unsourced { --cat: var(--cat-unsourced); }
-  .cat-drama     { --cat: var(--cat-drama); }
-  .cat-voice     { --cat: var(--cat-voice); }
-
-  .wiki-stack { display: grid; gap: var(--space-4); }
-
-  /* a coloured dot before a category's name */
-  .dot::before {
-    content: "";
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 6px;
-    border-radius: 50%;
-    background: var(--cat);
-    vertical-align: 1px;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
-    color: var(--muted);
-    font-size: var(--text-sm);
-    b { font-weight: 600; margin-left: 2px; }
-  }
-
-  /* ---- the verdict ---- */
   .verdict {
-    --t: var(--tier-none);
-    display: flex;
-    gap: var(--space-4);
-    align-items: flex-start;
-    padding-bottom: var(--space-4);
-    border-bottom: 1px solid var(--line);
-
-    .badge {
-      flex: none;
-      min-width: 64px;
-      --c: var(--t);
-      --deep: 14%;
-      padding: var(--space-2) var(--space-3);
-      color: var(--t);
-      font-size: var(--text-xl);
-      font-weight: 600;
-      text-align: center;
-    }
-    h2 { font-size: var(--text-xl); font-weight: 600; color: var(--t); }
-    p { margin-top: var(--space-1); color: var(--muted); }
+    b { font-weight: 600; color: var(--strong); }
+    .fold { margin-top: var(--space-1); }
   }
-  .tier-high { --t: var(--tier-high); }
-  .tier-mid  { --t: var(--tier-mid); }
-  .tier-low  { --t: var(--tier-low); }
 
-  /* ---- text: the draft with its phrasing marked, and the rewrite ---- */
+  /* what got cut: a name for each kind, then the things themselves */
+  .cut {
+    margin: 0;
+    max-width: var(--column);
+    > div { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+    dt { color: var(--muted); font-size: var(--text-sm); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    @media (min-width: 641px) {
+      > div { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-4); }
+    }
+  }
+
+  /* ---- the article, as you'd read it ---- */
   .prose {
     font-size: var(--text-lg);
-    line-height: 1.7;
-    white-space: pre-wrap;
+    line-height: 1.65;
     overflow-wrap: anywhere;
-
+    > * + * { margin-top: var(--space-4); }
+    h3 { font-size: inherit; font-weight: 600; color: var(--strong); }
+    sup { color: var(--faint); font-size: var(--text-2xs); line-height: 0; }
+    /* a flagged phrase: a pencil line under it */
     mark {
       color: inherit;
-      background: color-mix(in srgb, var(--cat) 18%, transparent);
-      box-shadow: inset 0 -2px 0 var(--cat);
-      border-radius: 2px;
+      background: none;
+      text-decoration: underline;
+      text-decoration-color: var(--muted);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 4px;
     }
+    /* an infobox or an image: left as it is, so just its name */
+    .kept { color: var(--faint); font-size: var(--text-sm); }
+    .kept + .kept { margin-top: 0; }
+    /* reads like AI by itself: a line in the margin */
+    .ai { box-shadow: calc(-1 * var(--space-2)) 0 0 var(--bg), calc(-1 * var(--space-2) - 2px) 0 0 var(--warn); }
   }
 
-  .split {
-    display: grid;
-    gap: var(--space-6);
-    .prose { font-size: var(--text-md); }
-    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+  /* side by side on desktop, one at a time on phones */
+  .sides {
+    @media (max-width: 640px) {
+      .tabs { margin-bottom: var(--space-3); }
+      .shead { display: none; }
+      &[data-side="rewrite"] section:last-of-type,
+      &[data-side="original"] section:first-of-type { display: none; }
+    }
+    @media (min-width: 641px) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-8);
+      .tabs { display: none; }
+      .prose { font-size: var(--text-md); }
+    }
   }
 }

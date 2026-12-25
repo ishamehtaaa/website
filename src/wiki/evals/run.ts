@@ -24,7 +24,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { claudeCaller } from "../claude.ts";
-import { MODEL, runPipeline } from "../pipeline.ts";
+import { compare, plainText } from "../markup.ts";
+import { MODEL, rewriteArticle } from "../pipeline.ts";
 import { CRITIC_SYS, SYS } from "../rules.ts";
 import { stanceHits } from "../stance.ts";
 
@@ -76,7 +77,7 @@ const cacheKey = (input: string) => createHash("sha256").update([MODEL, SYS, CRI
 async function pipelineOutput(input: string) {
   const key = cacheKey(input);
   if (cache[key]) return { ...cache[key], cached: true };
-  const { final, criticRevised } = await runPipeline(input, callClaude);
+  const { final, criticRevised } = await rewriteArticle(input, callClaude);
   cache[key] = { final, criticRevised };
   return { final, criticRevised, cached: false };
 }
@@ -84,11 +85,11 @@ async function pipelineOutput(input: string) {
 // --- assertions ------------------------------------------------------------
 function checkCase(c: Case, out: string) {
   const problems: string[] = [];
-  for (const { key, hits } of stanceHits(out)) {
+  for (const { key, hits } of stanceHits(plainText(out))) {
     problems.push(`stance survived (${key}): ${hits.join(", ")}`);
   }
   const cap = c.maxRatio ?? 0.7;
-  const ratio = out.length / c.input.length;
+  const ratio = plainText(out).length / plainText(c.input).length;
   if (ratio > cap) problems.push(`too long: ${Math.round(ratio * 100)}% of input (cap ${Math.round(cap * 100)}%)`);
   for (const t of c.mustKeep ?? []) {
     if (!out.includes(t)) problems.push(`lost fact: "${t}"`);
@@ -99,6 +100,8 @@ function checkCase(c: Case, out: string) {
       problems.push(`kept ${found.length} ${c.atMostOf.label} (max ${c.atMostOf.max}): ${found.join(", ")}`);
     }
   }
+  const { added } = compare(c.input, out);
+  if (added.length) problems.push(`markup that wasn’t in the input: ${added.join(", ")}`);
   if (/(^|\n)#|\*\*|\n- /.test(out)) problems.push("markdown formatting in output");
   return problems;
 }
@@ -152,7 +155,7 @@ async function detectorScores() {
   const resp = await fetch(`${DETECTOR_URL}/score`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ texts: scored.map(r => r.final) }),
+    body: JSON.stringify({ texts: scored.map(r => plainText(r.final!)) }),
   });
   if (!resp.ok) return false;
   const { scores } = (await resp.json()) as { scores: number[] };

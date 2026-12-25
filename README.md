@@ -155,7 +155,9 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 ## Wiki
 
-`/wiki` (also the root of `wiki.ishamehta.ca`) is just for you: a rewriter for cleaning AI-written or promotional prose out of Wikipedia drafts. Paste a draft and **analyze**. The AI detector scores it, and stance phrasing (promotion, editorializing, stock AI wording and so on) is highlighted. Then **rewrite as neutral**: Claude rewrites it in two passes (a rewrite, then a critic review against the same neutrality test), streamed in beside the flagged source. Every rewrite is paid for with `ANTHROPIC_API_KEY`, which is why only you can use it.
+`/wiki` (also the root of `wiki.ishamehta.ca`) is just for you: it rewrites AI-written or promotional prose on Wikipedia. Paste a section or a whole page from Wikipedia's source editor and **check** it. You get an AI score, a line under each flagged phrase and a line beside each paragraph that reads like AI. Then **rewrite**: Claude rewrites each section in two passes (a rewrite, then a critic review against the same neutrality test), and **copy markup** gives you something to paste straight back. Every rewrite is paid for with `ANTHROPIC_API_KEY`, which is why only you can use it.
+
+Claude never sees the markup (`src/wiki/markup.ts`). Refs go to it as `[1]`, `[2]`, links as plain words, and the server puts the originals back. Headings, infoboxes, tables, images, lists and block quotes aren't sent or changed. The page then lists the names, numbers, refs and links the rewrite left out. The last article and its rewrite are kept in the browser, so a refresh doesn't lose them.
 
 The detector is `wikidetect`, a Python package in `wikidetect/` (its own README covers scoring, sweeps, the corpus and training). It runs as its own service, at `WIKIDETECT_URL`. Locally, run `cd wikidetect && uv run wikidetect serve`. Without it, the page still highlights and rewrites, but gives no verdict.
 
