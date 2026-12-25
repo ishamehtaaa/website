@@ -6,8 +6,8 @@ import { Status, Sun } from "@/components/Sun";
 import { TopBar } from "@/components/TopBar";
 import { cx, plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
-import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
-import { loadFlights, type Fare, type FlexPoint, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
+import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
+import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
 import { weekdaysOf } from "./timeoff";
 import { OpenOnHash } from "./OpenOnHash";
@@ -18,6 +18,7 @@ import "./flights.css";
 // next.config.ts).
 export const metadata: Metadata = { title: { absolute: "flights" }, robots: { index: false, follow: false } };
 
+const PLACES_SHOWN = 4; // a trip's cheapest places, before "N more places"
 const OTHER_SHOWN = 10; // other fares listed before "N more"
 
 export default async function FlightsPage() {
@@ -283,11 +284,16 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
         <WorkDays trip={w} />
         {w.fares.length > 0 && <PriceGrid trip={w} today={today} />}
         {w.missing.length > 0 && (
-          <p className="missing">no prices for {w.missing.map(m => m.dest_name).join(", ")}</p>
+          <p className="missing">no prices for{" "}
+            {w.missing.map((m, i) => (
+              <Fragment key={m.dest}>
+                {i > 0 && ", "}
+                <Place trip={w} code={m.dest} name={m.dest_name} />
+              </Fragment>
+            ))}</p>
         )}
         {surprises.length > 0 && <Surprises fares={surprises} />}
         {w.stays && w.stays.length > 0 && <Stays groups={w.stays} />}
-        <Plans trip={w} />
       </div>
     </details>
   );
@@ -324,32 +330,14 @@ function WorkDays({ trip }: { trip: Trip }) {
   );
 }
 
-// What to do: a link per place to its brief (what's on, a day-by-day plan
-// and things to do), with how far along it is. "guide" has no plan until I open it.
-const PLAN_STATE = { none: "not started", pending: "queued", working: "making…", ready: "", failed: "didn't work" } as const;
-
-function Plans({ trip }: { trip: Trip }) {
-  const places = tripPlaces(trip).map(p => ({ ...p, brief: briefFor(trip, p.code) }));
-  if (!briefsEnabled() && places.every(p => p.brief.status === "none")) return null;
+// A place's name, opening its plan (what's on, a day-by-day and things to do)
+// when it has one or can.
+function Place({ trip, code, name }: { trip: Trip; code: string; name: string }) {
+  if (!briefsEnabled() && briefFor(trip, code).status === "none") return name;
   return (
-    <div className="plans">
-      <div className="label">plans</div>
-      <div className="chips">
-        {places.map(p => (
-          <Link key={p.code} href={`/flights/brief/${encodeURIComponent(trip.id)}/${p.code}`} className="chip">
-            {p.name}
-            {p.brief.status !== "ready" ? (
-              <span className={p.brief.status === "failed" ? "hint failed" : "hint"}>{PLAN_STATE[p.brief.status]}</span>
-            ) : (
-              !p.brief.itinerary && <span className="hint">guide</span>
-            )}
-            <span className="hint" aria-hidden="true">
-              →
-            </span>
-          </Link>
-        ))}
-      </div>
-    </div>
+    <Link href={`/flights/brief/${encodeURIComponent(trip.id)}/${code}`} className="place" title={`plan for ${name}`}>
+      {name}
+    </Link>
   );
 }
 
@@ -370,7 +358,7 @@ function Stays({ groups }: { groups: StayGroup[] }) {
           <span className="st-name">{name}</span>
           {(["hotel", "rental"] as const).map(kind => {
             const g = groups.find(x => x.dest === dest && x.kind === kind);
-            return <StayList key={kind} kind={kind} items={g?.items ?? []} searched={!!g} />;
+            return g && <StayList key={kind} kind={kind} items={g.items} />;
           })}
         </div>
       ))}
@@ -378,9 +366,9 @@ function Stays({ groups }: { groups: StayGroup[] }) {
   );
 }
 
-function StayList({ kind, items, searched }: { kind: "hotel" | "rental"; items: Stay[]; searched: boolean }) {
+function StayList({ kind, items }: { kind: "hotel" | "rental"; items: Stay[] }) {
   const label = kind === "hotel" ? "hotels" : "rentals";
-  if (!items.length) return <span className="st-kind none">{searched ? `no ${label} 4★+` : `${label} not checked yet`}</span>;
+  if (!items.length) return <span className="st-kind none">no {label} 4★+</span>;
   return (
     <details className="fold st-kind">
       <summary>
@@ -426,6 +414,50 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
   const top = w.cheapest?.price_num;
   // full depth at the cheapest, none by 1.7 times that
   const depth = (price: number) => (top ? Math.round(45 * Math.max(0, 1 - (price / top - 1) / 0.7)) : 0);
+  const cheapest = (f: Fare) => Math.min(...(f.flex ?? []).map(p => p.price_num)); // Infinity without any
+  const fares = [...w.fares].sort((a, b) => (cheapest(a) < cheapest(b) ? -1 : 1));
+  const rows = fares.map(f => {
+    const at = new Map((f.flex ?? []).map(p => [p.shift, p]));
+    const best = f.flex?.find(p => p.price_num === cheapest(f));
+    return (
+      <div key={`${f.origin}-${f.dest}`} className="prow">
+        <span className="pdest" title={`${f.origin}–${f.dest}`}>
+          <span className="dn">
+            <Place trip={w} code={f.dest} name={f.dest_name} />
+          </span>
+          {best && (
+            <span className="pbest">
+              {best.is_deal && <Sun at="noon" />}
+              <b>{best.price}</b> {wd(best.depart)} {fmt(best.depart, { day: "numeric" })}
+            </span>
+          )}
+        </span>
+        {shifts.map(s => {
+          const p = at.get(s);
+          const cls = cx(
+            "pc",
+            s === 0 && "zero",
+            p?.is_deal && "deal",
+            p && at.size > 1 && p.price_num === best?.price_num && "low",
+            p && p.price_num === top && "top",
+          );
+          if (!p) return <span key={s} className={cls} aria-hidden="true" />;
+          const why = `${p.usual ? ` · usually ${p.usual}` : ""}${p.is_deal ? " · deal" : ""}`;
+          return (
+            <Out
+              key={s}
+              className={cls}
+              href={p.link}
+              style={{ "--depth": `${depth(p.price_num)}%` } as React.CSSProperties}
+              title={`${f.dest_name} · ${wd(p.depart)} ${md(p.depart)} → ${wd(p.return)} ${md(p.return)} · ${p.price}${why}`}
+            >
+              <Price n={p.price_num} />
+            </Out>
+          );
+        })}
+      </div>
+    );
+  });
   return (
     <div className="pgrid-wrap">
       <div className={cx("pgrid", shifts.length > 11 ? "swipe" : shifts.length > 7 && "wide")} style={{ "--n": shifts.length } as React.CSSProperties}>
@@ -446,47 +478,13 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
             );
           })}
         </div>
-        {w.fares.map(f => {
-          const at = new Map((f.flex ?? []).map(p => [p.shift, p]));
-          const best = (f.flex ?? []).reduce<FlexPoint | null>((a, p) => (a && a.price_num <= p.price_num ? a : p), null);
-          return (
-            <div key={`${f.origin}-${f.dest}`} className="prow">
-              <span className="pdest" title={`${f.origin}–${f.dest}`}>
-                <span className="dn">{f.dest_name}</span>
-                {f.usual && <span className="dc">usually {f.usual}</span>}
-                {best && (
-                  <span className="pbest">
-                    {best.is_deal && <Sun at="noon" />}
-                    <b>{best.price}</b> {wd(best.depart)} {fmt(best.depart, { day: "numeric" })}
-                  </span>
-                )}
-              </span>
-              {shifts.map(s => {
-                const p = at.get(s);
-                const cls = cx(
-                  "pc",
-                  s === 0 && "zero",
-                  p?.is_deal && "deal",
-                  p && at.size > 1 && p.price_num === best?.price_num && "low",
-                  p && p.price_num === top && "top",
-                );
-                if (!p) return <span key={s} className={cls} aria-hidden="true" />;
-                const why = `${p.usual ? ` · usually ${p.usual}` : ""}${p.is_deal ? " · deal" : ""}`;
-                return (
-                  <Out
-                    key={s}
-                    className={cls}
-                    href={p.link}
-                    style={{ "--depth": `${depth(p.price_num)}%` } as React.CSSProperties}
-                    title={`${f.dest_name} · ${wd(p.depart)} ${md(p.depart)} → ${wd(p.return)} ${md(p.return)} · ${p.price}${why}`}
-                  >
-                    <Price n={p.price_num} />
-                  </Out>
-                );
-              })}
-            </div>
-          );
-        })}
+        {rows.slice(0, PLACES_SHOWN)}
+        {rows.length > PLACES_SHOWN && (
+          <details className="fold">
+            <summary>{plural(rows.length - PLACES_SHOWN, "more place")}</summary>
+            {rows.slice(PLACES_SHOWN)}
+          </details>
+        )}
       </div>
     </div>
   );
