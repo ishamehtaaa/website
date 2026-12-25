@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { Out } from "@/components/Out";
-import { Status } from "@/components/Sun";
+import { Status, Sun } from "@/components/Sun";
 import { TopBar } from "@/components/TopBar";
 import { cx, plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces } from "@/server/briefs";
-import { loadFlights, type Fare, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
+import { loadFlights, type Fare, type FlexPoint, type FlightsData, type Health, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { DAY, fmt, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
 import { weekdaysOf } from "./timeoff";
 import { OpenOnHash } from "./OpenOnHash";
@@ -306,23 +306,21 @@ function Surprises({ fares }: { fares: Fare[] }) {
   );
 }
 
-// What the trip takes from work, day by day: "pto Wed 10, Fri 12 · wfh Thu 11
-// · off Mon 15 (Family Day)".
+// What the trip takes from work, a little tile per workday.
 function WorkDays({ trip }: { trip: Trip }) {
   const days = weekdaysOf({ ...trip, return_on: trip.return });
   if (!days.length) return null;
   return (
-    <p className="workline">
-      {(["pto", "wfh", "off"] as const).map(use => {
-        const mine = days.filter(d => d.use === use);
-        if (!mine.length) return null;
-        return (
-          <span key={use}>
-            <b>{use}</b> {mine.map(d => `${wd(d.date)} ${fmt(d.date, { day: "numeric" })}${d.holiday ? ` (${d.holiday})` : ""}`).join(", ")}
+    <ul className="workline">
+      {days.map(d => (
+        <li key={d.date} className={d.use}>
+          <span>
+            {wd(d.date)} {fmt(d.date, { day: "numeric" })}
           </span>
-        );
-      })}
-    </p>
+          <b>{d.holiday || d.use}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -419,12 +417,15 @@ function TripDay({ iso }: { iso: string }) {
 }
 
 // The trip's prices as a grid: one row per place, one column per departure
-// day in the flex range (same number of nights), your own dates outlined.
+// day in the flex range (same number of nights), your own dates outlined. The
+// water gets deeper the closer a price is to the trip's cheapest.
 // Every price opens that exact trip on Google Flights.
 function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
   const shifts = Array.from({ length: w.flex_days * 2 + 1 }, (_, i) => i - w.flex_days);
   const dayOf = (s: number) => isoOf(ms(w.depart) + s * DAY);
   const top = w.cheapest?.price_num;
+  // full depth at the cheapest, none by 1.7 times that
+  const depth = (price: number) => (top ? Math.round(45 * Math.max(0, 1 - (price / top - 1) / 0.7)) : 0);
   return (
     <div className="pgrid-wrap">
       <div className={cx("pgrid", shifts.length > 11 ? "swipe" : shifts.length > 7 && "wide")} style={{ "--n": shifts.length } as React.CSSProperties}>
@@ -447,15 +448,18 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
         </div>
         {w.fares.map(f => {
           const at = new Map((f.flex ?? []).map(p => [p.shift, p]));
-          const low = Math.min(...(f.flex ?? []).map(p => p.price_num));
+          const best = (f.flex ?? []).reduce<FlexPoint | null>((a, p) => (a && a.price_num <= p.price_num ? a : p), null);
           return (
             <div key={`${f.origin}-${f.dest}`} className="prow">
               <span className="pdest" title={`${f.origin}–${f.dest}`}>
                 <span className="dn">{f.dest_name}</span>
                 {f.usual && <span className="dc">usually {f.usual}</span>}
-                <span className="dc">
-                  <Moves f={f} />
-                </span>
+                {best && (
+                  <span className="pbest">
+                    {best.is_deal && <Sun at="noon" />}
+                    <b>{best.price}</b> {wd(best.depart)} {fmt(best.depart, { day: "numeric" })}
+                  </span>
+                )}
               </span>
               {shifts.map(s => {
                 const p = at.get(s);
@@ -463,7 +467,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                   "pc",
                   s === 0 && "zero",
                   p?.is_deal && "deal",
-                  p && at.size > 1 && p.price_num === low && "low",
+                  p && at.size > 1 && p.price_num === best?.price_num && "low",
                   p && p.price_num === top && "top",
                 );
                 if (!p) return <span key={s} className={cls} aria-hidden="true" />;
@@ -473,6 +477,7 @@ function PriceGrid({ trip: w, today }: { trip: Trip; today: string }) {
                     key={s}
                     className={cls}
                     href={p.link}
+                    style={{ "--depth": `${depth(p.price_num)}%` } as React.CSSProperties}
                     title={`${f.dest_name} · ${wd(p.depart)} ${md(p.depart)} → ${wd(p.return)} ${md(p.return)} · ${p.price}${why}`}
                   >
                     <Price n={p.price_num} />
