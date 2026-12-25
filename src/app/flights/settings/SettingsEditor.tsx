@@ -10,15 +10,20 @@ import { addDays, daysBetween, fmt, isoOf, md } from "../days";
 import { marksFor, ptoIn, weekdaysOf, type DayUse, type PtoYear } from "../timeoff";
 import { PlacePicker, placeName } from "./PlacePicker";
 
-// Flights settings, in the shape of the bookshelf: a plain list of trips, each
-// opening in place to a small form with its own save. Places are chips. The
-// booking windows work fine as they are, so they're folded away at the bottom.
+// Flights settings, a tab each for trips, places, pto and booking. Trips are a
+// plain list like the bookshelf, each opening in place to a small form with its
+// own save. Places are a grid of names, each opening its own options.
 // Every save goes straight to the scanner (which starts a fresh scan).
 
 const DAY_USES: DayUse[] = ["pto", "wfh", "off"];
 const HAULS: Haul[] = ["short", "medium", "long"];
 
 const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
+
+const TABS = ["trips", "places", "pto", "booking"] as const;
+
+// "Liberia, Costa Rica" is just Liberia in a list
+const shortName = (name: string) => name.split(",")[0];
 
 // What's open, at most one thing: a new trip at the top, or one trip by its
 // place in travel_windows.
@@ -36,9 +41,10 @@ export function SettingsEditor({
   const [saved, setSaved] = useState(initial);
   const [pto, setPto] = useState(initialPto);
   const [panel, setPanel] = useState<Panel>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("trips");
   const s = saved.settings;
   const places = s.destinations.curated;
-  const nameOf = (code: string) => places.find(p => p.code === code)?.name ?? code;
+  const nameOf = (code: string) => shortName(places.find(p => p.code === code)?.name ?? code);
 
   // Save a whole new settings object: null if the scanner took it, else why not.
   async function commit(next: FlightSettings, done = "saved · scanning soon"): Promise<string | null> {
@@ -113,16 +119,24 @@ export function SettingsEditor({
   return (
     <>
       <TopBar title="settings" parent={{ href: "/flights", label: "flights" }}>
-        <button type="button" className="btn primary add" onClick={startAdd}>
-          + trip
-        </button>
+        {tab === "trips" && (
+          <button type="button" className="btn primary add" onClick={startAdd}>
+            + trip
+          </button>
+        )}
       </TopBar>
 
-      <main className="settings form">
-        <Pto trips={s.travel_windows} years={pto} today={today} onSave={savePto} />
+      <nav className="tabs settabs" aria-label="settings">
+        {TABS.map(t => (
+          <button key={t} type="button" className={t === tab ? "tab active" : "tab"} aria-pressed={t === tab} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </nav>
 
-        <section>
-          <h2 className="shead">trips</h2>
+      {/* every tab stays mounted, so switching keeps what you've typed */}
+      <main className="settings form">
+        <section hidden={tab !== "trips"}>
           {panel?.kind === "new" && (
             <div className="addslot">
               <TripForm
@@ -156,7 +170,7 @@ export function SettingsEditor({
                       {wmd(w.depart)} → {wmd(w.return_on)} · {plural(nights, "night")}
                       {w.flex_days > 0 && ` · ±${plural(w.flex_days, "day")}`} · {w.pto.length} pto
                     </span>
-                    <span className="r-excerpt">{w.destinations.map(nameOf).join(", ") || "no places yet"}</span>
+                    <span className="r-excerpt">{placesLine(w.destinations.map(nameOf))}</span>
                   </button>
                   {open && (
                     <TripForm
@@ -176,26 +190,38 @@ export function SettingsEditor({
           </div>
         </section>
 
-        <Places settings={s} hauls={saved.hauls} commit={commit} />
+        <div hidden={tab !== "places"}>
+          <Places settings={s} hauls={saved.hauls} commit={commit} />
+        </div>
 
-        {s.stays && (
-          <Stays settings={s} stays={s.stays} used={saved.stays_used ?? 0} hasKey={saved.stays_key ?? false} commit={commit} />
-        )}
+        <div hidden={tab !== "pto"}>
+          <Pto trips={s.travel_windows} years={pto} today={today} onSave={savePto} />
+        </div>
 
-        <Rules settings={s} hauls={saved.hauls} currency={saved.currency} commit={commit} />
-
-        <p className="hint">
-          flying from {saved.origin} · prices in {saved.currency}
-        </p>
+        <div className="booking" hidden={tab !== "booking"}>
+          <Rules settings={s} hauls={saved.hauls} currency={saved.currency} commit={commit} />
+          {s.stays && (
+            <Stays settings={s} stays={s.stays} used={saved.stays_used ?? 0} hasKey={saved.stays_key ?? false} commit={commit} />
+          )}
+          <p className="hint">
+            flying from {saved.origin} · prices in {saved.currency}
+          </p>
+        </div>
       </main>
 
-      {!panel && (
+      {tab === "trips" && !panel && (
         <button type="button" className="btn primary addbar" onClick={startAdd}>
           + trip
         </button>
       )}
     </>
   );
+}
+
+// the first few places, and how many more
+function placesLine(names: string[]) {
+  if (!names.length) return "no places yet";
+  return names.length > 5 ? `${names.slice(0, 4).join(", ")} +${names.length - 4}` : names.join(", ");
 }
 
 // "copy from a trip…": adds another trip's places that this one doesn't have
@@ -263,7 +289,6 @@ function Pto({
 
   return (
     <section className="ptoyears">
-      <h2 className="shead">pto</h2>
       {shown.map(year => {
         const row = rowFor(section.draft, year);
         const used = ptoIn(trips, year);
@@ -409,7 +434,7 @@ function TripForm({
         <div className="chips">
           {w.destinations.map(code => (
             <span key={code} className="chip place">
-              {byCode.get(code)?.name ?? code}
+              {shortName(byCode.get(code)?.name ?? code)}
               <button
                 type="button"
                 aria-label={`remove ${byCode.get(code)?.name ?? code}`}
@@ -423,7 +448,13 @@ function TripForm({
             places={all}
             chosen={w.destinations}
             haulOf={p => p.haul ?? hauls[p.code] ?? null}
-            onPick={code => setW({ ...w, destinations: [...w.destinations, code] })}
+            many
+            onPick={code =>
+              setW({
+                ...w,
+                destinations: w.destinations.includes(code) ? w.destinations.filter(c => c !== code) : [...w.destinations, code],
+              })
+            }
             onNew={a => {
               setAdded([...added, { code: a.iata, name: placeName(a) }]);
               setW({ ...w, destinations: [...w.destinations, a.iata] });
@@ -519,7 +550,7 @@ function TripForm({
   );
 }
 
-// ---- places: every place you watch, as chips ----
+// ---- places: every place you watch, by haul ----
 // Trips add their places here on their own. These are also checked on any
 // dates, for "other fares".
 function Places({
@@ -531,17 +562,13 @@ function Places({
   hauls: Record<string, Haul>;
   commit: (next: FlightSettings, done?: string) => Promise<string | null>;
 }) {
-  const [armed, setArmed] = useState<string | null>(null);
   const places = s.destinations.curated;
   const tripsWith = (code: string) => s.travel_windows.filter(w => w.destinations.includes(code));
 
   async function remove(code: string) {
-    const using = tripsWith(code);
-    const only = using.find(w => w.destinations.length === 1);
-    if (only) return flash(`it's the only place on “${only.name}”: change the trip first`);
-    if (using.length && armed !== code) return setArmed(code);
-    setArmed(null);
-    const err = await commit(
+    const only = tripsWith(code).find(w => w.destinations.length === 1);
+    if (only) return `it's the only place on “${only.name}”. change the trip first`;
+    return commit(
       {
         ...s,
         destinations: { curated: places.filter(p => p.code !== code) },
@@ -549,7 +576,6 @@ function Places({
       },
       "removed",
     );
-    if (err) flash(err);
   }
 
   async function add(a: Airport) {
@@ -562,140 +588,132 @@ function Places({
   const haulOf = (p: Destination): Haul => p.haul ?? hauls[p.code] ?? "medium";
 
   return (
-    <section>
-      <h2 className="shead">places</h2>
-      <div className="hauls">
-        {HAULS.map(h => {
-          const here = places.filter(p => haulOf(p) === h);
-          return (
-            <div key={h} className="haulrow">
-              <span className="hl">{h}</span>
-              <div className="chips">
-                {here.map(p => {
-                  const n = tripsWith(p.code).length;
-                  const isArmed = armed === p.code;
-                  return (
-                    <span key={p.code} className={isArmed ? "chip place armed" : "chip place"}>
-                      {isArmed ? (
-                        `remove from ${plural(n, "trip")} too?`
-                      ) : (
-                        <HaulPicker
-                          place={p}
-                          haul={h}
-                          trips={n}
-                          onPick={haul =>
-                            commit(
-                              { ...s, destinations: { curated: places.map(x => (x.code === p.code ? { ...x, haul } : x)) } },
-                              haul ? `${p.name} is ${haul} haul now` : `${p.name} goes by distance now`,
-                            )
-                          }
-                        />
-                      )}
-                      <button type="button" aria-label={`remove ${p.name}`} onClick={() => remove(p.code)}>
-                        {isArmed ? "✓" : "×"}
-                      </button>
-                    </span>
-                  );
-                })}
-                {!here.length && <span className="hint">none</span>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="chips">
-        <PlacePicker
-          places={[]}
-          known={places.map(p => p.code)}
-          chosen={[]}
-          haulOf={() => null}
-          onPick={() => {}}
-          onNew={add}
-        />
-      </div>
+    <section className="places">
+      <PlacePicker
+        label="+ place"
+        places={[]}
+        known={places.map(p => p.code)}
+        chosen={[]}
+        haulOf={() => null}
+        onPick={() => {}}
+        onNew={add}
+      />
+      {HAULS.map(h => {
+        const here = places.filter(p => haulOf(p) === h).sort((a, b) => a.name.localeCompare(b.name));
+        if (!here.length) return null;
+        return (
+          <div key={h}>
+            <h2 className="shead">
+              {h} haul <span>{here.length}</span>
+            </h2>
+            <ul className="pgrid">
+              {here.map(p => (
+                <li key={p.code}>
+                  <PlaceOptions
+                    place={p}
+                    haul={h}
+                    trips={tripsWith(p.code).length}
+                    onPick={haul =>
+                      commit(
+                        { ...s, destinations: { curated: places.map(x => (x.code === p.code ? { ...x, haul } : x)) } },
+                        haul ? `${p.name} is ${haul} haul now` : `${p.name} is back to automatic`,
+                      )
+                    }
+                    onRemove={() => remove(p.code)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </section>
   );
 }
 
-// A place chip's name: tap it for short / medium / long. A popover, so a
-// bottom sheet on phones and pinned under the chip on desktop, like "+ add".
-// Picking saves straight away.
-function HaulPicker({
+// A place's name: tap it to change its haul or remove it. A popover, so a
+// bottom sheet on phones and pinned under the name on desktop, like the place
+// picker. Picking a haul saves straight away.
+function PlaceOptions({
   place: p,
   haul,
   trips,
   onPick,
+  onRemove,
 }: {
   place: Destination;
   haul: Haul;
   trips: number;
   onPick: (h: Haul | null) => Promise<string | null>;
+  onRemove: () => Promise<string | null>;
 }) {
   const pop = useRef<HTMLDivElement>(null);
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const anchor = `--haul${id.replace(/[^\w-]/g, "")}`;
+  const [armed, setArmed] = useState(false);
+  const anchor = `--place${id.replace(/[^\w-]/g, "")}`;
 
-  async function pick(h: Haul | null) {
-    // already so: nothing to save (tapping the highlighted one just closes)
-    if (h === (p.haul ?? null) || (h === haul && !p.haul)) return pop.current?.hidePopover();
+  async function run(save: () => Promise<string | null>) {
     setBusy(true);
     setError(null);
-    const err = await onPick(h);
+    const err = await save();
     setBusy(false);
+    setArmed(false);
     if (err) setError(err);
     else pop.current?.hidePopover();
   }
 
   return (
     <>
-      <button
-        type="button"
-        className="dname"
-        popoverTarget={id}
-        aria-label={`${p.name}: ${haul} haul${p.haul ? "" : " by distance"}. change`}
-        title={`${p.code} · ${haul} haul${p.haul ? " (your pick)" : " by distance"} · tap to change`}
-        style={{ anchorName: anchor } as React.CSSProperties}
-      >
+      <button type="button" className="pname" popoverTarget={id} style={{ anchorName: anchor } as React.CSSProperties}>
         {p.name}
       </button>
       <div
         id={id}
         ref={pop}
         popover="auto"
-        className="pop haulpop"
+        className="pop placepop"
         style={{ "--a": anchor } as React.CSSProperties}
-        onToggle={e => e.newState === "closed" && setError(null)}
+        onToggle={e => {
+          if (e.newState !== "closed") return;
+          setError(null);
+          setArmed(false);
+        }}
       >
         <p className="hp-head">
-          <b>{p.name}</b> <i>{p.code}</i>
-          {trips > 0 && <span> · on {plural(trips, "trip")}</span>}
+          <b>{p.name}</b> {p.code}
+          {trips > 0 && ` · on ${plural(trips, "trip")}`}
         </p>
-        <div className="switch" role="group" aria-label={`${p.name} is a`}>
+        <div className="switch" role="group" aria-label={`haul for ${p.name}`}>
           {HAULS.map(h => (
             <button
               key={h}
               type="button"
               aria-pressed={h === haul}
               disabled={busy}
-              onClick={() => pick(h)}
+              onClick={() => (h === haul ? pop.current?.hidePopover() : run(() => onPick(h)))}
             >
               {h}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={!p.haul}
-          disabled={busy}
-          onClick={() => pick(null)}
-        >
-          {p.haul ? "go back to by distance" : `${haul}, by distance from home`}
-        </button>
-        {busy && <p className="hint">saving…</p>}
         {error && <p className="err">{error}</p>}
+        <div className="form-actions">
+          {p.haul && (
+            <button type="button" className="btn" disabled={busy} onClick={() => run(() => onPick(null))}>
+              set haul by distance
+            </button>
+          )}
+          <button
+            type="button"
+            className={armed ? "btn armed del" : "btn del"}
+            disabled={busy}
+            onClick={() => (armed ? run(onRemove) : setArmed(true))}
+          >
+            {!armed ? "remove" : trips ? `remove from ${plural(trips, "trip")} too?` : "remove?"}
+          </button>
+        </div>
       </div>
     </>
   );
@@ -726,11 +744,8 @@ function Rules({
   const setD = (d: Partial<FlightSettings["dashboard"]>) => setR({ ...r, ...d });
 
   return (
-    <details className="fold rules">
-      <summary className="shead">
-        when to book
-        <span>a deal is 20% under what Google says it usually costs</span>
-      </summary>
+    <section className="rules">
+      <h2 className="shead">when to book</h2>
 
       <div className="rtable">
         {HAULS.map(h => {
@@ -772,7 +787,7 @@ function Rules({
       </details>
 
       <SectionSave section={section} label="save" />
-    </details>
+    </section>
   );
 }
 
@@ -795,17 +810,10 @@ function Stays({
   const set = (x: Partial<StaySettings>) => section.setDraft({ ...r, ...x });
 
   return (
-    <details className="fold rules">
-      <summary className="shead">
-        stays
-        <span>
-          {!stays.enabled
-            ? "off"
-            : !hasKey
-              ? "add SERPAPI_KEY to the scanner's .env to turn these on"
-              : `hotels and rentals for ${plural(stays.guests, "guest")} · ${used} of ${stays.monthly_searches} searches this month`}
-        </span>
-      </summary>
+    <section className="rules">
+      <h2 className="shead">
+        stays <span>{hasKey ? `${used} of ${stays.monthly_searches} searches this month` : "needs SERPAPI_KEY in the scanner's .env"}</span>
+      </h2>
 
       <div className="rtable">
         <label className="check">
@@ -830,7 +838,7 @@ function Stays({
       </div>
 
       <SectionSave section={section} label="save stays" />
-    </details>
+    </section>
   );
 }
 

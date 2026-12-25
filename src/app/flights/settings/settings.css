@@ -1,13 +1,13 @@
-/* flights settings: in the shape of the bookshelf. A plain list of trips, each
-   opening in place to a small form with its own save; places as chips; the
-   deal rules folded away. Lives inside .flights-page. Fields, buttons, chips,
-   folds and the list itself are the shared ones in globals.css. */
+/* flights settings: a tab each for trips, places, pto and booking. Trips open
+   in place to a small form with its own save; places are a grid of names.
+   Lives inside .flights-page. Fields, buttons, chips, tabs and the list itself
+   are the shared ones in globals.css. */
 
 .flights-page {
+  /* the first tab's words, not its padding, line up with the page edge */
+  .settabs { margin: 0 0 var(--space-4) calc(-1 * var(--space-3)); }
+  .booking { display: flex; flex-direction: column; gap: var(--space-12); }
   .settings {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-12);
     /* room under the last line for the phone's add button */
     @media (max-width: 640px) { padding-bottom: 72px; }
   }
@@ -50,6 +50,7 @@
     border-top: 1px solid var(--line);
     @media (min-width: 641px) { grid-template-columns: 56px 180px 90px 210px 1fr; }
   }
+  .ptoyear:first-child { border-top: 0; padding-top: 0; }
   .ptoyear .py { color: var(--strong); font-weight: 600; }
   .ptoyear .num { width: 72px; }
   .ptoyear .pleft {
@@ -62,25 +63,22 @@
   .ptoyear .rline { @media (max-width: 640px) { grid-column: 1 / -1; } }
   .ptoyear .pleft.over { color: var(--danger); }
 
-  /* ---- places, on a trip and in the places list: chips with an × ---- */
+  /* ---- places on a trip: chips with an × ---- */
   .place { padding-block: 4px; padding-right: var(--space-1); color: var(--fg); cursor: default; @media (min-width: 641px) { padding-block: 1px; } }
-  .place.armed { color: var(--danger); border-color: var(--danger); }
   .place > button {
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-pill);
     background: none;
-    color: inherit;
+    color: var(--faint);
     font: inherit;
+    font-size: var(--text-md);
+    line-height: 1;
     cursor: pointer;
-  }
-  .place > button:not(.dname) { width: 28px; height: 28px; font-size: var(--text-md); line-height: 1; @media (min-width: 641px) { width: 24px; height: 24px; } }
-  .place:not(.armed) > button:not(.dname) { color: var(--faint); }
-  /* the name opens .haulpop; the whole left of the chip is its tap area */
-  .place > .dname { padding: 6px var(--space-3); margin: -2px calc(-1 * var(--space-2)) -2px calc(-1 * var(--space-3)); }
-  @media (hover: hover) {
-    .place > button:hover { background: var(--hover); }
-    .place > button:not(.dname):hover { color: var(--danger); }
+    @media (min-width: 641px) { width: 24px; height: 24px; }
+    @media (hover: hover) { &:hover { color: var(--danger); background: var(--hover); } }
   }
   .picker > .chip { anchor-name: var(--a); }
   /* "copy from a trip…": a plain select dressed as a chip */
@@ -164,6 +162,9 @@
     font-size: var(--text-sm);
     cursor: pointer;
   }
+  .psearch { display: flex; gap: var(--space-2); }
+  .psearch input { flex: 1; min-width: 0; }
+  .plist .tick { flex: none; width: 1em; color: var(--accent); }
   .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
   /* an airport's size next to the others found: the main one stands out */
   .plist .tag { font-weight: 400; }
@@ -174,27 +175,40 @@
   }
   .plist .hint { padding: var(--space-2); }
 
-  /* ---- places by haul: a row each for short, medium and long. A place's
-     name is a button that opens .haulpop to move it. ---- */
-  .hauls { margin-bottom: var(--space-3); }
-  .haulrow {
+  /* ---- the places tab: names in columns, by haul. A name opens .placepop. ---- */
+  .places { display: flex; flex-direction: column; gap: var(--space-6); }
+  .pgrid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
-    @media (min-width: 641px) { grid-template-columns: 80px 1fr; align-items: baseline; }
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-5);
+    border-top: 1px solid var(--line);
+    @media (min-width: 641px) { grid-template-columns: repeat(4, 1fr); }
   }
-  .hl { font-weight: 500; color: var(--fg); font-size: var(--text-sm); }
-  .haulpop { gap: var(--space-3); }
-  .haulpop .hp-head { font-size: var(--text-sm); color: var(--muted); }
-  .haulpop .hp-head b { color: var(--fg); font-weight: 600; }
-  .haulpop .hp-head i { font-style: normal; font-size: var(--text-xs); color: var(--faint); }
-  .haulpop > .chip { justify-content: center; }
+  .pname {
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2) 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (min-width: 641px) { min-height: 34px; }
+    @media (hover: hover) { &:hover { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; } }
+  }
+  .placepop { gap: var(--space-3); }
+  .placepop .hp-head { font-size: var(--text-sm); color: var(--muted); }
+  .placepop .hp-head b { color: var(--fg); font-weight: 600; }
 
-  /* ---- deal rules: folded, each line reads as a sentence ---- */
-  /* on a phone the line about it drops under the name */
-  .rules > summary { flex-wrap: wrap; }
-  .rules[open] > summary { margin-bottom: var(--space-2); }
+  /* ---- booking: each line reads as a sentence ---- */
+  .rules > .shead { flex-wrap: wrap; margin-bottom: var(--space-2); }
   .rtable { display: flex; flex-direction: column; gap: var(--space-4); }
   .rrow {
     display: grid;

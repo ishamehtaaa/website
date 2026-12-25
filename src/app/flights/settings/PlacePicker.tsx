@@ -38,8 +38,11 @@ const SIZE_LABEL = { main: "main airport", big: "big", small: "small" } as const
 
 // "+ add": your places first (by name), then any airport. `known` is every
 // code you already have, so an airport is only "new" if it isn't one of them
-// (else picking it would add it twice).
+// (else picking it would add it twice). With `many` it stays open while you
+// tick places on and off, until "done"; without, one pick closes it.
 export function PlacePicker({
+  label = "+ add",
+  many,
   places,
   known = places.map(p => p.code),
   chosen,
@@ -47,6 +50,8 @@ export function PlacePicker({
   onPick,
   onNew,
 }: {
+  label?: string;
+  many?: boolean;
   places: Destination[];
   known?: string[];
   chosen: string[];
@@ -62,11 +67,11 @@ export function PlacePicker({
 
   const needle = q.trim().toLowerCase();
   const mine = places
-    .filter(p => !chosen.includes(p.code))
     .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name));
   const others = results.filter(a => !known.includes(a.iata));
   const done = () => pop.current?.hidePopover();
+  const picked = () => (many ? setQ("") : done());
   const unlift = useRef<(() => void) | null>(null);
   useEffect(() => () => unlift.current?.(), []);
 
@@ -89,7 +94,7 @@ export function PlacePicker({
           input.current?.focus({ preventScroll: true });
         }}
       >
-        + add
+        {label}
       </button>
       <div
         id={id}
@@ -104,16 +109,24 @@ export function PlacePicker({
           } else setQ("");
         }}
       >
-        <input ref={input} type="search" placeholder="city, country or airport code" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="psearch">
+          <input ref={input} type="search" placeholder="city, country or airport code" value={q} onChange={e => setQ(e.target.value)} />
+          {many && (
+            <button type="button" className="btn" onClick={done}>
+              done
+            </button>
+          )}
+        </div>
         <div className="plist">
           {mine.map(p => (
-            <button key={p.code} type="button" onClick={() => { onPick(p.code); done(); }}>
+            <button key={p.code} type="button" aria-pressed={chosen.includes(p.code)} onClick={() => { onPick(p.code); picked(); }}>
+              <b className="tick" aria-hidden="true">{chosen.includes(p.code) ? "✓" : ""}</b>
               {p.name} <i>{p.code}</i>
               <span>{haulOf(p) ?? ""}</span>
             </button>
           ))}
           {others.map(a => (
-            <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); done(); }}>
+            <button key={a.iata} type="button" className="new" onClick={() => { onNew(a); picked(); }}>
               {placeName(a)} <i>{a.iata}</i>
               {a.size && <b className={`tag ${a.size}`}>{SIZE_LABEL[a.size]}</b>}
               <span>{[a.city !== placeName(a) && a.city, a.region, a.country].filter(Boolean).join(", ")}</span>
