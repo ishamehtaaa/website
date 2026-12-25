@@ -2,8 +2,8 @@ import type { Haul } from "@/server/flights";
 
 // How far a place is, as a boat that would get you there: a wooden rowboat for
 // short haul, a sailboat for medium, a cruise ship for long. All three sit on
-// the same foam line. Always next to the word, so it's hidden from screen readers. Colours
-// live in settings.css (.haul).
+// the same foam line, and sail past on the home page (Shore.tsx). Always next to
+// the word, so it's hidden from screen readers.
 export function HaulIcon({ haul }: { haul: Haul }) {
   return (
     <svg className="haul" viewBox="0 0 24 20" aria-hidden="true">

@@ -333,9 +333,9 @@
     padding: 10px 0;
     border-top: 1px solid var(--line);
     @media (min-width: 641px) {
-      grid-template-columns: minmax(140px, 1fr) 190px 76px 150px 24px;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 60px 136px 20px;
       grid-template-areas: "dest dates dp sigs go";
-      gap: var(--space-4);
+      gap: var(--space-3);
       padding: var(--space-2) 0;
     }
   }
@@ -345,8 +345,5 @@
 
   /* ---- surprises: cheap places not on the trip's list, as rows like other fares ---- */
   .tsur { color: var(--positive); }
-  .srow {
-    @media (min-width: 641px) { grid-template-columns: minmax(110px, 1fr) 150px 70px 170px 20px; gap: var(--space-3); }
-  }
   .orow .was { color: var(--muted); }
 }

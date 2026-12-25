@@ -24,8 +24,7 @@
   .p-bases, .p-book { font-size: var(--text-sm); color: var(--muted); display: flex; gap: var(--space-2); align-items: baseline; }
   .p-bases b, .p-book b { color: var(--fg); font-weight: 600; }
   .p-book ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
-  .days { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .days > li { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .days > li { padding: var(--space-3) 0; }
   .d-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
   .d-date { flex: none; width: 52px; color: var(--faint); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
   .d-title { color: var(--fg); font-weight: 600; }

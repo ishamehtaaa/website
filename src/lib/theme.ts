@@ -6,7 +6,7 @@ import { SITE } from "@/lib/site";
 // utils. share it) and shows as data-theme on <html>, which sets color-scheme
 // (globals.css). THEME_SCRIPT applies it from the <head> before the first
 // paint; the picker in the menu changes it.
-export type Theme = "auto" | "light" | "dark";
+type Theme = "auto" | "light" | "dark";
 export const THEMES: Theme[] = ["auto", "light", "dark"];
 
 // the browser bar's colour, the same as --bg

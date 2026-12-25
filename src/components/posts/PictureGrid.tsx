@@ -1,3 +1,5 @@
+import { Out } from "@/components/Out";
+
 export const pictureUrl = (id: number) => `/api/pictures/${id}`;
 
 // A post's or an update's pictures: one shows whole, several make a grid of
@@ -8,9 +10,9 @@ export function PictureGrid({ ids }: { ids: number[] }) {
   return (
     <div className="picture-grid">
       {ids.map((id, i) => (
-        <a key={id} href={pictureUrl(id)} target="_blank" rel="noopener" aria-label={`open picture ${i + 1} of ${ids.length}`}>
+        <Out key={id} href={pictureUrl(id)} aria-label={`open picture ${i + 1} of ${ids.length}`}>
           <img src={pictureUrl(id)} alt="" loading="lazy" />
-        </a>
+        </Out>
       ))}
     </div>
   );

@@ -50,16 +50,8 @@ export function SettleDialog({
   const [picked, setPaidWith] = useState<number | null>(() => (transfers[0]?.score ? transfers[0].tx.id : null));
   // unticking can flip the direction: a pick that's no longer listed is dropped
   const paidWith = transfers.some(({ tx }) => tx.id === picked) ? picked : null;
-  const [busy, setBusy] = useState(false);
 
   const sent = paidWith === null ? null : Math.abs(byId.get(paidWith)!.amount);
-
-  async function submit() {
-    if (busy || !ticked.size) return;
-    setBusy(true);
-    await onSettle([...ticked], paidWith);
-    setBusy(false);
-  }
 
   const toggle = (id: number) =>
     setTicked(t => {
@@ -71,18 +63,10 @@ export function SettleDialog({
   return (
     <Modal
       title={toThem ? `you paid ${friend.name} back` : `${friend.name} paid you back`}
-      onSubmit={submit}
+      okLabel={`settle ${formatMoney(Math.abs(total))}`}
+      okDisabled={!ticked.size}
+      onSubmit={() => onSettle([...ticked], paidWith)}
       onCancel={onCancel}
-      actions={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={busy || !ticked.size}>
-            {busy ? "settling…" : `settle ${formatMoney(Math.abs(total))}`}
-          </button>
-        </>
-      }
     >
       <div className="mn-form">
         <Field label="with">

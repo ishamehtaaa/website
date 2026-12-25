@@ -15,6 +15,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   viewportFit: "cover",
+  // a scrapbook board wider than the phone scrolls, and doesn't zoom out and
+  // take the top bar with it
+  minimumScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
     { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },

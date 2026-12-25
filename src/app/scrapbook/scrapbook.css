@@ -35,50 +35,14 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
   .bar .title { @media (min-width: 641px) { flex: none; max-width: 100%; margin-right: var(--space-3); } }
   .bar .boards {
     @media (max-width: 640px) { order: 1; flex-basis: 100%; }
-    @media (min-width: 641px) { min-height: var(--bar-h); }
+    @media (min-width: 641px) { min-height: var(--bar-h); margin-left: 0; }
   }
-  /* the "board ⋯" menu: a popover, so it sits in the top layer. Pinned under
-     its button where anchor positioning works, centred where it doesn't. */
-  .owner-controls { anchor-name: --board-menu; }
-  .menu-list {
-    min-width: 180px;
-    flex-direction: column;
-    padding: var(--space-1);
-    color: var(--fg);
-    background: var(--surface);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 12px 32px var(--shadow);
+  /* the "board ⋯" menu (.pop) */
+  .board-menu {
+    @media (min-width: 641px) { width: 200px; padding: var(--space-1); }
+    .danger { color: var(--danger); }
+    hr { width: 100%; border: none; border-top: 1px solid var(--line); margin: var(--space-1) 0; }
   }
-  .menu-list:popover-open { display: flex; animation: pop 0.12s ease-out; }
-  @supports (anchor-name: --a) {
-    .menu-list {
-      position-anchor: --board-menu;
-      inset: auto;
-      top: anchor(bottom);
-      left: anchor(left);
-      margin: 6px 0 0;
-      position-try-fallbacks: flip-inline;
-    }
-  }
-  .menu-list button {
-    font: inherit;
-    font-size: var(--text-sm);
-    text-align: left;
-    cursor: pointer;
-    color: var(--fg);
-    background: none;
-    border: none;
-    border-radius: var(--radius-md);
-    padding: 10px var(--space-3);
-    @media (min-width: 641px) { padding: 7px 10px; }
-  }
-  .menu-list button:active { transform: none; background: var(--hover); }
-  @media (hover: hover) {
-    .menu-list button:hover { background: var(--hover); }
-  }
-  .menu-list .danger { color: var(--danger); }
-  .menu-list hr { border: none; border-top: 1px solid var(--line); margin: var(--space-1) 0; }
 
   /* phone: the add buttons sit in a bar along the bottom, in thumb reach.
      desktop: back inline in the toolbar. */

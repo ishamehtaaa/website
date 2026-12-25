@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
 import type { Interest } from "@/server/briefs";
@@ -35,7 +36,6 @@ export function BriefControls({
   const router = useRouter();
   const [on, setOn] = useState(interests);
   const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(false);
 
   useEffect(() => setOn(interests), [interests]);
 
@@ -69,8 +69,6 @@ export function BriefControls({
   }
 
   async function redo() {
-    if (!armed) return setArmed(true);
-    setArmed(false);
     setBusy(true);
     try {
       await api(`/api/flights/briefs/${code}/redo`, { method: "POST" });
@@ -99,9 +97,7 @@ export function BriefControls({
         ))}
       </div>
       {owner && (
-        <button type="button" className={armed ? "btn armed" : "btn"} disabled={busy || making} onClick={redo}>
-          {armed ? "start over? uses new searches" : "start over"}
-        </button>
+        <ConfirmButton label="start over" ask="start over? uses new searches" disabled={busy || making} onConfirm={redo} />
       )}
     </div>
   );

@@ -34,7 +34,6 @@ export function UploadDialog({
   const [mapping, setMapping] = useState<CsvMapping | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   async function load(file: File | undefined) {
     if (!file) return;
@@ -51,31 +50,17 @@ export function UploadDialog({
 
   const table = loaded?.table ?? null;
   const result = useMemo(() => (table && mapping ? csvRows(table, mapping) : null), [table, mapping]);
-  const spent = result?.rows.reduce((n, r) => n + Math.max(0, r.amount), 0) ?? 0;
-  const came = result?.rows.reduce((n, r) => n + Math.max(0, -r.amount), 0) ?? 0;
-
-  async function submit() {
-    if (!result?.rows.length || busy) return;
-    setBusy(true);
-    await onImport(name.trim() || baseName(loaded!.file), result.rows);
-    setBusy(false);
-  }
+  const rows = result?.rows ?? [];
+  const spent = rows.reduce((n, r) => n + Math.max(0, r.amount), 0);
+  const came = rows.reduce((n, r) => n + Math.max(0, -r.amount), 0);
 
   return (
     <Modal
       title="add a statement"
-      onSubmit={submit}
+      okLabel={rows.length ? `add ${rows.length}` : "add"}
+      okDisabled={!rows.length}
+      onSubmit={() => onImport(name.trim() || baseName(loaded!.file), rows)}
       onCancel={onCancel}
-      actions={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={!result?.rows.length || busy}>
-            {busy ? "adding…" : result?.rows.length ? `add ${result.rows.length}` : "add"}
-          </button>
-        </>
-      }
     >
       <div className="mn-form">
         <FileDrop className="mn-drop" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onFile={load}>
@@ -89,13 +74,13 @@ export function UploadDialog({
         {result && (
           <>
             <p className="note">
-              {result.rows.length} transactions
+              {rows.length} transactions
               {result.skipped > 0 && ` · ${result.skipped} rows skipped`} · spent {formatMoney(spent)} · in {formatMoney(came)}
             </p>
-            {result.rows.length > 0 && (
+            {rows.length > 0 && (
               <table className="mn-preview">
                 <tbody>
-                  {result.rows.slice(0, PREVIEW).map((r, i) => (
+                  {rows.slice(0, PREVIEW).map((r, i) => (
                     <tr key={i}>
                       <td>{r.date}</td>
                       <td>{r.description}</td>

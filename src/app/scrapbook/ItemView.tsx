@@ -1,6 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import { useDrag, useGesture } from "@use-gesture/react";
+import { Out } from "@/components/Out";
+import { cx } from "@/lib/text";
 import { MAX_SCALE, MIN_SCALE, type Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 
@@ -150,7 +152,7 @@ export function ItemView({
     { enabled: editable },
   );
 
-  const className = ["item", item.type, selected && "selected", dragging && "dragging"].filter(Boolean).join(" ");
+  const className = cx("item", item.type, selected && "selected", dragging && "dragging");
 
   return (
     <div
@@ -202,9 +204,7 @@ function ItemBody({ item, onImageLoad }: { item: Item; onImageLoad: () => void }
       <>
         {item.caption && <div className="cap">{item.caption}</div>}
         {isHttpUrl(item.content) ? (
-          <a href={item.content} target="_blank" rel="noopener noreferrer">
-            {item.content}
-          </a>
+          <Out href={item.content}>{item.content}</Out>
         ) : (
           <span>{item.content}</span>
         )}

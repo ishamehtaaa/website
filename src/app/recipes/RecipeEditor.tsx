@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useSave } from "@/lib/hooks";
 import { recipeTimeFields, type RecipeDraft, type RecipeDraftRow } from "@/lib/recipe-draft";
 import type { getRecipe } from "@/server/recipes";
 import { formatAmount, inferServings, recipeUnits } from "../../../scripts/recipe-measurements.mjs";
@@ -55,8 +56,7 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
     .map(toRow) : draft?.lines.map((line, id) => ({ ...line, id })) ?? []);
   const nextId = useRef(Math.max(-1, ...rows.map(row => row.id)) + 1);
   const requestId = useRef<string | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { busy: saving, error, save } = useSave();
   const recipePath = recipe ? `/recipes/${recipe.id}` : "/recipes";
   const showDetails = !recipe || recipe.id.startsWith("paste-");
 
@@ -90,12 +90,9 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`#recipe-row-${rowId} input, #recipe-row-${rowId} textarea`)?.focus());
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
-    setError("");
-    setSaving(true);
-    try {
+    save("couldn’t save the recipe.", async () => {
       const body = {
         title, servings, lines: rows,
         ...(showDetails && { sourceUrl, details: { author, notes, ...times } }),
@@ -109,14 +106,11 @@ export function RecipeEditor({ recipe, draft, ingredientNames }: EditorProps) {
         router.replace(`/recipes/${id}`);
       }
       router.refresh();
-    } catch (err) {
-      setSaving(false);
-      setError(errorMessage(err, "couldn’t save the recipe."));
-    }
+    });
   }
 
   return (
-    <form onSubmit={save} className="form">
+    <form onSubmit={submit} className="form">
       <fieldset disabled={saving} className="recipe-fields">
         <div className="recipe-edit-summary">
           <label>

@@ -3,9 +3,6 @@
    ones in globals.css. */
 
 .posts-page {
-  /* room under the last entry for the phone's write button */
-  main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
-
   /* when it went up, and how a project is going */
   .post-meta { color: var(--muted); font-size: var(--text-sm); }
   .post-meta .textlink { margin-left: var(--space-2); }
@@ -117,9 +114,6 @@
   .picture-field { display: grid; gap: var(--space-2); }
   .picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
   .picture-edit {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: var(--space-2);
@@ -160,9 +154,6 @@
     .shead { padding-bottom: 0; }
   }
   .update-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: grid;
     gap: var(--space-8);
 

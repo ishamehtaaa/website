@@ -342,7 +342,7 @@ export function Scrapbook({
         {tabs && (
           <nav className="boards tabs" aria-label="boards">
             {boards.map(b => (
-              <a key={b.slug} href={boardHref(b)} className={b.slug === board.slug ? "tab active" : "tab"} aria-current={b.slug === board.slug ? "page" : undefined}>
+              <a key={b.slug} href={boardHref(b)} className="tab" aria-current={b.slug === board.slug ? "page" : undefined}>
                 {b.isDefault ? "main" : b.title}
                 {b.visibility === "private" && " 🔒"}
                 {b.visibility === "friends" && " 👥"}

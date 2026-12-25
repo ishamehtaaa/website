@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flash } from "@/components/Flash";
+import { copyText } from "@/components/ShareLink";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
@@ -198,7 +200,7 @@ export function Wiki() {
   }
 
   async function copy() {
-    await navigator.clipboard?.writeText(rewrite).catch(() => {});
+    if (!(await copyText(rewrite))) return flash("couldn't copy that");
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   }

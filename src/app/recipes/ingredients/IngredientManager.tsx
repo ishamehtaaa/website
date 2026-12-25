@@ -2,37 +2,30 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useSave } from "@/lib/hooks";
 
 export function IngredientManager({ names }: { names: string[] }) {
   const router = useRouter();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const { busy, error, save } = useSave();
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
     setMessage("");
-    try {
+    save("couldn’t update the ingredient name.", async () => {
       const result = await api<{ name: string }>("/api/recipes/ingredients", { body: { from, to } });
       setMessage(`“${from}” now filters under “${result.name}”.`);
       setFrom("");
       setTo("");
       router.refresh();
-    } catch (err) {
-      setError(errorMessage(err, "couldn’t update the ingredient name."));
-    } finally {
-      setBusy(false);
-    }
+    }, { stays: true });
   }
 
   return (
-    <form onSubmit={save} className="form">
+    <form onSubmit={submit} className="form">
       <fieldset disabled={busy} className="recipe-fields">
         <p className="note">renames it in every recipe. pick an existing name to merge the two.</p>
         <label>

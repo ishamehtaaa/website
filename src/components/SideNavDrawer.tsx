@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { readTheme, reapplyTheme, setTheme, subscribeTheme, THEMES } from "@/lib/theme";
 import type { Viewer } from "@/server/auth";
 import { flash } from "./Flash";
+import { Tabs } from "./Tabs";
 
 // key doubles as the label
 export type NavLink = { key: string; path: string; href: string };
@@ -66,22 +67,10 @@ export function SideNavDrawer({ main, more, who, sub }: { main: NavLink[]; more:
 // auto / light / dark. The server can't see the cookie's choice, so it (and
 // hydration) render "auto"; the menu is closed then, so nothing flickers.
 function ThemePicker() {
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "auto");
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "auto" as const);
   useLayoutEffect(reapplyTheme, []);
   return (
-    <div className="tabs sidenav-theme" role="group" aria-label="theme">
-      {THEMES.map(t => (
-        <button
-          key={t}
-          type="button"
-          className={t === theme ? "tab active" : "tab"}
-          aria-pressed={t === theme}
-          onClick={() => setTheme(t)}
-        >
-          {t}
-        </button>
-      ))}
-    </div>
+    <Tabs label="theme" options={THEMES} value={theme} onPick={setTheme} />
   );
 }
 

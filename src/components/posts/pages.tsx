@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Out } from "@/components/Out";
 import { TopBar } from "@/components/TopBar";
 import { excerpt, Markup } from "@/lib/markup";
+import { cx } from "@/lib/text";
 import { POST_PLACES, type PostKind } from "@/lib/types";
 import { isOwner, requireViewer } from "@/server/auth";
 import { getPost, listPosts, listUpdates } from "@/server/posts";
@@ -19,7 +21,7 @@ type SlugProps = { params: Promise<{ slug: string }> };
 
 // projects keep every button quiet (.quiet in globals.css)
 const pageClass = (kind: PostKind, draft = false) =>
-  ["posts-page shell", kind === "project" && "quiet", draft && "draft"].filter(Boolean).join(" ");
+  cx("posts-page shell", kind === "project" && "quiet", draft && "draft");
 
 export async function PostList({ kind }: { kind: PostKind }) {
   const owner = await isOwner();
@@ -104,9 +106,7 @@ export const PostPage = (kind: PostKind) =>
             <PostMeta post={post} className="post-meta" draftNote="unpublished, only you can see it" />
             {post.link && (
               <p className="post-link">
-                <a href={post.link} target="_blank" rel="noopener noreferrer">
-                  {post.link.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")} ↗
-                </a>
+                <Out href={post.link}>{post.link.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")} ↗</Out>
               </p>
             )}
             <PictureGrid ids={post.pictures} />

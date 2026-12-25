@@ -6,8 +6,7 @@
   .ow-section { margin-top: var(--space-6); }
 
   .ow-legend { padding-bottom: var(--space-2); text-align: right; }
-  .ow-lines { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .ow-lines > li { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  .ow-lines > li { padding: var(--space-3) 0; }
   .ow-line {
     display: grid;
     grid-template-columns: auto 1fr auto;

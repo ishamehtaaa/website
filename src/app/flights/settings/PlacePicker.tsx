@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { HaulIcon } from "@/components/HaulIcon";
 import { api, errorMessage } from "@/lib/api";
-import { liftAboveKeyboard } from "@/lib/hooks";
-import type { Airport, Destination, Haul } from "@/server/flights";
-import { HaulIcon } from "./HaulIcon";
+import { liftAboveKeyboard, usePopover } from "@/lib/hooks";
+import type { Airport, Destination } from "@/server/flights";
+import { placeName, type HaulOf } from "./hauls";
 
 // Airports matching what's typed, once typing pauses; only the latest
 // search's answer counts.
@@ -31,9 +32,6 @@ function useAirportSearch(q: string) {
   return { results: q.trim().length < 2 ? [] : results, err };
 }
 
-// what to call a picked airport as a place
-export const placeName = (a: Airport) => a.place || a.city || a.name;
-
 // how big an airport is next to the others found: so you know which to fly into
 const SIZE_LABEL = { main: "main airport", big: "big", small: "small" } as const;
 
@@ -56,14 +54,13 @@ export function PlacePicker({
   places: Destination[];
   known?: string[];
   chosen: string[];
-  haulOf: (p: Destination) => Haul | null;
+  haulOf: HaulOf;
   onPick: (code: string) => void;
   onNew: (a: Airport) => void;
 }) {
   const [q, setQ] = useState("");
-  const pop = useRef<HTMLDivElement>(null);
+  const pop = usePopover();
   const input = useRef<HTMLInputElement>(null);
-  const id = useId();
   const { results, err } = useAirportSearch(q);
 
   const needle = q.trim().toLowerCase();
@@ -71,8 +68,7 @@ export function PlacePicker({
     .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name));
   const others = results.filter(a => !known.includes(a.iata));
-  const done = () => pop.current?.hidePopover();
-  const picked = () => (many ? setQ("") : done());
+  const picked = () => (many ? setQ("") : pop.close());
   const unlift = useRef<(() => void) | null>(null);
   useEffect(() => () => unlift.current?.(), []);
 
@@ -80,15 +76,15 @@ export function PlacePicker({
   // sheet on phones, pinned under "+ add" on desktop (settings.css). Its list
   // has a fixed height, so typing never resizes (and so never moves) it.
   return (
-    <div className="picker" style={{ "--a": `--pick${id.replace(/[^\w-]/g, "")}` } as React.CSSProperties}>
+    <div>
       <button
         type="button"
         className="chip"
-        popoverTarget={id}
+        {...pop.button}
         onClick={e => {
           // open and focus inside the tap itself: iOS only raises the
           // keyboard for a focus during a user gesture, not in onToggle
-          const el = pop.current;
+          const el = pop.ref.current;
           if (!el || el.matches(":popover-open")) return; // the default closes it
           e.preventDefault();
           el.showPopover();
@@ -98,10 +94,8 @@ export function PlacePicker({
         {label}
       </button>
       <div
-        id={id}
-        ref={pop}
-        popover="auto"
         className="pop"
+        {...pop.panel}
         onToggle={e => {
           unlift.current?.();
           unlift.current = null;
@@ -113,24 +107,22 @@ export function PlacePicker({
         <div className="psearch">
           <input ref={input} type="search" placeholder="city, country or airport code" value={q} onChange={e => setQ(e.target.value)} />
           {many && (
-            <button type="button" className="btn" onClick={done}>
+            <button type="button" className="btn" onClick={pop.close}>
               done
             </button>
           )}
         </div>
-        <div className="plist">
+        <div className="menu plist">
           {mine.map(p => {
             const haul = haulOf(p);
             return (
               <button key={p.code} type="button" aria-pressed={chosen.includes(p.code)} onClick={() => { onPick(p.code); picked(); }}>
                 <b className="tick" aria-hidden="true">{chosen.includes(p.code) ? "✓" : ""}</b>
                 {p.name} <i>{p.code}</i>
-                {haul && (
-                  <span className="phaul">
-                    {haul}
-                    <HaulIcon haul={haul} />
-                  </span>
-                )}
+                <span className="phaul">
+                  {haul}
+                  <HaulIcon haul={haul} />
+                </span>
               </button>
             );
           })}
@@ -143,12 +135,7 @@ export function PlacePicker({
           ))}
           {!mine.length && !others.length && (
             <p className="hint">
-              {err ??
-                (needle.length < 2
-                  ? "type a city"
-                  : results.length
-                    ? "already added"
-                    : "no match")}
+              {err ?? (needle.length < 2 ? "type a city" : results.length ? "already added" : "no match")}
             </p>
           )}
         </div>

@@ -1,4 +1,4 @@
-/* home page: welcome, visitor count, guestbook notepad */
+/* home page: welcome, visitor count, the sea, guestbook notepad */
 
 .home-page {
   & main {
@@ -9,11 +9,17 @@
     text-align: center;
     /* phone: under a full screen on purpose, so the notepad's coloured strip
        peeks above the fold and tells visitors it's there */
-    min-height: 56svh;
+    min-height: 44svh;
     gap: var(--space-2);
     @media (min-width: 641px) { min-height: 70svh; }
   }
   .count { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-2); }
+
+  /* phone: the sea runs between the welcome and the notepad, edge to edge.
+     desktop: along the bottom of the window. */
+  .shore { @media (max-width: 640px) { position: relative; margin: 0 calc(-1 * var(--space-4)); } }
+  /* sign the guestbook and a message in a bottle goes over the side */
+  &:has(.fresh) .bottle { animation: toss 16s ease-in-out both; }
 
   /* ---- guestbook notepad (paper, the same in both themes) ----
      phone: flows under the page. desktop: pinned to the corner, tilted,
@@ -126,8 +132,6 @@
   .gb-left.full { color: var(--paper-danger); }
 
   .gb-entries {
-    list-style: none;
-    margin: 0;
     padding: 6px 14px 14px;
     /* phone: natural height (a scroll box inside the page is fiddly under a
        thumb). desktop pins the notepad, so it scrolls inside. */

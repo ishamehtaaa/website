@@ -32,33 +32,17 @@ export function DescribeDialog({
       return has.length > 0 && used.length / has.length >= 0.8;
     }),
   );
-  const [busy, setBusy] = useState(false);
 
   const changed = recorded.filter(tx => describe(tx.source, columns) !== tx.description).length;
   const bare = transactions.length - recorded.length;
 
-  async function save() {
-    if (busy || !changed) return;
-    setBusy(true);
-    await onSave(columns);
-    setBusy(false);
-  }
-
   return (
     <Modal
       title={`descriptions in ${name}`}
-      onSubmit={save}
+      okLabel={changed ? `change ${changed}` : "no changes"}
+      okDisabled={!changed}
+      onSubmit={() => onSave(columns)}
       onCancel={onCancel}
-      actions={
-        <>
-          <button type="button" className="btn" onClick={onCancel}>
-            cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={busy || !changed}>
-            {busy ? "saving…" : changed ? `change ${changed}` : "no changes"}
-          </button>
-        </>
-      }
     >
       <div className="mn-form">
         {!recorded.length ? (

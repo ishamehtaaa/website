@@ -43,11 +43,11 @@ function holidaysIn(year: number): Map<string, string> {
   ]);
 }
 
-export const holidayOn = (iso: string) => holidaysIn(Number(iso.slice(0, 4))).get(iso) ?? null;
+const holidayOn = (iso: string) => holidaysIn(Number(iso.slice(0, 4))).get(iso) ?? null;
 
 const isWeekend = (iso: string) => [0, 6].includes(new Date(ms(iso)).getUTCDay());
 
-export const useOf = (m: Marks, iso: string): DayUse => (m.pto.includes(iso) ? "pto" : m.wfh.includes(iso) ? "wfh" : "off");
+const useOf = (m: Marks, iso: string): DayUse => (m.pto.includes(iso) ? "pto" : m.wfh.includes(iso) ? "wfh" : "off");
 
 /** A trip's weekdays, and what each one costs. A weekend day only shows if it
  *  was marked (the old day strip allowed it), so it can be unmarked. */

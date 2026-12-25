@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
+import { errorMessage } from "./api";
 
 // True when the media query matches. False on the server and during hydration,
 // then the real value.
@@ -40,6 +41,42 @@ export function useArmed<T>() {
     return () => clearTimeout(timer);
   }, [armed]);
   return [armed, setArmed] as const;
+}
+
+// A form's trip to the server: busy while it's away, and what to say if it
+// failed. Most forms leave the page once they've saved, so busy stays on (no
+// second save on the way out) unless the form `stays`.
+export function useSave() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save(fail: string, work: () => Promise<unknown>, { stays = false } = {}) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+      if (stays) setBusy(false);
+    } catch (err) {
+      setError(errorMessage(err, fail));
+      setBusy(false);
+    }
+  }
+  return { busy, error, setError, save };
+}
+
+// A panel that opens from a button (.pop in globals.css): spread `button` on
+// the button and `panel` on the panel. The browser closes it on Escape or a
+// press elsewhere.
+export function usePopover() {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const anchor = `--pop${id.replace(/[^\w-]/g, "")}`;
+  return {
+    ref,
+    close: () => ref.current?.hidePopover(),
+    button: { popoverTarget: id, style: { anchorName: anchor } as CSSProperties },
+    panel: { id, ref, popover: "auto" as const, style: { positionAnchor: anchor } as CSSProperties },
+  };
 }
 
 // True when a keypress belongs to a text field or an open dialog rather than

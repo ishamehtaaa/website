@@ -18,8 +18,6 @@
   .cat-drama     { --cat: var(--cat-drama); }
   .cat-voice     { --cat: var(--cat-voice); }
 
-  main { padding-bottom: var(--space-12); }
-
   .wiki-stack { display: grid; gap: var(--space-4); }
 
   /* a coloured dot before a category's name */

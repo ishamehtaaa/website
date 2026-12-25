@@ -1,8 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Status } from "@/components/Sun";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { flash } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
+import { Out } from "@/components/Out";
+import { Status } from "@/components/Sun";
+import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import { typingIn } from "@/lib/hooks";
@@ -11,28 +14,24 @@ import { clip } from "@/lib/text";
 import { isHttpUrl } from "@/lib/url";
 import { BookForm, clearDraft, loadDraft } from "./BookForm";
 
-// null = everything; otherwise favorites, the reading queue, or one category
-type Filter = null | "favorites" | "queue" | (typeof BOOK_CATEGORIES)[number];
+type Filter = "favorites" | "queue" | (typeof BOOK_CATEGORIES)[number];
+const FILTERS: Filter[] = ["favorites", "queue", ...BOOK_CATEGORIES];
 
 const isQueue = (b: Book) => b.status === "queue";
 
-function matches(b: Book, f: Filter) {
-  if (f === "queue") return isQueue(b);
-  if (f === "favorites") return b.favorite;
-  return !f || b.category === f;
-}
+const matches = (b: Book, f: Filter) =>
+  f === "queue" ? isQueue(b) : f === "favorites" ? b.favorite : b.category === f;
 
 // What's open, at most one thing: the add form at the top (`key` remounts it
-// fresh for each new add), or one entry, maybe being edited or with its
-// delete armed.
+// fresh for each new add), or one entry, maybe being edited.
 type Panel =
   | { kind: "add"; key: number; draft: BookDraft | null }
-  | { kind: "entry"; id: number; editing?: boolean; armed?: boolean }
+  | { kind: "entry"; id: number; editing?: boolean }
   | null;
 
 export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: boolean; shared: BookDraft | null }) {
   const [books, setBooks] = useState(initial);
-  const [filter, setFilter] = useState<Filter>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
   // a share-sheet add arrives in the URL and opens straight away
   const [panel, setPanel] = useState<Panel>(shared && { kind: "add", key: 0, draft: shared });
   const addSlot = useRef<HTMLDivElement>(null);
@@ -41,7 +40,6 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   const editingId = entry?.editing ? entry.id : null;
 
   const startAdd = (draft?: BookDraft) => setPanel({ kind: "add", key: Date.now(), draft: draft ?? loadDraft() });
-  const disarm = () => setPanel(p => (p?.kind === "entry" ? { ...p, armed: false } : p));
 
   // Close whichever form is open (an entry being edited stays open). An add in
   // progress is kept as a draft, so this is never destructive; the form's
@@ -79,7 +77,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
     setBooks(list => [book, ...list]);
     setPanel(null);
     // make sure the new entry is actually visible
-    if (!matches(book, filter)) setFilter(null);
+    if (filter && !matches(book, filter)) setFilter(null);
     flash(isQueue(book) ? "added to your list" : "added");
   }
 
@@ -88,7 +86,6 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   }
 
   async function remove(id: number) {
-    if (!(entry?.id === id && entry.armed)) return setPanel({ kind: "entry", id, armed: true });
     try {
       await api(`/api/bookshelf/${id}`, { method: "DELETE" });
       setBooks(list => list.filter(b => b.id !== id));
@@ -114,16 +111,13 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
   }
 
   // newest first, as the server sends them and as adds land
-  const list = books.filter(b => matches(b, filter));
+  const list = filter ? books.filter(b => matches(b, filter)) : books;
 
-  const tabs: { key: Exclude<Filter, null>; label: string; count: number }[] = [
-    { key: "favorites" as const, label: "favorites", count: books.filter(b => b.favorite).length },
-    { key: "queue" as const, label: "to read", count: books.filter(isQueue).length },
-    ...BOOK_CATEGORIES.map(c => ({ key: c, label: c, count: books.filter(b => b.category === c).length })),
-  ]
-    // a filter that matches everything narrows nothing, so it isn't offered
-    // (unless it's the one that's on)
-    .filter(t => t.count && (t.count < books.length || t.key === filter));
+  // a filter that matches nothing or everything isn't offered (unless it's on)
+  const filters = FILTERS.filter(f => {
+    const count = books.filter(b => matches(b, f)).length;
+    return f === filter || (count > 0 && count < books.length);
+  });
 
   return (
     <>
@@ -135,28 +129,20 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
         )}
       </TopBar>
 
-      {tabs.length > 0 && (
-        <nav className="tabs filters" aria-label="filter">
-          {tabs.map(t => (
-            <button
-              key={t.key}
-              type="button"
-              className={t.key === filter ? "tab active" : "tab"}
-              aria-pressed={t.key === filter}
-              onClick={() => {
-                setFilter(t.key === filter ? null : t.key);
-                disarm();
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
+      {filters.length > 0 && (
+        <Tabs
+          label="filter"
+          options={filters}
+          value={filter}
+          onPick={f => setFilter(f === filter ? null : f)}
+          show={f => (f === "queue" ? "to read" : f)}
+        >
           {filter && (
             <button type="button" className="tab clear" onClick={() => setFilter(null)}>
               clear
             </button>
           )}
-        </nav>
+        </Tabs>
       )}
 
       <main>
@@ -188,7 +174,6 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                   book={b}
                   open={b.id === entry?.id}
                   owner={owner}
-                  armed={b.id === entry?.id && !!entry.armed}
                   onToggle={() => toggle(b.id)}
                   onMarkRead={() => markRead(b.id)}
                   onDelete={() => remove(b.id)}
@@ -225,7 +210,6 @@ function Entry({
   book: b,
   open,
   owner,
-  armed,
   onToggle,
   onMarkRead,
   onEdit,
@@ -235,7 +219,6 @@ function Entry({
   book: Book;
   open: boolean;
   owner: boolean;
-  armed: boolean;
   onToggle: () => void;
   onMarkRead: () => void;
   onEdit: () => void;
@@ -271,9 +254,9 @@ function Entry({
               {!queued && <span className="love">♥ {b.love}</span>}
               {b.readingTime && <span>{b.readingTime}m read</span>}
               {b.url && isHttpUrl(b.url) && (
-                <a className="textlink" href={b.url} target="_blank" rel="noopener noreferrer">
+                <Out className="textlink" href={b.url}>
                   open ↗
-                </a>
+                </Out>
               )}
             </div>
             <Tags tags={b.tags} />
@@ -292,9 +275,7 @@ function Entry({
                 <button type="button" className="btn" onClick={onEdit}>
                   edit
                 </button>
-                <button type="button" className={armed ? "btn armed" : "btn"} onClick={onDelete}>
-                  {armed ? "delete?" : "delete"}
-                </button>
+                <ConfirmButton onConfirm={onDelete} />
               </div>
             )}
           </div>
@@ -327,9 +308,9 @@ function Tags({ tags }: { tags: string | null }) {
 function Linkified({ text }: { text: string }) {
   return text.split(/(https?:\/\/[^\s<]+)/g).map((part, i) =>
     i % 2 ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer">
+      <Out key={i} href={part}>
         {part}
-      </a>
+      </Out>
     ) : (
       part
     ),

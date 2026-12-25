@@ -24,6 +24,9 @@
       - fixed chrome pads with the --safe-* insets to clear notches
    ============================================================ */
 
+@import "../components/haul.css";
+@import "../components/shore.css";
+
 :root {
   /* ---- colour ----
      Every colour is light-dark(light, dark). Which one applies follows
@@ -160,6 +163,8 @@ body {
   @media (min-width: 641px) { font-size: var(--text-base); }
 }
 h1, h2, h3, p { margin: 0; }
+/* a list with a class is laid out by us; a bare one keeps its bullets */
+:where(ul, ol)[class] { list-style: none; margin: 0; padding: 0; }
 
 /* links inside text: a quiet solid underline. Also on buttons that should
    read as a link (log out). */
@@ -239,6 +244,10 @@ button:disabled { opacity: 0.6; }
 /* text you read and forms you fill in: a narrower column, lined up with the
    title rather than centred */
 .column { max-width: var(--column); }
+
+/* a list ruled like notebook paper */
+.lines { border-top: 1px solid var(--line); }
+.lines > li { border-bottom: 1px solid var(--line); }
 
 /* a section heading with a faint count */
 .shead {
@@ -341,7 +350,7 @@ dialog.sidenav::backdrop {
   font-size: var(--text-sm);
   color: var(--faint);
 }
-.sidenav-theme { margin: 0 calc(-1 * var(--space-3)) var(--space-2); }
+.sidenav .tabs { margin-bottom: var(--space-2); }
 
 /* ============================================================
    controls: one button, one chip, one tab, one card, one field
@@ -374,12 +383,11 @@ dialog.sidenav::backdrop {
 
 /* ---- on the shore ---- */
 .btn:not(.primary, .good) {
-  /* which sea, how long its waves are, how often one breaks (--tide), and how
-     far into that it starts, so no two go together */
-  --line-of: var(--wave-1); --len: 24px; --tide: 6.5s; --head: -1.2s;
-  &[data-wave="2"] { --line-of: var(--wave-2); --len: 15px; --tide: 5.2s; --head: -4.4s; }
-  &[data-wave="3"] { --line-of: var(--wave-3); --len: 46px; --tide: 8.6s; --head: -6.2s; }
-  &[data-wave="4"] { --line-of: var(--wave-4); --len: 28px; --tide: 7.3s; --head: -3.1s; }
+  /* which sea, and how long its waves are */
+  --line-of: var(--wave-1); --len: 24px;
+  &[data-wave="2"] { --line-of: var(--wave-2); --len: 15px; }
+  &[data-wave="3"] { --line-of: var(--wave-3); --len: 46px; }
+  &[data-wave="4"] { --line-of: var(--wave-4); --len: 28px; }
   /* the foam */
   &::after {
     content: "";
@@ -423,18 +431,14 @@ dialog.sidenav::backdrop {
       &::before { background-position: 0 0; opacity: 1; translate: 0 0; animation: var(--act, none); }
     }
   }
-  /* phones: the tide comes in on its own, and whoever lives here looks up
-     after each wave */
-  @media (hover: none) {
-    &[data-afloat]:not(:disabled, .armed) {
-      &::after { opacity: 0.8; animation: sea var(--tide) linear var(--head) infinite; }
-      &::before { animation: peek var(--tide) ease-in-out var(--head) infinite; }
-    }
-  }
-  /* tapped: one breaks right away */
+  /* a wave breaks, and whoever lives here looks up after it: right after a
+     tap, and in turn along the page on phones (Critters.tsx) */
   &[data-splash]:not(:disabled, .armed) {
-    &::after { opacity: 1; animation: sea 1.5s linear; }
-    &::before { animation: peek 1.5s ease-in-out; }
+    will-change: transform; /* a layer of its own, so only the button repaints */
+    --roll: 1.5s;
+    &[data-splash="tide"] { --roll: 3s; }
+    &::after { opacity: 1; animation: sea var(--roll) linear; }
+    &::before { animation: peek var(--roll) ease-in-out; }
   }
   /* delete, armed: the crab scuttles up to the word and grabs it */
   &.armed {
@@ -527,9 +531,6 @@ dialog.sidenav::backdrop {
       &::after { animation: ripple 2.6s ease-out infinite; }
     }
   }
-  @media (hover: none) {
-    &[data-afloat]:not(:disabled)::after { animation: ripple 3.4s ease-out infinite; }
-  }
   &[data-splash]:not(:disabled) {
     &::before { --glint: -30%; transition: --glint 1.3s ease-in-out; }
     &::after { animation: ripple 0.75s ease-out 2; }
@@ -560,9 +561,6 @@ dialog.sidenav::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .btn, .btn::before, .btn::after { transition: none !important; animation: none !important; }
 }
-
-/* a row of buttons that belong together: + note  photo  link */
-.seg { display: inline-flex; gap: var(--space-1); }
 
 /* a status: a little sun through its day and a plain word (Sun.tsx) */
 .status { white-space: nowrap; }
@@ -597,7 +595,13 @@ dialog.sidenav::backdrop {
 .tag { font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
 
 /* a row of filters or boards: borderless pills, the current one filled */
-.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: calc(-1 * var(--space-3)); /* the first word, not its padding, lines up with the page edge */
+}
 .tab {
   font: inherit;
   font-size: var(--text-sm);
@@ -616,7 +620,8 @@ dialog.sidenav::backdrop {
 @media (hover: hover) {
   .tab:hover { color: var(--strong); }
 }
-.tab.active { color: var(--strong); background: var(--active); }
+.tab:is([aria-pressed="true"], [aria-current="page"]) { color: var(--strong); background: var(--active); }
+.tab.clear { color: var(--accent); }
 .tab .cnt { color: var(--faint); font-size: var(--text-xs); margin-left: 2px; }
 
 /* ---- a choice you turn on and off (an interest, a category). A <button>
@@ -715,9 +720,6 @@ dialog.sidenav::backdrop {
    to its panel or form below it, or links to its own page (thoughts,
    recipes) ---- */
 .rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   .entry { border-bottom: 1px solid var(--line); }
   .entry .row {
     width: 100%;
@@ -758,6 +760,61 @@ dialog.sidenav::backdrop {
   translate: -50% 0;
   @media (min-width: 641px) { display: none; }
   --lift: drop-shadow(0 6px 14px var(--shadow));  /* it floats over the page */
+}
+/* room under the last line for it */
+main:has(~ .addbar) { @media (max-width: 640px) { padding-bottom: 72px; } }
+
+/* ---- a panel that opens from a button (usePopover in lib/hooks.ts): a
+   popover, so it sits over everything. Phones: a sheet at the bottom. Desktop:
+   pinned under its button, or centred where the browser can't. ---- */
+.pop {
+  flex-direction: column;
+  color: var(--fg);
+  padding: var(--space-2);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  box-shadow: 0 10px 30px var(--shadow);
+  overscroll-behavior: contain;
+  &:popover-open { display: flex; }
+  @media (max-width: 640px) {
+    inset: auto 0 0 0;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    /* never taller than what's left above the keyboard (svh ignores it) */
+    max-height: calc(100svh - 120px);
+    padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom));
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -10px 40px var(--shadow);
+    &::backdrop { background: var(--overlay); }
+  }
+  @media (min-width: 641px) {
+    width: 300px;
+    border-radius: var(--radius-lg);
+    @supports (anchor-name: --a) {
+      inset: auto;
+      top: anchor(bottom);
+      left: anchor(left);
+      margin: 6px 0 0;
+      position-try-fallbacks: flip-block, flip-inline;
+    }
+  }
+}
+/* a list of things to pick in one */
+.menu > button {
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  color: var(--fg);
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 10px var(--space-2);
+  @media (min-width: 641px) { padding: 7px var(--space-2); }
+  &:active { transform: none; background: var(--hover); }
+  @media (hover: hover) { &:hover { background: var(--hover); } }
 }
 
 /* a box to tap for a file or drop one on (components/FileDrop.tsx) */
@@ -907,3 +964,6 @@ dialog.sheet::backdrop {
   gap: var(--space-2);
   margin-top: 18px;
 }
+/* hide, remove and the like sit apart from cancel and ok */
+.modal .start { display: flex; gap: var(--space-2); margin-right: auto; }
+.modal .see { display: inline-block; margin-top: var(--space-3); font-size: var(--text-sm); }

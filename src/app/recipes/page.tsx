@@ -65,7 +65,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
             {quickFilters.map(({ value, label }) => {
               const current = value === (work ?? "");
               return (
-                <Link key={value} className={current ? "tab active" : "tab"} href={filterHref(value)}
+                <Link key={value} className="tab" href={filterHref(value)}
                   aria-current={current ? "page" : undefined}>{label}</Link>
               );
             })}

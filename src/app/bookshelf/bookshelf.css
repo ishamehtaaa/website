@@ -3,11 +3,7 @@
    list itself (.rows, .addbar) are the shared ones in globals.css. */
 
 .bookshelf-page {
-  /* room under the last entry for the phone's add button */
-  main { padding-bottom: var(--space-12); @media (max-width: 640px) { padding-bottom: 72px; } }
-
-  .filters { margin: calc(-1 * var(--space-2)) 0 var(--space-2) calc(-1 * var(--space-3)); }
-  .tab.clear { color: var(--accent); }
+  > .tabs { margin-block: calc(-1 * var(--space-2)) var(--space-2); }
 
   /* an entry: title, a quiet line under it, the notes' first words; the same
      shape as the thoughts list. Tapping it opens the rest in place. */
@@ -47,9 +43,7 @@
 
   /* book matches under the title */
   .bookform .suggest {
-    list-style: none;
-    margin: var(--space-1) 0 0;
-    padding: 0;
+    margin-top: var(--space-1);
     background: var(--field);
     border: 1px solid var(--edge);
     border-radius: var(--radius-md);

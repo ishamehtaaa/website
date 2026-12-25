@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LostBoat } from "@/components/LostBoat";
 import { LoginLink } from "@/components/SideNavDrawer";
 import { TopBar } from "@/components/TopBar";
 
@@ -16,6 +17,7 @@ export default function NotFound() {
         </a>
         <LoginLink className="btn" />
       </nav>
+      <LostBoat />
     </div>
   );
 }

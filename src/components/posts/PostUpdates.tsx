@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ConfirmButton } from "@/components/ConfirmButton";
 import { LocalDate } from "@/components/LocalDate";
-import { api, errorMessage } from "@/lib/api";
-import { submitOnModEnter, useArmed } from "@/lib/hooks";
+import { api } from "@/lib/api";
+import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import type { UpdateView } from "@/server/posts";
 import { PictureGrid } from "./PictureGrid";
@@ -72,44 +73,28 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
   const router = useRouter();
   const [body, setBody] = useState(update?.body ?? "");
   const pictures = usePictures(update?.pictures);
-  const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useArmed<true>();
-  const [error, setError] = useState("");
+  const { busy, error, save } = useSave();
 
-  async function run(work: () => Promise<unknown>, failed: string) {
-    setBusy(true);
-    setError("");
-    try {
+  const change = (fail: string, work: () => Promise<unknown>) =>
+    save(fail, async () => {
       await work();
       router.refresh();
       onDone();
-    } catch (err) {
-      setError(errorMessage(err, failed));
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
-  function save(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || pictures.uploading) return;
+    if (pictures.uploading) return;
     const data = { body, pictures: pictures.ids };
-    run(
-      () => (update ? api(`/api/updates/${update.id}`, { method: "PUT", body: data }) : api(`/api/posts/${postId}/updates`, { body: data })),
-      "couldn’t save that",
+    change("couldn’t save that", () =>
+      update ? api(`/api/updates/${update.id}`, { method: "PUT", body: data }) : api(`/api/posts/${postId}/updates`, { body: data }),
     );
-  }
-
-  function remove() {
-    if (!update || busy) return;
-    if (!armed) return setArmed(true);
-    run(() => api(`/api/updates/${update.id}`, { method: "DELETE" }), "couldn’t delete that");
   }
 
   return (
     <form
       className="update-form form"
-      onSubmit={save}
+      onSubmit={submit}
       onKeyDown={submitOnModEnter}
       {...pictures.formProps}
     >
@@ -123,9 +108,10 @@ function UpdateForm({ postId, update, onDone }: { postId?: number; update?: Upda
           cancel
         </button>
         {update && (
-          <button type="button" className={`btn del${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
-            {armed ? "delete?" : "delete"}
-          </button>
+          <ConfirmButton
+            disabled={busy}
+            onConfirm={() => change("couldn’t delete that", () => api(`/api/updates/${update.id}`, { method: "DELETE" }))}
+          />
         )}
       </div>
       {error && <p className="err" role="alert">{error}</p>}

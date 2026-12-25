@@ -3,8 +3,6 @@
    in globals.css. */
 
 .recipes-page {
-  main { padding-bottom: var(--space-12); }
-
   /* ---- the list: search, then the tabs with a quiet line beside them ---- */
   .recipe-search {
     display: grid;
@@ -18,7 +16,6 @@
       /* picked ingredients go under their field, so the fields stay level */
       .chips { grid-column: 2 / -1; grid-row: 2; }
     }
-    .chips { margin: 0; padding: 0; list-style: none; }
     .chips li { max-width: 100%; }
     .chip { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
   }
@@ -35,9 +32,7 @@
     justify-content: space-between;
     gap: var(--space-2) var(--space-6);
     margin: var(--space-4) 0 var(--space-2);
-    .tabs { margin-left: calc(-1 * var(--space-3)); }
   }
-  .tab.clear { color: var(--accent); }
   .recipe-views + .note { margin-top: var(--space-4); }
   .recipe-count {
     display: flex;
@@ -117,10 +112,6 @@
     }
   }
   .recipe-edit-rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
     > li { padding: var(--space-3) 0 var(--space-4); border-bottom: 1px solid var(--line); }
     > .recipe-edit-section { padding: var(--space-6) 0 0; border: 0; }
   }

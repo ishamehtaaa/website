@@ -34,7 +34,6 @@ export function ExpenseDialog({
   const [paidBy, setPaidBy] = useState(expense?.paidBy == null ? "" : String(expense.paidBy));
   const [newName, setNewName] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const cents = parseAmount(amount);
   const theyPaid = paidBy !== "";
@@ -42,45 +41,31 @@ export function ExpenseDialog({
     debt?.settledAt && (paidBy !== String(expense?.paidBy ?? "") || cents !== expense?.amount);
 
   async function save() {
-    if (busy) return;
     if (!description.trim()) return setError("what was it?");
     if (!cents || cents <= 0) return setError("how much? (more than $0)");
-    let friendId: number | null = null;
+    let friendId = paidBy ? Number(paidBy) : null;
     if (paidBy === NEW) {
       if (!newName.trim()) return setError("who paid?");
-      setBusy(true);
       const friend = await onAddFriend(newName.trim());
-      setBusy(false);
       if (!friend) return;
       setPaidBy(String(friend.id));
       friendId = friend.id;
-    } else if (paidBy) friendId = +paidBy;
-    setBusy(true);
+    }
     await onSave({ date, description: description.trim(), amount: cents, paidBy: friendId });
-    setBusy(false);
   }
 
   return (
     <Modal
       title={expense ? "change expense" : "add an expense"}
+      okLabel={expense ? "save" : "add"}
       onSubmit={save}
       onCancel={onCancel}
-      actions={
-        <>
-          {onDelete && (
-            <span className="mn-dialog-start">
-              <button type="button" className="btn" onClick={onDelete}>
-                remove
-              </button>
-            </span>
-          )}
-          <button type="button" className="btn" onClick={onCancel}>
-            cancel
+      start={
+        onDelete && (
+          <button type="button" className="btn" onClick={onDelete}>
+            remove
           </button>
-          <button type="submit" className="btn primary" disabled={busy}>
-            {busy ? "saving…" : expense ? "save" : "add"}
-          </button>
-        </>
+        )
       }
     >
       <div className="mn-form">

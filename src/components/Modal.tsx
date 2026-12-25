@@ -7,24 +7,30 @@ import { liftAboveKeyboard, submitOnModEnter } from "@/lib/hooks";
 //
 // Enter submits through the form itself, so it always means the primary
 // button, never whatever button has focus. Cmd/Ctrl+Enter submits from a
-// textarea.
+// textarea. While onSubmit is still going, a second press does nothing.
 export function Modal({
   title,
   okLabel = "add",
+  okDisabled = false,
+  onlyOk = false,
+  start,
   onSubmit,
   onCancel,
   children,
-  actions,
 }: {
   title: string;
   okLabel?: string;
-  onSubmit: (data: FormData) => void;
+  okDisabled?: boolean;
+  // nothing to cancel, just ok
+  onlyOk?: boolean;
+  // more buttons, apart from cancel and ok
+  start?: ReactNode;
+  onSubmit: (data: FormData) => unknown;
   onCancel: () => void;
   children?: ReactNode;
-  // replaces the default cancel / ok buttons
-  actions?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -33,10 +39,14 @@ export function Modal({
     return liftAboveKeyboard(dialog);
   }, []);
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    onSubmit(new FormData(e.currentTarget));
-  };
+    if (busy || okDisabled) return;
+    const data = new FormData(e.currentTarget);
+    setBusy(true);
+    await onSubmit(data);
+    setBusy(false);
+  }
 
   return (
     <dialog
@@ -53,16 +63,15 @@ export function Modal({
         <h2>{title}</h2>
         {children}
         <div className="actions">
-          {actions ?? (
-            <>
-              <button type="button" className="btn" onClick={onCancel}>
-                cancel
-              </button>
-              <button type="submit" className="btn primary">
-                {okLabel}
-              </button>
-            </>
+          {start && <span className="start">{start}</span>}
+          {!onlyOk && (
+            <button type="button" className="btn" onClick={onCancel}>
+              cancel
+            </button>
           )}
+          <button type="submit" className="btn primary" disabled={busy || okDisabled}>
+            {okLabel}
+          </button>
         </div>
       </form>
     </dialog>

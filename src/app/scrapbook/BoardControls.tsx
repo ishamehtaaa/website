@@ -1,8 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, type useDialogs } from "@/components/Modal";
+import { askAboutLink } from "@/components/ShareLink";
 import { api } from "@/lib/api";
+import { usePopover } from "@/lib/hooks";
 import { VISIBILITIES, type BoardSummary, type Visibility } from "@/lib/types";
 
 type Dialogs = ReturnType<typeof useDialogs>;
@@ -28,7 +30,7 @@ export function BoardControls({
   confirm: Dialogs["confirm"];
 }) {
   const [share, setShare] = useState(shareUrl);
-  const menu = useRef<HTMLDivElement>(null);
+  const menu = usePopover();
 
   async function newBoard() {
     const answer = await ask<{ title: string; visibility: string }>(done => (
@@ -78,77 +80,48 @@ export function BoardControls({
   }
 
   // Anyone with the link can look at this board (not change it). Showing the
-  // link again doesn't change it; "new link" turns the old one off.
-  async function showShare(known?: string) {
-    const url = known ?? share ?? (await attempt("couldn't make a share link", newShareLink));
-    if (!url) return;
-    const full = `${window.location.origin}${url}`;
-    navigator.clipboard?.writeText(full).then(
-      () => flash("link copied"),
-      () => {},
-    );
-
-    const choice = await ask<"done" | "rotate" | "stop">(done => (
-      <Modal
-        title="share this board"
-        onCancel={() => done(null)}
-        onSubmit={() => done("done")}
-        actions={
-          <>
-            <button type="button" className="btn" onClick={() => done("stop")}>
-              stop sharing
-            </button>
-            <button type="button" className="btn" onClick={() => done("rotate")}>
-              new link
-            </button>
-            <button type="submit" className="btn primary">
-              done
-            </button>
-          </>
-        }
-      >
-        <Field label="anyone with this link can look (but not change anything)">
-          <input readOnly value={full} onFocus={e => e.currentTarget.select()} />
-        </Field>
-      </Modal>
-    ));
-
-    await attempt("couldn't change the share link", async () => {
-      if (choice === "rotate") {
-        showShare(await newShareLink());
-      } else if (choice === "stop") {
+  // link again doesn't change it.
+  async function showShare(path = share) {
+    path ??= (await attempt("couldn't make a share link", newShareLink)) ?? null;
+    if (!path) return;
+    const choice = await askAboutLink(ask, {
+      title: "share this board",
+      label: "anyone with this link can look (but not change anything)",
+      path,
+    });
+    if (choice === "new") return showShare(null);
+    if (choice === "stop") {
+      await attempt("couldn't change the share link", async () => {
         await api(`/api/boards/${board.slug}/share`, { method: "DELETE" });
         setShare(null);
         flash("the share link is off");
-      }
-    });
+      });
+    }
   }
 
-  // one "board" button holding everything, so the toolbar stays short. It's a
-  // popover, so the browser closes it on Escape or a press elsewhere; a choice
-  // closes it before it runs.
+  // one "board" button holding everything, so the toolbar stays short. A
+  // choice closes the menu before it runs.
   const pick = (fn: () => unknown) => () => {
-    menu.current?.hidePopover();
+    menu.close();
     fn();
   };
 
   return (
     <>
-      <button type="button" className="btn owner-controls" popoverTarget="board-menu" aria-label="board options">
+      <button type="button" className="btn" {...menu.button} aria-label="board options">
         board ⋯
       </button>
-      <div className="menu-list" id="board-menu" popover="auto" ref={menu}>
+      <div className="pop menu board-menu" {...menu.panel}>
         <button type="button" onClick={pick(newBoard)}>
           new board
         </button>
         {!board.isDefault && (
           <>
-            {VISIBILITIES.filter(v => v !== board.visibility)
-              .map(v => (
-                <button key={v} type="button" onClick={pick(() => setVisibility(v))}>
-                  {MAKE[v]}
-                </button>
-              ))}
+            {VISIBILITIES.filter(v => v !== board.visibility).map(v => (
+              <button key={v} type="button" onClick={pick(() => setVisibility(v))}>
+                {MAKE[v]}
+              </button>
+            ))}
             {board.visibility !== "public" && (
               <button type="button" onClick={pick(() => showShare())}>
                 share link

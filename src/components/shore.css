@@ -1,0 +1,68 @@
+/* the sea along the bottom of a page (Shore.tsx). Everything moves by
+   translate or rotate alone, which the graphics chip does for next to nothing. */
+
+.shore {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  height: calc(120px + var(--safe-bottom));
+  overflow: hidden;
+  pointer-events: none;
+
+  /* a line of waves, drifting by one wave and starting over */
+  .sea {
+    --wave: var(--wave-1);
+    --len: 48px;
+    position: absolute;
+    left: 0;
+    bottom: calc(26px + var(--safe-bottom));
+    width: calc(100% + var(--len));
+    height: 16px;
+    background: var(--foam);
+    opacity: 0.55;
+    mask: var(--wave) 0 100% / var(--len) 100% repeat-x;
+    animation: drift 7s linear infinite;
+  }
+  .sea.far { --wave: var(--wave-3); --len: 92px; bottom: calc(46px + var(--safe-bottom)); opacity: 0.3; animation-duration: 16s; }
+  .sea.near { --wave: var(--wave-4); --len: 56px; bottom: calc(6px + var(--safe-bottom)); opacity: 0.8; animation-duration: 5s; }
+
+  /* boats cross at their own pace, and start spread out (--from) */
+  .boat {
+    position: absolute;
+    left: 0;
+    bottom: calc(34px + var(--safe-bottom));
+    animation: sail var(--trip) linear var(--from) infinite;
+    .haul { display: block; width: 44px; height: 37px; transform-origin: 50% 90%; animation: bob 3.6s ease-in-out infinite alternate; }
+    .h-foam { display: none; }
+  }
+  .boat.long { --trip: 150s; --from: -112s; bottom: calc(52px + var(--safe-bottom)); .haul { width: 58px; height: 48px; animation-duration: 6s; } }
+  .boat.medium { --trip: 105s; --from: -38s; }
+  .boat.short { --trip: 130s; --from: -72s; bottom: calc(28px + var(--safe-bottom)); .haul { width: 38px; height: 32px; animation-duration: 2.8s; } }
+
+  .sky { position: absolute; left: 12%; bottom: calc(52px + var(--safe-bottom)); animation: rise-in 1.2s ease-out; }
+  .sky .sun { width: 58px; height: 58px; margin: 0; }
+  .s-ground, .s-water { display: none; } /* there's a real sea under it */
+  .sky.rise .sun, .sky.set .sun { translate: 0 14px; }
+
+  /* clear of the notepad */
+  .bottle { position: absolute; right: 22%; @media (min-width: 641px) { right: 340px; } bottom: calc(14px + var(--safe-bottom)); width: 34px; opacity: 0; }
+}
+
+@keyframes drift { to { translate: calc(-1 * var(--len)) 0; } }
+@keyframes sail { from { translate: -70px 0; } to { translate: 100vw 0; } }
+@keyframes bob { from { rotate: -3deg; } to { rotate: 3deg; translate: 0 -2px; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 14px; } }
+/* over the side, a splash, then off to sea */
+@keyframes toss {
+  0%   { opacity: 0; translate: 60px -90px; rotate: -200deg; }
+  4%   { opacity: 1; }
+  10%  { translate: 0 0; rotate: 0deg; }
+  14%  { translate: -4px -7px; rotate: 14deg; }
+  20%  { translate: -10px 0; rotate: -8deg; }
+  60%  { translate: -30vw -3px; rotate: 8deg; opacity: 1; }
+  to   { translate: -60vw 0; rotate: -6deg; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shore * { animation-play-state: paused !important; }
+}

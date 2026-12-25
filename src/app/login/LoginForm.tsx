@@ -1,24 +1,19 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { logout } from "@/components/SideNavDrawer";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useSave } from "@/lib/hooks";
 
 export function LoginForm({ next, enabled }: { next: string; enabled: boolean }) {
-  const [status, setStatus] = useState(enabled ? "" : "login isn't set up on this server");
-  const [busy, setBusy] = useState(false);
+  const { busy, error, save } = useSave();
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const password = new FormData(e.currentTarget).get("password");
-    setBusy(true);
-    setStatus("");
-    try {
+    save("that didn't work", async () => {
       await api("/api/session", { body: { password } });
       window.location.href = next;
-    } catch (err) {
-      setStatus(errorMessage(err, "that didn't work"));
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -43,7 +38,7 @@ export function LoginForm({ next, enabled }: { next: string; enabled: boolean })
         </button>
       </div>
       <p className="err" aria-live="polite">
-        {status}
+        {enabled ? error : "login isn't set up on this server"}
       </p>
     </form>
   );

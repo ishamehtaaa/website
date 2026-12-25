@@ -6,13 +6,13 @@ import { useEffect } from "react";
 //                 in turn so neighbours differ
 //   data-critter  who turns up on it, picked from its label so the same
 //                 button always gets the same one
-//   data-afloat   it's on screen. Phones have no hover, so there the waves
-//                 roll in on their own, but only where you can see them
-//   data-splash   just tapped: a wave breaks right away
-// Surfboards (.primary, .good) only get the last two.
+//   data-splash   a wave breaks on it: "tap" right after a tap, "tide" on
+//                 phones, which have no hover, where it comes in by itself
+// Surfboards (.primary, .good) only get the last one.
 const KINDS = ["crab", "fish", "turtle", "octopus", "whale", "gull"];
 const WAVES = 4;
-const SPLASH_MS = 1500;
+const LASTS = { tap: 1500, tide: 3000 }; // how long each wave takes, the same as --roll
+const BETWEEN = 4200; // from one tide to the next
 
 function pick(label: string) {
   let h = 0;
@@ -22,49 +22,57 @@ function pick(label: string) {
 
 export function Critters() {
   useEffect(() => {
+    // set up the buttons on the page now, then any that turn up later
     let dealt = 0;
-    const onScreen = new IntersectionObserver(entries => {
-      for (const e of entries) e.target.toggleAttribute("data-afloat", e.isIntersecting);
-    });
-    // set up the buttons in what's on the page now, then in whatever gets added
-    const known = new WeakSet<Element>();
-    const tag = (root: Element) => {
-      const found = [...root.querySelectorAll<HTMLElement>(".btn")];
-      if (root.matches(".btn")) found.push(root as HTMLElement);
-      for (const b of found) {
-        if (known.has(b)) continue;
-        known.add(b);
-        onScreen.observe(b);
-        if (b.matches(".primary, .good")) continue;
+    const setUp = (root: Element) => {
+      for (const b of root.parentElement!.querySelectorAll<HTMLElement>(".btn:not(.primary, .good, [data-wave])")) {
         b.dataset.wave = String((dealt++ % WAVES) + 1);
         b.dataset.critter = pick((b.textContent || b.getAttribute("aria-label") || "").trim());
       }
     };
-    tag(document.body);
-    const seen = new MutationObserver(changes => {
-      for (const c of changes) for (const n of c.addedNodes) if (n instanceof Element) tag(n);
+    setUp(document.body);
+    const added = new MutationObserver(changes => {
+      for (const c of changes) for (const n of c.addedNodes) if (n instanceof Element && n.isConnected) setUp(n);
     });
-    seen.observe(document.body, { childList: true, subtree: true });
+    added.observe(document.body, { childList: true, subtree: true });
 
     const timers = new Map<Element, number>();
-    const splash = (e: PointerEvent) => {
-      const b = (e.target as Element | null)?.closest?.(".btn:not(:disabled)");
-      if (!b) return;
+    function splash(b: Element, kind: keyof typeof LASTS) {
       clearTimeout(timers.get(b));
-      b.setAttribute("data-splash", "");
-      timers.set(
-        b,
-        window.setTimeout(() => {
-          b.removeAttribute("data-splash");
-          timers.delete(b);
-        }, SPLASH_MS),
-      );
+      b.setAttribute("data-splash", kind);
+      const done = () => {
+        b.removeAttribute("data-splash");
+        timers.delete(b);
+      };
+      timers.set(b, window.setTimeout(done, LASTS[kind]));
+    }
+
+    const tap = (e: PointerEvent) => {
+      const b = (e.target as Element | null)?.closest?.(".btn:not(:disabled)");
+      if (b) splash(b, "tap");
     };
-    document.addEventListener("pointerdown", splash);
+    document.addEventListener("pointerdown", tap);
+
+    // The tide: one button on screen after another, down the page and round
+    // again. One at a time keeps a page of buttons from draining the battery.
+    let turn = 0;
+    const tide = () => {
+      if (document.hidden) return;
+      const here = [...document.querySelectorAll(".btn:not(:disabled, .armed)")].filter(b => {
+        const { top, bottom, width } = b.getBoundingClientRect();
+        return width > 0 && top >= 0 && bottom <= window.innerHeight;
+      });
+      const next = here[turn++ % here.length];
+      if (next && !timers.has(next)) splash(next, "tide");
+    };
+    const onPhone = window.matchMedia("(hover: none) and (prefers-reduced-motion: no-preference)").matches;
+    if (onPhone) tide();
+    const tides = onPhone ? window.setInterval(tide, BETWEEN) : undefined;
+
     return () => {
-      seen.disconnect();
-      onScreen.disconnect();
-      document.removeEventListener("pointerdown", splash);
+      added.disconnect();
+      clearInterval(tides);
+      document.removeEventListener("pointerdown", tap);
       timers.forEach(clearTimeout);
     };
   }, []);

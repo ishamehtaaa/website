@@ -1,0 +1,41 @@
+"use client";
+import { useHydrated } from "@/lib/hooks";
+import type { Haul } from "@/server/flights";
+import { HaulIcon } from "./HaulIcon";
+import { Sun, type SunAt } from "./Sun";
+
+// The sea along the bottom of the page: boats going by under a sun that keeps
+// the visitor's own hours. Just for looking at, so screen readers skip it.
+export function Shore({ boats }: { boats: Haul[] }) {
+  // the server doesn't know what time it is where you are
+  const hour = useHydrated() ? new Date().getHours() : null;
+  return (
+    <div className="shore" aria-hidden="true">
+      {hour !== null && (
+        <span className={`sky ${skyAt(hour)}`}>
+          <Sun at={skyAt(hour)} />
+        </span>
+      )}
+      <i className="sea far" />
+      {boats.map(b => (
+        <span key={b} className={`boat ${b}`}>
+          <HaulIcon haul={b} />
+        </span>
+      ))}
+      <i className="sea" />
+      {/* a message in it: thrown in when someone signs the guestbook (home.css) */}
+      <svg className="bottle" viewBox="0 0 26 12">
+        <path d="M1.5 3.5Q1.5 1.5 3.5 1.5H14.5L19 4H22V8H19L14.5 10.5H3.5Q1.5 10.5 1.5 8.5Z" fill="#bfe3d0" fillOpacity=".75" stroke="#5f9d86" strokeWidth=".9" />
+        <path d="M22 4.2H24.6V7.8H22Z" fill="#b9794a" />
+        <path d="M5 4H12V8H5Z" fill="#fff8e6" stroke="#cbb98f" strokeWidth=".5" />
+      </svg>
+      <i className="sea near" />
+    </div>
+  );
+}
+
+function skyAt(hour: number): SunAt {
+  if (hour < 5 || hour >= 21) return "night";
+  if (hour < 9) return "rise";
+  return hour < 17 ? "noon" : "set";
+}

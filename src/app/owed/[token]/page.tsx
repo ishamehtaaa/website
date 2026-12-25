@@ -29,7 +29,7 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
           your share
         </p>
       )}
-      <ul className="ow-lines">
+      <ul className="ow-lines lines">
         {lines.map((l, i) => (
           <li key={i}>
             <div className="ow-line">

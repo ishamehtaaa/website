@@ -44,7 +44,7 @@ export function ShareDialog({
   friends: MoneyFriend[];
   shares: MoneySplit[];
   onAddFriend: (name: string) => Promise<MoneyFriend | null>;
-  onSave: (shares: ShareInput[]) => void;
+  onSave: (shares: ShareInput[]) => Promise<void>;
   // hide it from my list and totals, or bring it back
   onHide: (hidden: boolean) => void;
   // change it, when it was added by hand
@@ -101,37 +101,30 @@ export function ShareDialog({
       if (!amount) return setError(`give ${friends.find(f => f.id === id)?.name ?? "them"} a share, or untick them`);
       out.push({ friendId: id, amount });
     }
-    onSave(out);
+    return onSave(out);
   }
 
   return (
     <Modal
       title={tx.description}
+      okLabel="save"
       onSubmit={save}
       onCancel={onCancel}
-      actions={
+      start={
         <>
-          <span className="mn-dialog-start">
-            {onEdit && (
-              <button type="button" className="btn" onClick={onEdit}>
-                change
-              </button>
-            )}
-            <button type="button" className="btn" onClick={() => onHide(!tx.hidden)}>
-              {tx.hidden ? "unhide" : "hide"}
+          {onEdit && (
+            <button type="button" className="btn" onClick={onEdit}>
+              change
             </button>
-            {shares.length > 0 && (
-              <button type="button" className="btn" onClick={() => onSave([])}>
-                not shared
-              </button>
-            )}
-          </span>
-          <button type="button" className="btn" onClick={onCancel}>
-            cancel
+          )}
+          <button type="button" className="btn" onClick={() => onHide(!tx.hidden)}>
+            {tx.hidden ? "unhide" : "hide"}
           </button>
-          <button type="submit" className="btn primary">
-            save
-          </button>
+          {shares.length > 0 && (
+            <button type="button" className="btn" onClick={() => onSave([])}>
+              not shared
+            </button>
+          )}
         </>
       }
     >
@@ -201,7 +194,7 @@ export function ShareDialog({
 
         {picked.length > 0 && (
           <>
-            <nav className="switch" aria-label="how">
+            <div className="switch" role="group" aria-label="how">
               {(
                 [
                   ["even", "split with me"],
@@ -209,16 +202,11 @@ export function ShareDialog({
                   ["custom", "custom"],
                 ] as const
               ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={mode === k}
-                  onClick={() => switchMode(k)}
-                >
+                <button key={k} type="button" aria-pressed={mode === k} onClick={() => switchMode(k)}>
                   {label}
                 </button>
               ))}
-            </nav>
+            </div>
             <p className="note">
               they owe {formatMoney(theirs)} · your share {formatMoney(tx.amount - theirs)}
             </p>

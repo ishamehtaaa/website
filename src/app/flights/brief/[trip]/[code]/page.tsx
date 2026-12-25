@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Out } from "@/components/Out";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type DayKind, type Itinerary, type Source } from "@/server/briefs";
@@ -205,7 +206,7 @@ function Plan({ it, plannedAt }: { it: Itinerary; plannedAt: string | null }) {
           </ul>
         </div>
       )}
-      <ol className="days">
+      <ol className="days lines">
         {it.days.map(d => (
           <li key={d.date} className={d.kind}>
             <div className="d-head">
@@ -230,9 +231,7 @@ function Plan({ it, plannedAt }: { it: Itinerary; plannedAt: string | null }) {
                       {x.source && (
                         <>
                           {" "}
-                          <a href={x.source} target="_blank" rel="noopener noreferrer">
-                            source
-                          </a>
+                          <Out href={x.source}>source</Out>
                         </>
                       )}
                     </span>
@@ -258,9 +257,9 @@ function Sources({ list }: { list: Source[] }) {
   return (
     <p className="c-src">
       {list.map((s, i) => (
-        <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" title={s.title}>
+        <Out key={i} href={s.url} title={s.title}>
           {s.who}
-        </a>
+        </Out>
       ))}
     </p>
   );

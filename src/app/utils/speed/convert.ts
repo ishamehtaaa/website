@@ -47,7 +47,7 @@ export async function probe(file: File): Promise<Probe> {
   }
 }
 
-export type ConvertOptions = {
+type ConvertOptions = {
   speed: number;
   signal: AbortSignal;
   onProgress: (fraction: number) => void;

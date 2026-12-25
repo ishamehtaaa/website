@@ -13,6 +13,7 @@ export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
   Number.isNaN(ms(iso)) ? iso : new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
 export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" }); // Mar 14
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
+export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
 
 export const LEVEL_LABEL: Record<Level, string> = {
   book: "book",

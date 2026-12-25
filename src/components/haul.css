@@ -1,0 +1,21 @@
+/* the boats (HaulIcon.tsx): a wooden boat, a sailboat, a cruise ship. Pulled in
+   by globals.css, since the not-found page can turn up anywhere. */
+.haul {
+  flex: none;
+  width: 24px;
+  height: 20px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.h-foam { stroke: var(--foam); stroke-width: 1.4; }
+.h-wood { fill: #b9794a; stroke: #7d4a28; stroke-width: 0.8; }
+.h-plank { stroke: #7d4a28; stroke-width: 0.8; }
+.h-oar { stroke: #d9a873; stroke-width: 1.3; }
+.h-blade { fill: #d9a873; }
+.h-sail, .h-cabin { fill: #fff; stroke: #8a857c; stroke-width: 0.8; }
+.h-jib { fill: #f0a43a; }
+.h-hull, .h-funnel { fill: #e8664f; }
+.h-ship { fill: #3f7fa3; }
+.h-line { stroke: #fff; stroke-width: 0.9; }
+.h-window { stroke: #3f7fa3; stroke-width: 1.4; }

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { api, errorMessage } from "@/lib/api";
-import { submitOnModEnter, useArmed } from "@/lib/hooks";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { Tabs } from "@/components/Tabs";
+import { api } from "@/lib/api";
+import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { Markup } from "@/lib/markup";
 import { slugify } from "@/lib/slug";
 import { POST_PLACES, PROJECT_STATUSES, type PostKind, type ProjectStatus } from "@/lib/types";
@@ -26,50 +28,33 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
   const [body, setBody] = useState(post?.body ?? "");
   const [published, setPublished] = useState(post ? post.publishedAt !== null : false);
   const pictures = usePictures(post?.pictures);
-  const [preview, setPreview] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useArmed<true>();
-  const [error, setError] = useState("");
+  const [view, setView] = useState<"write" | "preview">("write");
+  const { busy, error, save } = useSave();
 
   const link = slugEdited ? slug : slugify(title);
 
-  async function save(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || pictures.uploading) return;
-    setBusy(true);
-    setError("");
-    try {
+    if (pictures.uploading) return;
+    save("couldn’t save that", async () => {
       const data = { kind, status, link: projectLink, title, slug: link, body, published, pictures: pictures.ids };
-      type Saved = { slug: string };
-      const saved = post
-        ? await api<Saved>(`/api/posts/${post.id}`, { method: "PUT", body: data })
-        : await api<Saved>("/api/posts", { body: data });
+      const saved = await api<{ slug: string }>(post ? `/api/posts/${post.id}` : "/api/posts", { method: post ? "PUT" : "POST", body: data });
       router.replace(`${path}/${saved.slug}`);
       router.refresh();
-    } catch (err) {
-      setBusy(false);
-      setError(errorMessage(err, "couldn’t save that"));
-    }
+    });
   }
 
-  async function remove() {
-    if (!post) return;
-    if (!armed) return setArmed(true);
-    setBusy(true);
-    try {
-      await api(`/api/posts/${post.id}`, { method: "DELETE" });
+  const remove = () =>
+    save("couldn’t delete that", async () => {
+      await api(`/api/posts/${post!.id}`, { method: "DELETE" });
       router.replace(path);
       router.refresh();
-    } catch (err) {
-      setBusy(false);
-      setError(errorMessage(err, "couldn’t delete that"));
-    }
-  }
+    });
 
   return (
     <form
       className="post-editor column form"
-      onSubmit={save}
+      onSubmit={submit}
       onKeyDown={submitOnModEnter}
       {...pictures.formProps}
     >
@@ -113,15 +98,8 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
         </div>
       )}
       <div>
-        <div className="tabs" role="tablist" aria-label="body">
-          <button type="button" role="tab" aria-selected={!preview} className={`tab${preview ? "" : " active"}`} onClick={() => setPreview(false)}>
-            write
-          </button>
-          <button type="button" role="tab" aria-selected={preview} className={`tab${preview ? " active" : ""}`} onClick={() => setPreview(true)}>
-            preview
-          </button>
-        </div>
-        {preview ? (
+        <Tabs label="body" options={["write", "preview"]} value={view} onPick={setView} />
+        {view === "preview" ? (
           <div className="post-body post-preview">
             {body.trim() ? <Markup text={body} /> : <p className="note">nothing written yet</p>}
           </div>
@@ -145,9 +123,7 @@ export function PostEditor({ kind, post }: { kind: PostKind; post?: PostView }) 
           cancel
         </Link>
         {post && (
-          <button type="button" className={`btn del${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
-            {armed ? "delete?" : "delete"}
-          </button>
+          <ConfirmButton disabled={busy} onConfirm={remove} />
         )}
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { Shore } from "@/components/Shore";
 import { TopBar } from "@/components/TopBar";
 import { isOwner } from "@/server/auth";
 import { listGuestbook, visitCount } from "@/server/home";
@@ -14,6 +15,7 @@ export default async function Home() {
         <p className="sub">currently under construction… see you soon</p>
         <VisitCount initial={visitCount()} />
       </main>
+      <Shore boats={["long", "medium", "short"]} />
       <Guestbook initial={listGuestbook()} owner={await isOwner()} />
     </div>
   );
