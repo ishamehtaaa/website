@@ -62,7 +62,7 @@ function Verdict({ reading, was }: { reading: Reading; was?: Reading | null }) {
         {plural(flagged, "flagged phrase")}
         {was && `, was ${was.flagged}`}
         {score?.shortText && " · too short to score well"}
-        {paras.some(p => p.ai) && " · orange line = AI paragraph"}
+        {paras.some(p => p.ai) && " · orange line = AI, gets cut"}
       </p>
     </div>
   );
@@ -88,6 +88,7 @@ function Article({ paras }: { paras: Shown[] }) {
 
 function CutList({ cut }: { cut: Cut }) {
   const rows = [
+    ["sections", cut.sections],
     ["names", cut.names],
     ["numbers", cut.numbers],
     ["citations", cut.refs],
@@ -318,7 +319,7 @@ export function Wiki() {
           </button>
         )}
       </div>
-      {rewrite && <CutList cut={rewrite.cut} />}
+      {rewrite && (rewrite.text === source ? <p className="note">nothing needed changing</p> : <CutList cut={rewrite.cut} />)}
       <div className="sides" data-side={side}>
         <Tabs label="which version" options={SIDES} value={side} onPick={setSide} />
         <section>

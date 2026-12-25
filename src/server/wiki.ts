@@ -57,9 +57,13 @@ export type Reading = {
 const AI_PARAGRAPH = 0.9;
 
 const flagsIn = (p: Para) => (p.kind === "text" ? findMatches(p.plain) : []);
-const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+// Words alone, to match a paragraph to the detector's preview of it.
+const squash = (s: string) => s.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim();
 
-function shown(p: Para, high: string[] = []): Shown {
+type Judge = (paragraph: string) => boolean;
+const nobody: Judge = () => false;
+
+function shown(p: Para, isAI: Judge = nobody): Shown {
   const matches = flagsIn(p);
   const bits: Shown["bits"] = [];
   let at = 0; // where this bit starts in p.plain
@@ -82,23 +86,31 @@ function shown(p: Para, high: string[] = []): Shown {
     else if (from < end) bits.push({ text: p.plain.slice(from, end) });
     at = end;
   }
-  const ai = p.kind === "text" && high.some(start => squash(p.plain).startsWith(start));
+  const ai = p.kind === "text" && isAI(p.plain);
   return { kind: p.kind, bits, ...(ai && { ai }) };
 }
 
-const reading = (paras: Para[], high?: string[]): Reading => ({
-  paras: paras.map(p => shown(p, high)),
+const reading = (paras: Para[], isAI?: Judge): Reading => ({
+  paras: paras.map(p => shown(p, isAI)),
   flagged: paras.reduce((n, p) => n + flagsIn(p).length, 0),
   words: countWords(proseOf(paras)),
 });
+
+// The score for some prose, and which of its paragraphs are AI. One too short to
+// score by itself goes by the whole text.
+async function judge(prose: string): Promise<{ score: Score; isAI: Judge }> {
+  const { paragraphs, ...score } = await detect(prose);
+  const all = score.pAI >= AI_PARAGRAPH;
+  const each = paragraphs.map(p => ({ start: squash(p.preview.replace(/\.\.\.$/, "")), ai: p.unreliable ? all : p.pAI >= AI_PARAGRAPH }));
+  return { score, isAI: text => each.find(p => p.start && squash(text).startsWith(p.start))?.ai ?? all };
+}
 
 async function scored(paras: Para[]): Promise<Reading> {
   const prose = proseOf(paras);
   if (!prose) return { ...reading(paras), why: "there’s no prose in that to score" };
   try {
-    const { paragraphs, ...score } = await detect(prose);
-    const high = paragraphs.filter(p => p.pAI >= AI_PARAGRAPH && !p.unreliable).map(p => squash(p.preview.replace(/\.\.\.$/, "")));
-    return { ...reading(paras, high), score };
+    const { score, isAI } = await judge(prose);
+    return { ...reading(paras, isAI), score };
   } catch (err) {
     return { ...reading(paras), why: err instanceof HttpError ? err.message : "the AI detector didn’t answer" };
   }
@@ -131,7 +143,10 @@ export function rewriteStream(article: string, signal: AbortSignal): ReadableStr
       };
       let sent = 0;
       try {
+        // with no detector nothing counts as AI, so nothing is cut
+        const isAI = await judge(plainText(article)).then(j => j.isAI, () => nobody);
         const { final } = await rewriteArticle(article, callClaude, {
+          isAI,
           onText: text => {
             if (failed.signal.aborted || Date.now() - sent < SEND_EVERY) return;
             sent = Date.now();

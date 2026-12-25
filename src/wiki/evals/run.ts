@@ -26,13 +26,15 @@ import { fileURLToPath } from "node:url";
 import { claudeCaller } from "../claude.ts";
 import { compare, plainText } from "../markup.ts";
 import { joined, MODEL, rewriteArticle } from "../pipeline.ts";
-import { CRITIC_SYS, SYS } from "../rules.ts";
+import { CRITIC_SYS, EDIT_SYS, SYS } from "../rules.ts";
 import { stanceHits } from "../stance.ts";
 
 type Case = {
   file: string;
   name: string;
   input: string;
+  ai?: boolean; // false: treat it as written by a person, so only edited
+  facts?: string[]; // worth keeping, but a cut may lose them (a warning)
   maxRatio?: number;
   mustKeep?: string[];
   atMostOf?: { terms: string[]; max: number; label: string };
@@ -72,12 +74,12 @@ function readJson<T>(path: string, fallback: T): T {
   }
 }
 const cache: Record<string, Output> = flags.has("--fresh") ? {} : readJson(CACHE_PATH, {});
-const cacheKey = (input: string) => createHash("sha256").update([MODEL, SYS, CRITIC_SYS, input].join("\x00")).digest("hex").slice(0, 16);
+const cacheKey = (input: string, ai: boolean) => createHash("sha256").update([MODEL, SYS, CRITIC_SYS, EDIT_SYS, String(ai), input].join("\x00")).digest("hex").slice(0, 16);
 
-async function pipelineOutput(input: string) {
-  const key = cacheKey(input);
+async function pipelineOutput({ input, ai = true }: Case) {
+  const key = cacheKey(input, ai);
   if (cache[key]) return { ...cache[key], cached: true };
-  const { final, criticRevised } = await rewriteArticle(input, callClaude);
+  const { final, criticRevised } = await rewriteArticle(input, callClaude, { isAI: () => ai });
   cache[key] = { final, criticRevised };
   return { final, criticRevised, cached: false };
 }
@@ -88,7 +90,7 @@ function checkCase(c: Case, out: string) {
   for (const { key, hits } of stanceHits(plainText(out))) {
     problems.push(`stance survived (${key}): ${hits.join(", ")}`);
   }
-  const cap = c.maxRatio ?? 0.7;
+  const cap = c.maxRatio ?? (c.ai === false ? 1 : 0.5);
   const ratio = plainText(out).length / plainText(c.input).length;
   if (ratio > cap) problems.push(`too long: ${Math.round(ratio * 100)}% of input (cap ${Math.round(cap * 100)}%)`);
   for (const t of c.mustKeep ?? []) {
@@ -130,7 +132,7 @@ await Promise.all(
   Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
     for (let c; (c = queue.shift()); ) {
       try {
-        const { final, criticRevised, cached } = await pipelineOutput(c.input);
+        const { final, criticRevised, cached } = await pipelineOutput(c);
         results.push({ c, final, criticRevised, cached, problems: checkCase(c, final) });
       } catch (e) {
         results.push({ c, final: null, criticRevised: false, cached: false, problems: ["pipeline error: " + (e as Error).message] });
@@ -175,6 +177,8 @@ for (const r of results) {
   const tags = [r.criticRevised && "critic revised", r.cached && "cached"].filter(Boolean);
   console.log(`${ok ? "PASS" : "FAIL"}  ${r.c.name}${tags.length ? "  (" + tags.join(", ") + ")" : ""}`);
   for (const p of r.problems) console.log(`      - ${p}`);
+  const gone = (r.c.facts ?? []).filter(f => !r.final?.includes(f));
+  if (gone.length) console.log(`      cut: ${gone.join(", ")}`);
   if (r.pAI !== undefined && r.pAI > (r.c.maxPAI ?? 0.5)) {
     warned++;
     console.log(`      ⚠ detector: output p(AI) ${r.pAI} exceeds maxPAI ${r.c.maxPAI ?? 0.5} (warning, not a failure)`);

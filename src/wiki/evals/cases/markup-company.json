@@ -1,7 +1,17 @@
 {
   "name": "markup kept (company with refs, links, infobox, list)",
   "notes": "Wikipedia markup in, markup out: refs stay with their claims, the infobox, heading and list are untouched, and nothing is added.",
-  "maxRatio": 0.8,
-  "mustKeep": ["{{Infobox company", "== History ==", "* [[Austin, Texas|Austin]] office", "'''Acme Robotics'''", "[[Jane Doe]]", "<ref name=\"stat\">{{cite news |title=Acme at ten |work=Statesman |year=2022}}</ref>", "2012", "300", "2019"],
-  "input": "{{Infobox company\n| name = Acme Robotics\n| founded = 2012\n}}\n'''Acme Robotics''' is a world-renowned pioneer in cutting-edge [[automation]] nestled in the heart of [[Austin, Texas]].<ref name=\"stat\">{{cite news |title=Acme at ten |work=Statesman |year=2022}}</ref> It was founded in 2012 by the visionary engineer [[Jane Doe]].<ref name=\"stat\" /> Many believe Acme is a testament to the power of innovation.\n\n== History ==\nThe company boasts over 300 employees, underscoring its remarkable growth.<ref>{{cite web |title=About |url=https://example.com/about}}</ref> In 2019 it garnered the prestigious National Robotics Award, cementing its pivotal role in the ever-evolving robotics landscape.<ref name=\"stat\" />\n\n== Offices ==\n* [[Austin, Texas|Austin]] office\n* Dallas office\n\n[[Category:Robotics companies]]"
+  "mustKeep": [
+    "{{Infobox company",
+    "== Offices ==",
+    "* [[Austin, Texas|Austin]] office",
+    "[[Category:Robotics companies]]"
+  ],
+  "input": "{{Infobox company\n| name = Acme Robotics\n| founded = 2012\n}}\n'''Acme Robotics''' is a world-renowned pioneer in cutting-edge [[automation]] nestled in the heart of [[Austin, Texas]].<ref name=\"stat\">{{cite news |title=Acme at ten |work=Statesman |year=2022}}</ref> It was founded in 2012 by the visionary engineer [[Jane Doe]].<ref name=\"stat\" /> Many believe Acme is a testament to the power of innovation.\n\n== History ==\nThe company boasts over 300 employees, underscoring its remarkable growth.<ref>{{cite web |title=About |url=https://example.com/about}}</ref> In 2019 it garnered the prestigious National Robotics Award, cementing its pivotal role in the ever-evolving robotics landscape.<ref name=\"stat\" />\n\n== Offices ==\n* [[Austin, Texas|Austin]] office\n* Dallas office\n\n[[Category:Robotics companies]]",
+  "facts": [
+    "Jane Doe",
+    "2012",
+    "300",
+    "2019"
+  ]
 }

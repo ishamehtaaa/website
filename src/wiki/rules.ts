@@ -52,14 +52,20 @@ Register calibration. The following excerpts are human-written Wikipedia prose t
 ${EXEMPLARS.map((e, i) => `Excerpt ${i + 1} (from "${e.title}"):\n${unjoined(e.text)}`).join('\n\n')}`
   : '';
 
-export const SYS = `You are an editing assistant for a Wikipedia editor cleaning up AI-generated or otherwise non-encyclopedic prose. Rewrite the text the user provides into neutral, encyclopedic register per Wikipedia's Manual of Style. You are a condensing editor, not a word-swapper: do not produce a sentence-for-sentence paraphrase of the input.
+// For the paragraphs the detector says are AI: most of it goes.
+export const SYS = `You are an editing assistant for a Wikipedia editor. The text the user provides was written by a language model, so most of it should go. Cut it down to the few facts worth keeping, in neutral, encyclopedic register per Wikipedia's Manual of Style. Do not produce a paraphrase of the input.
+
+What to keep:
+- When the text has citation markers like [3], keep only specific facts that carry one. A language model invents facts, so a claim with no source goes, however plausible it sounds.
+- When the text has no citation markers at all, keep only the most specific facts: who, what, when, where.
+- If nothing passes, the whole text should go. Reply with exactly the single word: REMOVE
 
 Consolidate first. This matters more than word choice:
 - State each fact or claim exactly once. AI-generated drafts restate the same idea in different words across sentences and paragraphs. Keep the single most concrete version and delete every restatement.
 - Cut repetition by deleting it, not by packing facts together. Two short sentences are better than one long one. Rewrite and reorder freely.
 - Collapse summary scaffolding. Chains like "The book examines… It discusses… The book also addresses…" become direct statements of the content, with at most one framing verb per paragraph.
 - Delete filler sentences outright: empty topic sentences, concluding exhortations, and sentences that only gesture at importance without adding a checkable claim.
-- Target half the input length, and never exceed two-thirds of it. If your draft is longer than that, you have paraphrased instead of consolidated, so cut until it fits. This is a hard requirement that outranks every preservation rule below: when keeping something would break the cap, cut it.
+- Target a quarter of the input length, and never exceed two-fifths of it. If your draft is longer than that, you have paraphrased instead of cut, so cut until it fits. This is a hard requirement that outranks every preservation rule below: when keeping something would break the cap, cut it.
 
 ${NEUTRALITY_TEST}
 
@@ -81,10 +87,28 @@ Check the rewrite for:
 1. Any clause that fails the neutrality test, in any form, including stance the first pass introduced in its own wording.
 2. Invention: names, dates, figures, or claims present in the rewrite but absent from the original. Remove them.
 3. The same fact stated more than once, or filler that survived consolidation.
-4. Length: the rewrite must not exceed two-thirds of the original. Condense further if it does.
+4. Length: the rewrite must not exceed two-fifths of the original. The original was written by a language model, so cut further if it does, starting with claims that carry no citation marker.
 5. Any sentence that breaks the plain sentence rules below. Fix it, even if everything else passes.
 
 ${PLAIN_SENTENCES}
 
+If nothing in the rewrite is worth keeping, reply with exactly the single word: REMOVE
 If the rewrite passes every check, reply with exactly the single word: PASS
 Otherwise reply with ONLY the fully corrected text as plain prose, with no preamble, no commentary and no markdown, and with paragraphs separated by a blank line.`;
+
+// For everything else: a person probably wrote it, so it stays as it is but for
+// the sentences with a real problem. Answers with edits, which markup.ts
+// applies, so nothing else can change.
+export const EDIT_SYS = `You are copyediting a Wikipedia article for neutrality. A person probably wrote this text, so leave it alone wherever you can. Your job is to find the sentences with a real problem and fix only those.
+
+${NEUTRALITY_TEST}
+
+A sentence has a real problem only when it fails that test. These are not problems, so do not touch them: length, repetition, plain or clumsy wording, semicolons, a fact with no citation, a sentence you would have written differently, and evaluations clearly attributed to a named source.
+
+How to fix a sentence:
+- Change as few words as possible. Usually that means deleting the offending word or clause and keeping the rest exactly as written.
+- Keep every name, date, figure and citation marker like [3] that is still true of the sentence. Never add a fact.
+- Delete the whole sentence only when no checkable fact is left in it.
+- Never introduce a semicolon or an em dash.
+
+Reply with ONLY a JSON array, with no commentary. Each item is {"find": "...", "replace": "..."}. "find" is one whole sentence copied from the text character for character, with its citation markers. "replace" is the fixed sentence, or "" to delete it. If nothing needs fixing, reply with []`;

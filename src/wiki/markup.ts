@@ -179,17 +179,31 @@ function lines(s: string): Line[] {
   return out;
 }
 
+// Prose split after each blank line.
+function paragraphs(toks: Tok[]): Tok[][] {
+  const out: Tok[][] = [[]];
+  toks.forEach((t, i) => {
+    const last = out.at(-1)!;
+    last.push(t);
+    const blank = t.raw === "\n" && toks[i - 1]?.raw === "\n";
+    if (blank && last.some(x => x.raw.trim())) out.push([]);
+  });
+  return out;
+}
+
 // ---- for the rewriter ----
 
-type Run = { text: string; marks: Map<number, string>; wraps: { raw: string; label: string }[]; base: number };
+type Part = { start: number; end: number; raw: string; kind: Tok["kind"]; label: string }; // where a token sits in the run's text
+export type Run = { ai: boolean; text: string; parts: Part[]; marks: Map<number, string>; wraps: { raw: string; label: string }[]; base: number };
 export type Piece = { keep: string } | { run: Run };
 
 const MIN_WORDS = 12; // less than this isn't worth a rewrite
 export const countWords = (s: string) => (s.match(/[\p{L}\p{N}’'-]+/gu) || []).length;
 
 // The article in order: what to leave exactly as it is, and the runs of prose
-// to rewrite. Joined back up, the raw parts are the article.
-export function pieces(article: string): Piece[] {
+// for Claude, split where paragraphs change between AI and not. Joined back up,
+// the raw parts are the article.
+export function pieces(article: string, isAI: (paragraph: string) => boolean): Piece[] {
   // plain text can have its own [3]s: number ours after them
   const base = Math.max(0, ...[...article.matchAll(/\[(\d{1,4})\]/g)].map(m => Number(m[1])));
   let n = base;
@@ -201,6 +215,7 @@ export function pieces(article: string): Piece[] {
     else out.push({ keep: raw });
   };
   let toks: Tok[] = [];
+  let ai = false;
   const flush = () => {
     const raw = toks.map(t => t.raw).join("");
     const body = toks.map(t => t.label).join("");
@@ -208,19 +223,20 @@ export function pieces(article: string): Piece[] {
     else {
       const marks = new Map<number, string>();
       const wraps: Run["wraps"] = [];
+      const parts: Part[] = [];
       let text = "";
-      for (const t of toks) {
-        if (t.kind === "mark") {
-          marks.set(++n, t.raw);
-          text += `[${n}]`;
-        } else {
-          if (t.kind === "wrap" && t.label.trim()) wraps.push({ raw: t.raw, label: t.label });
-          text += t.label;
-        }
+      const [from, to] = [toks.findIndex(t => t.raw.trim()), toks.findLastIndex(t => t.raw.trim()) + 1];
+      for (const t of toks.slice(from, to)) {
+        if (t.kind === "mark") marks.set(++n, t.raw);
+        if (t.kind === "wrap" && t.label.trim()) wraps.push({ raw: t.raw, label: t.label });
+        const label = t.kind === "mark" ? `[${n}]` : t.label;
+        parts.push({ start: text.length, end: text.length + label.length, raw: t.raw, kind: t.kind, label });
+        text += label;
       }
-      keep(raw.match(/^\s*/)![0]);
-      out.push({ run: { text: text.trim(), marks, wraps, base } });
-      keep(raw.match(/\s*$/)![0]);
+      const rawOf = (some: Tok[]) => some.map(t => t.raw).join("");
+      keep(rawOf(toks.slice(0, from)));
+      out.push({ run: { ai, text, parts, marks, wraps, base } });
+      keep(rawOf(toks.slice(to)));
     }
     toks = [];
   };
@@ -228,7 +244,14 @@ export function pieces(article: string): Piece[] {
     if (line.keep) {
       flush();
       keep(line.toks.map(t => t.raw).join(""));
-    } else toks.push(...line.toks);
+      continue;
+    }
+    for (const para of paragraphs(line.toks)) {
+      const plain = tidy(para.map(t => t.label).join("")).trim();
+      if (plain && toks.some(t => t.raw.trim()) && isAI(plain) !== ai) flush();
+      if (plain) ai = isAI(plain);
+      toks.push(...para);
+    }
   }
   flush();
   return out;
@@ -273,6 +296,60 @@ export function restore(text: string, run: Run): string {
     segs = segs.toSpliced(i, 1, { s: s.slice(0, start), done: false }, { s: w.raw, done: true }, { s: s.slice(start + w.label.length), done: false });
   }
   return segs.map(g => g.s).join("");
+}
+
+export type Edit = { find: string; replace: string };
+
+// A run with a few of its sentences changed. Everything outside them is the
+// original, character for character.
+export function applyEdits(run: Run, edits: Edit[]): string {
+  const spans: { from: number; to: number; replace: string }[] = [];
+  for (const { find, replace } of edits) {
+    let from = run.text.indexOf(find);
+    if (!find.trim() || from < 0 || run.text.indexOf(find, from + 1) >= 0) continue; // not there, or no telling which
+    // a number the sentence never had is made up
+    const had = numbers(find);
+    if ([...numbers(replace)].some(n => !had.has(n))) continue;
+    let to = from + find.length;
+    // a link or a ref goes whole or not at all
+    for (const p of run.parts) {
+      if (p.kind === "text" || p.end <= from || p.start >= to) continue;
+      from = Math.min(from, p.start);
+      to = Math.max(to, p.end);
+    }
+    const text = run.text.slice(from, run.text.indexOf(find)) + replace.trim() + run.text.slice(run.text.indexOf(find) + find.length, to);
+    if (!text && run.text[to] === " ") to++;
+    if (spans.some(s => from < s.to && to > s.from)) continue;
+    spans.push({ from, to, replace: text });
+  }
+  spans.sort((a, b) => a.from - b.from);
+
+  // the original's own markup between two places in the text
+  const raw = (from: number, to: number) =>
+    run.parts
+      .map(p => {
+        if (p.kind === "text") return p.raw.slice(Math.max(0, from - p.start), Math.max(0, to - p.start));
+        return p.start >= from && p.end <= to && (p.start < to || to === run.text.length) ? p.raw : "";
+      })
+      .join("");
+  let out = "";
+  let at = 0;
+  for (const s of spans) {
+    const inside = run.parts.filter(p => p.kind === "wrap" && p.start >= s.from && p.end <= s.to);
+    out += raw(at, s.from) + restore(s.replace, { ...run, wraps: inside });
+    at = s.to;
+  }
+  return out + raw(at, run.text.length);
+}
+
+// Headings with nothing left under them, once their prose is gone.
+export function dropEmptySections(article: string): string {
+  const empty = /^(={2,})[^=\n][^\n]*?\1[ \t]*\n\s*(?=(={2,})[^=\n]|(?![\s\S]))/gm;
+  for (;;) {
+    const next = article.replace(empty, (all, level: string, after?: string) => (after && after.length > level.length ? all : ""));
+    if (next === article) return article.trimEnd();
+    article = next;
+  }
 }
 
 const REF = /<ref\b[^<>]*\/>|<ref\b[^>]*>[\s\S]*?<\/ref\s*>/gi;
@@ -422,7 +499,7 @@ function names(s: string): Set<string> {
   return out;
 }
 
-export type Cut = { names: string[]; numbers: string[]; refs: string[]; links: string[]; other: string[]; added: string[] };
+export type Cut = { sections: string[]; names: string[]; numbers: string[]; refs: string[]; links: string[]; other: string[]; added: string[] };
 
 // What the original had that the rewrite doesn't, and any markup that's in
 // the rewrite but never was in the original.
@@ -434,7 +511,10 @@ export function compare(source: string, result: string): Cut {
   const digits = numbers(b);
   const years = new Set([...kept.keys()].map(d => d.slice(-4)));
   const low = b.toLowerCase();
+  const heads = (s: string) => read(s).flatMap(p => (p.kind === "head" ? [p.plain] : []));
+  const left = new Set(heads(result));
   return {
+    sections: heads(source).filter(h => !left.has(h)),
     names: [...names(a)].filter(n => !low.includes(n.toLowerCase())),
     numbers: [...[...dates(a)].filter(([k]) => !kept.has(k)).map(([, shown]) => shown), ...[...numbers(a)].filter(n => !digits.has(n) && !years.has(n))],
     refs: lost(from.refs, to.refs),

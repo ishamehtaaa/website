@@ -1,0 +1,12 @@
+{
+  "name": "human text, two bad sentences",
+  "notes": "Text a person wrote. The two promotional sentences are fixed and every other one stays word for word, semicolon included.",
+  "ai": false,
+  "mustKeep": [
+    "The mill was built in 1784 on the [[River Derwent]] and extended twice, in 1811 and 1840.<ref>Smith 1998, p. 12.</ref>",
+    "The wheel was taken out in 1902; nobody recorded where it went.",
+    "It has been a house since 1967.",
+    "1840"
+  ],
+  "input": "The mill was built in 1784 on the [[River Derwent]] and extended twice, in 1811 and 1840.<ref>Smith 1998, p. 12.</ref> It is a truly stunning masterpiece of industrial design. The wheel was taken out in 1902; nobody recorded where it went. Its visionary owner, [[Thomas Hale]], sold the building to the council in 1951.<ref>Smith 1998, p. 40.</ref> It has been a house since 1967."
+}
