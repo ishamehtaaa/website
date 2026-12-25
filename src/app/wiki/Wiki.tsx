@@ -42,40 +42,30 @@ function remember(saved: Saved | null) {
   }
 }
 
-const inHundred = (x: number) => Math.round(x * 100);
-const readsLike = (s: Score) =>
-  s.verdict.startsWith("AI-typical") ? "reads like AI" : s.verdict === "human-typical" ? "reads like a person wrote it" : "might be AI";
+const outOf100 = (s: Score) => Math.round(s.pAI * 100);
 
-function Verdict({ reading, after }: { reading: Reading; after?: boolean }) {
-  const { score, why, flagged, words } = reading;
-  const phrases = `${plural(flagged, "flagged phrase")} in ${plural(words, "word")}.`;
-  if (!score) {
-    return (
-      <p className="verdict">
-        {why ? `no score: ${why}.` : "scoring…"} {phrases}
-      </p>
-    );
-  }
-  const human = score.atThisLevel?.falseFlaggedHuman;
-  const bench = score.benchmark;
+function Verdict({ reading, was }: { reading: Reading; was?: Reading | null }) {
+  const { score, why, flagged, paras } = reading;
   return (
-    <div className="verdict">
-      <p>
-        <b>{after ? `now ${readsLike(score)}` : readsLike(score)}.</b>{" "}
-        {human !== undefined && `about ${inHundred(human)} in 100 human-written samples score this high too. `}
-        {score.shortText && "it’s short, so don’t lean on that. "}
-        {phrases}
+    <div>
+      <p className="verdict">
+        {score ? (
+          <>
+            <b>AI score: {outOf100(score)}/100</b>
+            {was?.score && `, was ${outOf100(was.score)}`}
+          </>
+        ) : why ? (
+          `no AI score: ${why}`
+        ) : (
+          "scoring…"
+        )}
       </p>
-      <details className="fold">
-        <summary>how it’s scored</summary>
-        <p className="meta">
-          the detector gave this {score.pAI}, where 1 is AI.{" "}
-          {typeof bench === "object" &&
-            `it was tested on ${bench.samples.ai} AI and ${bench.samples.human} human Wikipedia samples (AUROC ${bench.auroc}). `}
-          {score.atThisLevel && `a score this high caught ${inHundred(score.atThisLevel.caughtAI)}% of the AI ones. `}
-          a line in the margin marks a paragraph that reads like AI by itself. none of this is proof, so check the sources and page history.
-        </p>
-      </details>
+      <p className="meta">
+        {plural(flagged, "flagged phrase")}
+        {was && `, was ${was.flagged}`}
+        {score?.shortText && " · too short to score well"}
+        {paras.some(p => p.ai) && " · orange line = AI paragraph"}
+      </p>
     </div>
   );
 }
@@ -101,17 +91,17 @@ function Article({ paras }: { paras: Shown[] }) {
 function CutList({ cut }: { cut: Cut }) {
   const rows = [
     ["names", cut.names],
-    ["dates and numbers", cut.numbers],
-    ["refs", cut.refs],
+    ["numbers", cut.numbers],
+    ["citations", cut.refs],
     ["links", cut.links],
-    ["other markup", cut.other],
-    ["not in the original", cut.added],
+    ["templates", cut.other],
   ] as const;
   const some = rows.filter(([, items]) => items.length);
-  if (!some.length) return <p className="note">no names, numbers, refs or links were cut.</p>;
+  const added = cut.added.length > 0 && <p className="err">not in the original: {cut.added.join(" · ")}</p>;
+  if (!some.length) return added || <p className="note">no names, numbers, citations or links are missing</p>;
   return (
     <section>
-      <h2 className="shead">what got cut</h2>
+      <h2 className="shead">missing from the rewrite</h2>
       <dl className="cut">
         {some.map(([name, items]) => (
           <div key={name}>
@@ -120,6 +110,7 @@ function CutList({ cut }: { cut: Cut }) {
           </div>
         ))}
       </dl>
+      {added}
     </section>
   );
 }
@@ -308,7 +299,7 @@ export function Wiki() {
   return (
     <main className="wiki-stack">
       <div className="column" aria-live="polite">
-        {error ? <p className="err">{error}</p> : rewrite ? <Verdict reading={rewrite.reading} after /> : <p className="note">{status}</p>}
+        {error ? <p className="err">{error}</p> : rewrite ? <Verdict reading={rewrite.reading} was={before} /> : <p className="note">{status}</p>}
       </div>
       <div className="form-actions">
         {error && !rewrite ? (

@@ -2,12 +2,9 @@
   .wiki-stack { display: grid; gap: var(--space-5); }
   .wiki-stack > * { min-width: 0; }
 
-  .verdict {
-    b { font-weight: 600; color: var(--strong); }
-    .fold { margin-top: var(--space-1); }
-  }
+  .verdict b { font-weight: 600; color: var(--strong); }
 
-  /* what got cut: a name for each kind, then the things themselves */
+  /* what the rewrite is missing: a name for each kind, then the things themselves */
   .cut {
     margin: 0;
     max-width: var(--column);
