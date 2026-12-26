@@ -56,11 +56,14 @@ test("a damaged database fails the backup and leaves the good ones", () => {
   assert.deepEqual(kept(), good);
 });
 
-test("--keep holds on to the newest backups and nothing else goes", () => {
+test("--keep holds on to its newest backups, and never deletes one made by hand", () => {
   fs.mkdirSync(backups);
   fs.writeFileSync(path.join(backups, "before-the-move.db"), "mine");
+  for (let i = 0; i < 3; i++) assert.equal(backup().status, 0);
+  const byHand = kept();
+  assert.equal(byHand.length, 4);
   for (let i = 0; i < 4; i++) assert.equal(backup("--keep", "2").status, 0);
-  assert.equal(kept().filter(f => /^\d{4}-/.test(f)).length, 2);
-  assert.ok(kept().includes("before-the-move.db"));
+  assert.equal(kept().length, 6);
+  for (const file of byHand) assert.ok(kept().includes(file), `${file} is still there`);
   assert.notEqual(backup("--keep", "none").status, 0);
 });

@@ -221,18 +221,18 @@ The production `docker-compose.yml` and Caddy config live in the deploy repo. A 
 
 Migrations run automatically when the server starts.
 
-Backups on the server:
+The [deploy repo](https://github.com/ishamehtaaa/deploy)'s `backup` workflow backs up the database on the server every night and keeps the newest 7 (`backups/nightly-….db` in the volume). To make one by hand, which is never deleted for you:
 
 ```sh
-docker compose exec website node scripts/backup.mjs --keep 7
+docker compose exec website node scripts/backup.mjs
 ```
 
-Each backup is restored to a spare file and checked (SQLite's integrity check, and every table's row count against the live database) before it's kept. If that fails, the command fails and the older backups stay. `--keep 7` then deletes all but the newest 7.
+Each backup is restored to a spare file and checked (SQLite's integrity check, and every table's row count against the live database) before it's kept. If that fails, the command fails and the older backups stay.
 
 To go back to one, stop the site first and take the old database's `-wal` and `-shm` files away with it:
 
 ```sh
 docker compose stop website
-docker compose run --rm --no-deps website sh -c 'cd /data && mkdir -p replaced && mv site.db* replaced/ && cp backups/<timestamp>.db site.db'
+docker compose run --rm --no-deps website sh -c 'cd /data && mkdir -p replaced && mv site.db* replaced/ && cp backups/<name>.db site.db'
 docker compose up -d website
 ```

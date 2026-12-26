@@ -2,8 +2,9 @@
 // then restore the copy and check it. It only becomes a backup if that works,
 // so a damaged one is never kept, and never pushes out a good one.
 //   npm run backup                 locally
-//   npm run backup -- --keep 7     and delete all but the newest 7
-//   docker compose exec website node scripts/backup.mjs --keep 7   on the server
+//   docker compose exec website node scripts/backup.mjs            on the server
+// With --keep 7 it's called nightly-<timestamp>.db, and all but the newest 7 of
+// those are deleted. Backups made without --keep are never deleted.
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +17,7 @@ if (values.keep !== undefined && !(Number.isInteger(keep) && keep > 0)) throw ne
 const dbPath = process.env.DB_PATH || path.join(process.cwd(), "data", "site.db");
 const dir = path.join(path.dirname(dbPath), "backups");
 fs.mkdirSync(dir, { recursive: true });
-const name = `${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+const name = `${keep === Infinity ? "" : "nightly-"}${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
 const out = path.join(dir, name);
 const copy = `${out}.unchecked`;
 const restored = `${out}.restored`;
@@ -56,8 +57,8 @@ try {
   const rows = Object.values(expected).reduce((a, b) => a + b, 0);
   console.log(`backed up to ${out} (restored and checked: ${Object.keys(expected).length} tables, ${rows} rows)`);
 
-  // only files this script named, oldest first
-  const old = fs.readdirSync(dir).filter(f => /^\d{4}-\d\d-\d\dT[\d-]+Z\.db$/.test(f)).sort();
+  // oldest first
+  const old = fs.readdirSync(dir).filter(f => /^nightly-\d{4}-\d\d-\d\dT[\d-]+Z\.db$/.test(f)).sort();
   for (const file of old.slice(0, Math.max(0, old.length - keep))) fs.rmSync(path.join(dir, file));
 } catch (err) {
   console.error(`backup failed: ${err.message}`);
