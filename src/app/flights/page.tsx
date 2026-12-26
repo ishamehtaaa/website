@@ -311,8 +311,10 @@ function TripCard({ trip: w, today }: { trip: Trip; today: string }) {
 function Surprises({ fares }: { fares: Fare[] }) {
   return (
     <div>
-      <div className="label">surprises</div>
-      <p className="hint">not on this trip&rsquo;s list, but unusually cheap around its dates</p>
+      <div className="tsec">
+        <div className="label">surprises</div>
+        <p className="hint">not on this trip&rsquo;s list, but unusually cheap around its dates</p>
+      </div>
       <FareList fares={fares} />
     </div>
   );
@@ -356,10 +358,12 @@ function Stays({ groups }: { groups: StayGroup[] }) {
   const at = groups.map(g => g.searched_at).sort()[0];
   return (
     <div className="stays">
-      <div className="label">stays</div>
-      <p className="hint">
-        for {plural(groups[0].guests, "guest")} · checked {md(at)}
-      </p>
+      <div className="tsec">
+        <div className="label">stays</div>
+        <p className="hint">
+          for {plural(groups[0].guests, "guest")} · checked {md(at)}
+        </p>
+      </div>
       {places.map(([dest, name]) => (
         <div key={dest} className="st-place">
           <span className="st-name">{name}</span>
@@ -375,9 +379,9 @@ function Stays({ groups }: { groups: StayGroup[] }) {
 
 function StayList({ kind, items }: { kind: "hotel" | "rental"; items: Stay[] }) {
   const label = kind === "hotel" ? "hotels" : "rentals";
-  if (!items.length) return <span className="st-kind none">no {label} 4★+</span>;
+  if (!items.length) return <span className={`st-kind none ${kind}`}>no {label} 4★+</span>;
   return (
-    <details className="fold st-kind">
+    <details className={`fold st-kind ${kind}`}>
       <summary>
         {label} from <b>{items[0].night}</b>
         <span className="st-n">/night</span>
