@@ -16,7 +16,9 @@
     "backup": "node scripts/backup.mjs",
     "reset-count": "node scripts/reset-count.mjs",
     "wiki:evals": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env src/wiki/evals/run.ts",
-    "wiki:promote": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/wiki/evals/promote.ts"
+    "wiki:promote": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/wiki/evals/promote.ts",
+    "wikicheck:test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/wikicheck/*.test.ts\"",
+    "wikicheck:evals": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env src/wikicheck/evals/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
@@ -28,7 +30,8 @@
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

@@ -9,6 +9,7 @@ import { submitOnModEnter } from "@/lib/hooks";
 import { cx, plural } from "@/lib/text";
 import type { Reading, RewriteEvent, Score, Shown } from "@/server/wiki";
 import type { Cut } from "@/wiki/markup";
+import { events } from "./events";
 
 // The Wikipedia rewriter: paste an article's markup → does it read like AI →
 // a neutral rewrite from Claude with its refs and links back in place. The
@@ -176,39 +177,19 @@ export function Wiki() {
     setSoFar([]);
     setStatus("rewriting…");
     try {
-      const res = await fetch("/api/wiki/rewrite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: source }),
-        signal,
-      });
-      if (!res.ok || !res.body) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error || "it didn’t start");
-      }
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
       let result = null as Rewrite | null;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += value;
-        let nl;
-        while ((nl = buffer.indexOf("\n")) >= 0) {
-          const event = JSON.parse(buffer.slice(0, nl)) as RewriteEvent;
-          buffer = buffer.slice(nl + 1);
-          if (signal.aborted) return;
-          if (event.type === "text") setSoFar(event.paras);
-          else if (event.type === "run") setStatus(event.total > 1 ? `rewriting… ${event.done} of ${event.total} parts done` : "rewriting…");
-          else if (event.type === "error") throw new Error(event.message);
-          else {
-            if (event.type === "done") result = { text: event.final, reading: event.reading, cut: event.cut };
-            else if (result) result = { ...result, reading: event.reading };
-            setRewrite(result);
-            if (result) remember({ source, before, rewrite: result });
-          }
+      for await (const event of events<RewriteEvent>("/api/wiki/rewrite", { text: source }, signal)) {
+        if (event.type === "text") setSoFar(event.paras);
+        else if (event.type === "run") setStatus(event.total > 1 ? `rewriting… ${event.done} of ${event.total} parts done` : "rewriting…");
+        else if (event.type === "error") throw new Error(event.message);
+        else {
+          if (event.type === "done") result = { text: event.final, reading: event.reading, cut: event.cut };
+          else if (result) result = { ...result, reading: event.reading };
+          setRewrite(result);
+          if (result) remember({ source, before, rewrite: result });
         }
       }
+      if (signal.aborted) return;
       if (!result) throw new Error("the connection dropped");
     } catch (err) {
       if (!signal.aborted) setError(`the rewrite failed: ${err instanceof Error ? err.message : "no reason given"}`);
