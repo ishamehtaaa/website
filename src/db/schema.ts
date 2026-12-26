@@ -50,6 +50,8 @@ export const scrapbook = sqliteTable(
     mscale: real("mscale"),
     boardId: integer("board_id").references(() => boards.id),
     createdAt: createdAt(),
+    // when it was removed: it's in the trash, for me to put back. null = on the board
+    deletedAt: text("deleted_at"),
   },
   t => [index("idx_scrapbook_board").on(t.boardId)],
 );

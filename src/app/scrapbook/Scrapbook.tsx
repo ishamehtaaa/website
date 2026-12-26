@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { attempt, flash } from "@/components/Flash";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { MenuButton } from "@/components/SideNavDrawer";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
 import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
@@ -136,7 +136,7 @@ export function Scrapbook({
       : { x: Math.round(pos.x), y: Math.round(pos.y), scale: pos.scale };
     setItems(list => list.map(it => (it.id === id ? { ...it, ...coords } : it)));
     const z = items.find(it => it.id === id)?.z;
-    api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(() => flash("couldn't save that move"));
+    api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(err => flash(errorMessage(err, "couldn't save that move")));
   }
 
   // Gone from the board at once, but only deleted when its undo runs out (or I
@@ -150,9 +150,9 @@ export function Scrapbook({
     const forGood = () => {
       clearTimeout(timer);
       if (!removing.current.delete(id)) return;
-      api(`/api/items/${id}`, { method: "DELETE", keepalive: true }).catch(() => {
+      api(`/api/items/${id}`, { method: "DELETE", keepalive: true }).catch(err => {
         putBack();
-        flash("couldn't remove that");
+        flash(errorMessage(err, "couldn't remove that"));
       });
     };
     const timer = setTimeout(forGood, UNDO_MS);
@@ -170,6 +170,12 @@ export function Scrapbook({
       },
     });
   }
+
+  // from the trash (BoardControls)
+  const putBackAll = (back: Item[]) => {
+    const ids = new Set(back.map(it => it.id));
+    setItems(list => [...list.filter(it => !ids.has(it.id)), ...back]);
+  };
 
   useEffect(() => {
     const finish = () => [...removing.current.values()].forEach(forGood => forGood());
@@ -449,7 +455,7 @@ export function Scrapbook({
         )}
         {access.edit && (
           <div className="topbar-end">
-            {access.owner && <BoardControls board={board} shareUrl={shareUrl} ask={ask} confirm={confirm} />}
+            {access.owner && <BoardControls board={board} shareUrl={shareUrl} onPutBack={putBackAll} ask={ask} confirm={confirm} />}
             <div className="add-controls">
               <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
                 photo

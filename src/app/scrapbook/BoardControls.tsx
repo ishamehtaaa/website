@@ -5,7 +5,8 @@ import { Field, Modal, type useDialogs } from "@/components/Modal";
 import { askAboutLink } from "@/components/ShareLink";
 import { api } from "@/lib/api";
 import { usePopover } from "@/lib/hooks";
-import { VISIBILITIES, type BoardSummary, type Visibility } from "@/lib/types";
+import { VISIBILITIES, type BoardSummary, type Item, type Visibility } from "@/lib/types";
+import { Trash } from "./Trash";
 
 type Dialogs = ReturnType<typeof useDialogs>;
 
@@ -16,16 +17,19 @@ const MAKE: Record<Visibility, string> = {
   private: "make private",
 };
 
-// The owner's board tools: new board, who can see it, share link, delete.
+// The owner's board tools: new board, trash, who can see it, share link, delete.
 // The main board always stays public and can't be deleted.
 export function BoardControls({
   board,
   shareUrl,
+  onPutBack,
   ask,
   confirm,
 }: {
   board: BoardSummary;
   shareUrl: string | null;
+  // things put back from the trash, to show on the board again
+  onPutBack: (items: Item[]) => void;
   ask: Dialogs["ask"];
   confirm: Dialogs["confirm"];
 }) {
@@ -58,6 +62,8 @@ export function BoardControls({
       window.location.href = `/scrapbook/${created.slug}`;
     });
   }
+
+  const openTrash = () => ask(done => <Trash slug={board.slug} onPutBack={onPutBack} onClose={() => done(null)} />);
 
   const setVisibility = (visibility: Visibility) =>
     attempt("couldn't change that", async () => {
@@ -114,6 +120,9 @@ export function BoardControls({
       <div className="pop menu board-menu" {...menu.panel}>
         <button type="button" onClick={pick(newBoard)}>
           new board
+        </button>
+        <button type="button" onClick={pick(openTrash)}>
+          trash
         </button>
         {!board.isDefault && (
           <>

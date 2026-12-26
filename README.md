@@ -19,13 +19,16 @@ The database is created at `data/site.db` on first start.
 | `npm run dev` | dev server with hot reload |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | production build (what CI and Docker run) |
+| `npm test` | tests against that build, with a throwaway database |
 | `npm run db:generate` | write a migration after changing `src/db/schema.ts` |
-| `npm run backup` | copy the database to `data/backups/` |
+| `npm run backup` | copy the database to `data/backups/`, then restore the copy and check it |
 | `npm run reset-count [n]` | set the visitor count |
 
 ## Logging in
 
 **Log in** is at the bottom of the ☰ menu on every page. Use `SITE_PASSWORD`. A login lasts a year on that device, and covers every address at once: ishamehta.ca, deals., utils. and wiki.
+
+Wrong guesses run out: 10 tries in 5 minutes from one address (or one IPv6 /64), and 50 from everyone together. If someone is using up those 50, you can't log in on a new device until they stop. Devices already logged in aren't affected.
 
 On a phone, an app added to the home screen keeps its own cookies apart from Safari, so log in once from inside the app too: open the ☰ menu on the bookshelf and tap **log in**.
 
@@ -58,10 +61,14 @@ Friends and private boards both have **share link**, which makes a view-only lin
 Moving things:
 - **mouse**: drag to move, drag the corner dot to resize.
 - **phone**: hold, then drag. Pinch or drag the corner dot to resize.
-- **removing**: hover (or tap) for the ×. **undo** shows for a few seconds.
+- **removing**: hover (or tap) for the ×. **undo** shows for a few seconds. After that it's in the trash.
 - **editing** (only me): hover or tap for **edit**, or double-click. It changes a note's words, a link or a caption.
 - **keyboard**: tab to something, then arrows move it, `Enter` edits and `Delete` removes.
 - **adding**: paste or drop a photo, link or text anywhere on the board. Keyboard shortcuts: `n` note, `p` photo, `l` link.
+
+Log in and open **board ⋯** then **trash** to see what's been removed from a board, by anyone, and put it back where it was, one thing at a time or all at once. Things stay there until you **empty trash**.
+
+Visitors have limits, and you don't. In 10 minutes, one address can add 30 things, move things 300 times and remove 10. Once the scrapbook holds 500 MB (every board and the trash together, set by `SCRAPBOOK_MAX_MB`), only you can add to it, so make room by emptying the trash.
 
 Phones keep their own layout: moving something on a phone doesn't move it on desktop, and the reverse is true too.
 
@@ -217,5 +224,15 @@ Migrations run automatically when the server starts.
 Backups on the server:
 
 ```sh
-docker compose exec website node scripts/backup.mjs
+docker compose exec website node scripts/backup.mjs --keep 7
+```
+
+Each backup is restored to a spare file and checked (SQLite's integrity check, and every table's row count against the live database) before it's kept. If that fails, the command fails and the older backups stay. `--keep 7` then deletes all but the newest 7.
+
+To go back to one, stop the site first and take the old database's `-wal` and `-shm` files away with it:
+
+```sh
+docker compose stop website
+docker compose run --rm --no-deps website sh -c 'cd /data && mkdir -p replaced && mv site.db* replaced/ && cp backups/<timestamp>.db site.db'
+docker compose up -d website
 ```

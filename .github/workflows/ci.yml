@@ -1,4 +1,4 @@
-# Typecheck and build every pull request, so a broken change can't reach main
+# Typecheck, build and test every pull request, so a broken change can't reach main
 # (and the deploy) unnoticed.
 name: ci
 
@@ -19,3 +19,4 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - run: npm test

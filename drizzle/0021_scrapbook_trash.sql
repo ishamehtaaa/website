@@ -1,0 +1,1 @@
+ALTER TABLE `scrapbook` ADD `deleted_at` text;

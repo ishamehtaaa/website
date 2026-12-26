@@ -1,14 +1,14 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { ScrapItem } from "@/db/schema";
-import { MAX_SCALE, MIN_SCALE, type Item, type ItemType } from "@/lib/types";
+import { MAX_SCALE, MIN_SCALE, type Item, type ItemType, type TrashedItem } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
-import { HttpError, numberIn, optionalText, requiredText } from "./http";
+import { HttpError, notFound, numberIn, optionalText, requiredText } from "./http";
 import { imageDataUrl } from "./images";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
-function toItem({ boardId, createdAt, ...item }: ScrapItem): Item {
+function toItem({ boardId, createdAt, deletedAt, ...item }: ScrapItem): Item {
   return { ...item, content: item.type === "image" ? `/api/items/${item.id}/image` : item.content };
 }
 
@@ -16,14 +16,32 @@ export function listItems(boardId: number): Item[] {
   return getDb()
     .select()
     .from(t.scrapbook)
-    .where(eq(t.scrapbook.boardId, boardId))
+    .where(and(eq(t.scrapbook.boardId, boardId), isNull(t.scrapbook.deletedAt)))
     .orderBy(asc(t.scrapbook.z), asc(t.scrapbook.id))
     .all()
     .map(toItem);
 }
 
-export function findItem(id: number): ScrapItem | undefined {
-  return getDb().select().from(t.scrapbook).where(eq(t.scrapbook.id, id)).get();
+// An item on a board, or with `trashed`, one that may be in the trash.
+export function findItem(id: number, { trashed = false } = {}): ScrapItem | undefined {
+  return getDb()
+    .select()
+    .from(t.scrapbook)
+    .where(and(eq(t.scrapbook.id, id), trashed ? undefined : isNull(t.scrapbook.deletedAt)))
+    .get();
+}
+
+// How much visitors can fill the scrapbook up to: every board and the trash
+// together, since it's all one database on one disk. I can still add past it.
+const maxBytes = () => (Number(process.env.SCRAPBOOK_MAX_MB) || 500) * 1_000_000;
+
+function checkRoom(content: string) {
+  // octet_length answers from each row's header, without reading the photos
+  const { used } = getDb()
+    .select({ used: sql<number>`coalesce(sum(octet_length(${t.scrapbook.content})), 0)` })
+    .from(t.scrapbook)
+    .get()!;
+  if (used + Buffer.byteLength(content) > maxBytes()) throw new HttpError(507, "the scrapbook is full right now");
 }
 
 // Positions are kept on the board and within reason, so one bad request can't
@@ -33,7 +51,8 @@ const scale = (v: unknown) => numberIn(v, MIN_SCALE, MAX_SCALE, "scale");
 const rotation = (v: unknown) => numberIn(v, -45, 45, "rotation");
 const has = (body: Record<string, unknown>, k: string) => body[k] != null;
 
-export function createItem(boardId: number, body: Record<string, unknown>): Item {
+// `capped`: only if there's room (see checkRoom).
+export function createItem(boardId: number, body: Record<string, unknown>, { capped }: { capped: boolean }): Item {
   const type: ItemType = body.type === "image" || body.type === "link" ? body.type : "note";
   let content: string;
   if (type === "image") {
@@ -42,6 +61,7 @@ export function createItem(boardId: number, body: Record<string, unknown>): Item
     content = requiredText(body.content, 2000, "content");
     if (type === "link" && !isHttpUrl(content)) throw new HttpError(400, "links must start with http:// or https://");
   }
+  if (capped) checkRoom(content);
 
   const db = getDb();
   const top = db
@@ -100,8 +120,38 @@ export function updateItem(id: number, body: Record<string, unknown>) {
   }
 }
 
-export function deleteItem(id: number) {
-  getDb().delete(t.scrapbook).where(eq(t.scrapbook.id, id)).run();
+// ---- the trash: what's been removed, kept until I put it back or empty it ----
+
+export function trashItem(id: number) {
+  getDb().update(t.scrapbook).set({ deletedAt: sql`datetime('now')` }).where(eq(t.scrapbook.id, id)).run();
+}
+
+const inTrash = (boardId: number) => and(eq(t.scrapbook.boardId, boardId), isNotNull(t.scrapbook.deletedAt));
+
+export function listTrash(boardId: number): TrashedItem[] {
+  return getDb()
+    .select()
+    .from(t.scrapbook)
+    .where(inTrash(boardId))
+    .orderBy(desc(t.scrapbook.deletedAt), desc(t.scrapbook.id))
+    .all()
+    .map(row => ({ ...toItem(row), deletedAt: row.deletedAt! }));
+}
+
+// Back where it was: one item, or everything in the board's trash.
+export function putBack(boardId: number, id?: number): Item[] {
+  const rows = getDb()
+    .update(t.scrapbook)
+    .set({ deletedAt: null })
+    .where(and(inTrash(boardId), id === undefined ? undefined : eq(t.scrapbook.id, id)))
+    .returning()
+    .all();
+  if (id !== undefined && !rows.length) throw notFound();
+  return rows.map(toItem);
+}
+
+export function emptyTrash(boardId: number) {
+  getDb().delete(t.scrapbook).where(inTrash(boardId)).run();
 }
 
 export function deleteBoardAndItems(boardId: number) {

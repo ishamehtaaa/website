@@ -1,4 +1,5 @@
 import "server-only";
+import { isIPv6 } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
 import { hostOf, SITE } from "./hosts";
 
@@ -37,8 +38,7 @@ export function route<P = Record<string, never>>(fn: Handler<P>) {
 export async function readJson(req: NextRequest, maxBytes = 8_000_000): Promise<Record<string, unknown>> {
   const declared = Number(req.headers.get("content-length") || 0);
   if (declared > maxBytes) throw new HttpError(413, "that's too big");
-  const text = await req.text();
-  if (text.length > maxBytes) throw new HttpError(413, "that's too big");
+  const text = await readText(req, maxBytes);
   let body: unknown;
   try {
     body = JSON.parse(text || "{}");
@@ -49,10 +49,37 @@ export async function readJson(req: NextRequest, maxBytes = 8_000_000): Promise<
   return body as Record<string, unknown>;
 }
 
-// Caddy sets X-Forwarded-For to the connecting client's address.
-export function clientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  return forwarded?.split(",").pop()?.trim() || "local";
+// The body as text. Content-Length is only the sender's word, and a chunked
+// request has none, so this counts what arrives and stops at maxBytes.
+async function readText(req: NextRequest, maxBytes: number): Promise<string> {
+  if (!req.body) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  // leaving the loop early cancels the rest of the body
+  for await (const chunk of req.body) {
+    size += chunk.byteLength;
+    if (size > maxBytes) throw new HttpError(413, "that's too big");
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+// Who a rate limit counts: the connecting address, which Caddy puts in
+// X-Forwarded-For. An IPv6 customer gets a whole /64 and can use any address
+// in it, so those count by /64.
+export function clientKey(req: NextRequest): string {
+  const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "local";
+  if (!isIPv6(ip)) return ip;
+  // the URL parser writes every spelling of an address the same way
+  const [head, tail] = new URL(`http://[${ip.split("%")[0]}]`).hostname.slice(1, -1).split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  // an IPv4 address in IPv6 clothes (::ffff:1.2.3.4) counts as itself
+  if (groups.slice(0, 6).join(":") === "0:0:0:0:0:ffff") {
+    return groups.slice(6).flatMap(g => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]).join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
 }
 
 const isHttps = (req: NextRequest) => req.headers.get("x-forwarded-proto") === "https";

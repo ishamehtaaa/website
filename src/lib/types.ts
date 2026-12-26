@@ -7,7 +7,9 @@ type ScrapRow = typeof scrapbook.$inferSelect;
 export type ItemType = ScrapRow["type"];
 // content is note text, a link URL, or (for photos) the URL the image is
 // served from; mx/my/mscale are the phone layout, null until placed on a phone
-export type Item = Omit<ScrapRow, "boardId" | "createdAt">;
+export type Item = Omit<ScrapRow, "boardId" | "createdAt" | "deletedAt">;
+// something removed from a board, and when
+export type TrashedItem = Item & { deletedAt: string };
 
 // public: anyone can look and add. friends: the friend link can look.
 // private: just me, plus anyone holding the board's share link.

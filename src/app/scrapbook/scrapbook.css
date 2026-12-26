@@ -44,6 +44,28 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     hr { width: 100%; border: none; border-top: 1px solid var(--line); margin: var(--space-1) 0; }
   }
 
+  /* the trash dialog's list */
+  .trash {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 50dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) 0;
+      border-bottom: 1px solid var(--line);
+    }
+    li:last-child { border-bottom: none; }
+    img { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-sm); }
+    .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
+    .meta { display: block; }
+    .btn { flex: none; }
+  }
+
   /* phone: the add buttons sit in a bar along the bottom, in thumb reach.
      desktop: back inline in the toolbar. */
   .add-controls {
