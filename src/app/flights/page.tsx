@@ -319,23 +319,18 @@ function TripCard({ trip: w }: { trip: Trip }) {
   const places = placesOf(w);
   const row = (p: PlaceInfo, i: number) => <PlaceRow key={p.code} trip={w} place={p} open={i === 0 && !!p.best} />;
   return (
-    <details className={`card trip ${w.level}`} id={w.id}>
+    <details className="trip" id={w.id}>
       <summary>
-        <span className="dates" aria-label={`${wd(w.depart)} ${md(w.depart)} to ${wd(w.return)} ${md(w.return)}`}>
-          <TripDay iso={w.depart} />
-          <span className="to" aria-hidden="true">–</span>
-          <TripDay iso={w.return} />
-        </span>
         <span className="tmain">
           <span className="tname">{w.name}</span>
           <span className="tmeta">
-            {w.nights} nights{w.pto.length > 0 && ` · ${w.pto.length} pto`}
+            {wd(w.depart)} {md(w.depart)} to {wd(w.return)} {md(w.return)}, {w.nights} nights
           </span>
         </span>
         <span className="tright">
           {c ? (
             <>
-              <span className="tprice amount" title={`${wd(c.depart)} ${md(c.depart)} → ${md(c.return)}`}>
+              <span className="tprice amount" title={`${wd(c.depart)} ${md(c.depart)} to ${md(c.return)}`}>
                 {c.price}
               </span>
               <span className="tmeta">{c.dest_name}</span>
@@ -377,24 +372,24 @@ function PlaceRow({ trip: w, place: p, open }: { trip: Trip; place: PlaceInfo; o
       <summary>
         <span className="pname">{p.name}</span>
         <span className="pwhen">
-          {p.best && `${wd(p.best.depart)} ${md(p.best.depart)} → ${md(p.best.return)}`}
-          {p.best?.is_deal && <span className="pdeal"> · deal</span>}
+          {p.best && `${wd(p.best.depart)} ${md(p.best.depart)} to ${md(p.best.return)}`}
+          {p.best?.is_deal && <span className="pdeal">deal</span>}
         </span>
         {p.best ? <span className="amount">{p.best.price}</span> : <span className="pnone">no prices</span>}
       </summary>
       <div className="pbody">
         {p.best && <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} />}
-        {stays.length > 0 && (
-          <div className="stays">
+        {(stays.length > 0 || hasPlan) && (
+          <div className="pmore">
             {stays.map(g => (
               <StayList key={g.kind} group={g} />
             ))}
+            {hasPlan && (
+              <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className="textlink">
+                plan for {p.name}
+              </Link>
+            )}
           </div>
-        )}
-        {hasPlan && (
-          <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className="textlink pplan">
-            plan for {p.name}
-          </Link>
         )}
         {!p.best && !stays.length && !hasPlan && <p className="hint">nothing found here yet</p>}
       </div>
@@ -402,7 +397,7 @@ function PlaceRow({ trip: w, place: p, open }: { trip: Trip; place: PlaceInfo; o
   );
 }
 
-// What the trip takes from work, in a line: "pto Fri 12, Tue 16 · wfh Wed 17".
+// What the trip takes from work, in a line: "pto Fri 12, Tue 16  wfh Wed 17".
 function WorkDays({ trip }: { trip: Trip }) {
   const uses = new Map<string, string[]>();
   for (const d of weekdaysOf({ ...trip, return_on: trip.return })) {
@@ -455,17 +450,6 @@ function StayList({ group: { kind, items, guests, searched_at } }: { group: Stay
   );
 }
 
-// One end of a trip, like a ticket stub: month, day, weekday.
-function TripDay({ iso }: { iso: string }) {
-  return (
-    <span className="tday" aria-hidden="true">
-      <span className="m">{fmt(iso, { month: "short" })}</span>
-      <span className="dd">{fmt(iso, { day: "numeric" })}</span>
-      <span className="w">{wd(iso)}</span>
-    </span>
-  );
-}
-
 // The one thing worth knowing about a fare: how it compares with usual, or
 // failing that, how it's moved since the last scan.
 function Compared({ f }: { f: Fare }) {
@@ -496,8 +480,8 @@ function FareList({ fares, nights }: { fares: Fare[]; nights?: boolean }) {
             {f.dest_name}
           </span>
           <span className="odates">
-            {wd(f.depart)} {md(f.depart)} → {md(f.return)}
-            {nights && ` · ${f.nights}n`}
+            {wd(f.depart)} {md(f.depart)} to {md(f.return)}
+            {nights && `, ${plural(f.nights, "night")}`}
           </span>
           <span className="dp amount">{f.price}</span>
           <span className="badges">
