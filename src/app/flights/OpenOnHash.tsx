@@ -4,7 +4,8 @@ import { useEffect } from "react";
 // Calendar days link to #w-<date>; open that trip's card when they're clicked
 // (a closed <details> doesn't open itself on navigation), and the section
 // it's folded into, if it is.
-export function OpenOnHash() {
+// `trips` is every trip's id: once one's been added or moved, look again.
+export function OpenOnHash({ trips }: { trips: string }) {
   useEffect(() => {
     const open = () => {
       const el = location.hash && document.getElementById(location.hash.slice(1));
@@ -15,6 +16,6 @@ export function OpenOnHash() {
     open();
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
-  }, []);
+  }, [trips]);
   return null;
 }

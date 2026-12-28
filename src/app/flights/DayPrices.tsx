@@ -11,9 +11,9 @@ export type DayPoint = FlexPoint & { from?: string };
 
 // The sea, in px: how high it is on the dearest day and the cheapest, and all
 // the way down past the dates written in it.
-const HIGH = 58;
-const LOW = 104;
-const DEEP = 168;
+const HIGH = 34;
+const LOW = 80;
+const DEEP = 144;
 // a spread smaller than this share of the cheapest price makes smaller waves,
 // so C$10 between two days doesn't look like a storm
 const FULL_SWELL = 0.25;
@@ -28,6 +28,7 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
   const at = new Map(points.map(p => [p.shift, p]));
   const picked = at.get(shift) ?? best;
   const days = flex * 2 + 1;
+  const first = Math.min(0, ...at.keys()); // the first day with its date written, so it says the month
 
   const prices = points.map(p => p.price_num);
   const min = Math.min(...prices);
@@ -50,7 +51,7 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
     return () => seen.disconnect();
   }, []);
 
-  const notes = [picked.is_deal && "a deal", picked.usual && `usually ${picked.usual}`, picked.from && `from ${picked.from}`].filter(Boolean);
+  const notes = [picked.usual ? `usually ${picked.usual}` : picked.is_deal && "a deal", picked.from && `from ${picked.from}`].filter(Boolean);
 
   return (
     <div>
@@ -60,8 +61,8 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
           {wd(picked.depart)} {md(picked.depart)} to {wd(picked.return)} {md(picked.return)}
           {notes.length > 0 && <span className={picked.is_deal ? "dnotes deal" : "dnotes"}>{notes.join(", ")}</span>}
         </span>
-        <Out className="textlink" href={picked.link}>
-          Google Flights ↗
+        <Out className="textlink" href={picked.link} title="on Google Flights">
+          book ↗
         </Out>
       </div>
       <div className="dsea" ref={box} role="group" aria-label="day you leave">
@@ -74,20 +75,21 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
           <span className="dboat" style={{ left: `${(across(picked) / days) * 100}%`, top: level(picked) }}>
             <HaulIcon haul="medium" />
           </span>
-          {Array.from({ length: days }, (_, i) => i - flex).map((s, i) => {
+          {Array.from({ length: days }, (_, i) => i - flex).map(s => {
             const p = at.get(s);
             const d = addDays(depart, s);
             const day = (
               <span className="dday">
                 <span>{wd(d)}</span>
-                <span className="dnum">{i === 0 || d.slice(8) === "01" ? md(d) : fmt(d, { day: "numeric" })}</span>
+                <span className="dnum">{s === first || d.slice(8) === "01" ? md(d) : fmt(d, { day: "numeric" })}</span>
                 {s === 0 && <span className="dmine">your dates</span>}
               </span>
             );
+            // a day with no price has nothing to say, unless it's yours
             if (!p)
               return (
-                <span key={s} className="dcol" title="no price">
-                  {day}
+                <span key={s} className="dcol">
+                  {s === 0 && day}
                 </span>
               );
             return (

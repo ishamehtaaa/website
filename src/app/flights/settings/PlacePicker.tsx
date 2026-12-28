@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { liftAboveKeyboard, usePopover } from "@/lib/hooks";
 import type { Airport, Destination } from "@/server/flights";
 import { placeName, type HaulOf } from "./hauls";
+import "./picker.css";
 
 // Airports matching what's typed, once typing pauses; only the latest
 // search's answer counts.
@@ -48,6 +49,8 @@ export function PlacePicker({
   haulOf,
   onPick,
   onNew,
+  onOpen,
+  onClose,
 }: {
   label?: string;
   many?: boolean;
@@ -57,6 +60,8 @@ export function PlacePicker({
   haulOf: HaulOf;
   onPick: (code: string) => void;
   onNew: (a: Airport) => void;
+  onOpen?: () => void;
+  onClose?: () => void;
 }) {
   const [q, setQ] = useState("");
   const pop = usePopover();
@@ -100,8 +105,12 @@ export function PlacePicker({
           unlift.current?.();
           unlift.current = null;
           if (e.newState === "open") {
+            onOpen?.();
             if (window.matchMedia("(max-width: 640px)").matches) unlift.current = liftAboveKeyboard(e.currentTarget);
-          } else setQ("");
+          } else {
+            setQ("");
+            onClose?.();
+          }
         }}
       >
         <div className="psearch">

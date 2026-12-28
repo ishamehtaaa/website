@@ -17,8 +17,8 @@
 
   & a:not([class]) { color: inherit; }
 
-  /* ---- top bar: scan status ---- */
-  .stamp { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
+  /* ---- how fresh it is, at the very bottom ---- */
+  .stamp { margin: var(--space-12) 0 0 var(--gutter); display: flex; align-items: center; gap: var(--space-2); color: var(--faint); font-size: var(--text-xs); }
   .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--positive); }
   .pip.warn { background: var(--warn); }
   .pip.bad { background: var(--danger); }
@@ -128,7 +128,7 @@
   }
   .trips, .sect > :is(.olist, .fold, .calendar) { margin-left: var(--gutter); }
   .trips, .sect > :is(.olist, .fold) { max-width: var(--column); }
-  .trip { scroll-margin-top: var(--space-4); }
+  .trip { position: relative; scroll-margin-top: var(--space-4); }
   .trip > summary {
     list-style: none;
     cursor: pointer;
@@ -149,53 +149,70 @@
   .tprice { font-size: var(--text-xl); line-height: 1.3; }
   .tmeta { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
   /* open, the places have the prices */
-  .trip[open] > summary .tright:has(.tprice) { display: none; }
-  .trip[open] .tname { font-size: var(--text-title); }
+  .trip[open] > summary .tright { display: none; }
+  .tedit { position: absolute; top: var(--space-4); right: 0; padding: var(--space-1) 0; color: var(--muted); font-size: var(--text-sm); }
+  .trip[open] .tname { font-size: var(--text-title); padding-right: 48px; }
   .tbody { padding-bottom: var(--space-8); }
   .trip:last-child .tbody { padding-bottom: 0; }
 
-  /* which days it takes from work */
-  .workline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-4);
-    margin: calc(-1 * var(--space-2)) 0 var(--space-5);
-    font-size: var(--text-sm);
-    color: var(--muted);
-    b { font-weight: 500; color: var(--fg); }
-  }
-
-  /* a place: its cheapest day in a line, opening to everything about it */
-  .place > summary {
-    list-style: none;
-    cursor: pointer;
+  /* its places, a name over its price. The one shown stands on a wave */
+  .spots { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-6); margin: var(--space-2) 0 var(--space-5); }
+  .spot {
+    position: relative;
     display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: baseline;
-    gap: 0 var(--space-3);
-    padding: 7px 0;
-    &::-webkit-details-marker { display: none; }
+    justify-items: start;
+    padding: var(--space-1) 0 12px;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--muted);
+    cursor: pointer;
+    &:active { transform: none; }
     &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-    .amount, .pnone { grid-area: 1 / 2; }
-    .pwhen { grid-column: 1; }
-    @media (min-width: 641px) {
-      grid-template-columns: var(--name-w) 1fr auto;
-      .amount, .pnone { grid-area: auto; }
-      .pwhen { grid-column: auto; }
+    &[aria-pressed="true"] {
+      .sname { color: var(--strong); }
+      &::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 7px;
+        background: var(--foam);
+        mask: var(--wave-1) 0 100% / 24px 7px;
+        mask-repeat: round no-repeat;
+      }
     }
-    @media (hover: hover) {
-      &:hover .pname { color: var(--strong); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
-    }
+    @media (hover: hover) { &:hover .sname { color: var(--strong); } }
   }
-  .pname { font-weight: 500; }
-  .pwhen { font-size: var(--text-sm); color: var(--muted); }
-  .pdeal { margin-left: var(--space-2); color: var(--positive); font-weight: 500; }
-  .pnone { font-size: var(--text-sm); color: var(--faint); }
-  /* open, the picked day says when and how much */
-  .place[open]:has(.dpick) > summary { padding-bottom: 0; :is(.pwhen, .amount) { display: none; } }
-  .place[open] .pname { font-size: var(--text-lg); font-weight: 600; color: var(--strong); }
-  .pbody { padding-bottom: var(--space-8); }
-  .place + .fold { padding-top: var(--space-2); }
+  .sname { font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+  .sprice { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .sprice.deal { color: var(--positive); }
+  /* "+ place" is one of the row, not a pill */
+  .spots .chip { border: 0; padding: var(--space-1) 0; font-size: var(--text-lg); line-height: 1.3; color: var(--faint); }
+  .pbody { padding-bottom: var(--space-4); }
+
+  /* the panel for a trip: TripEdit.tsx */
+  .tdates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; .field + .field { margin-top: 0; } }
+  .modal .err { margin-top: var(--space-3); }
+  .modal .chips { gap: var(--space-2) var(--space-3); }
+  .tdays { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: var(--space-1); }
+  .tdays button {
+    display: grid;
+    justify-items: center;
+    padding: 7px 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: none;
+    font: inherit;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    color: var(--muted);
+    cursor: pointer;
+    b { font-weight: 500; }
+    /* deeper water, more of a day off */
+    &.wfh { background: color-mix(in srgb, var(--foam) 18%, transparent); b { color: var(--fg); } }
+    &.pto { background: color-mix(in srgb, var(--foam) 45%, transparent); &, b { color: var(--strong); } }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  }
 
   /* the picked day: how much, when, and where to buy it. DayPrices.tsx */
   .dpick {
@@ -259,12 +276,12 @@
     translate: 0 calc(-100% - 6px);
     font-size: var(--text-sm);
     font-weight: 500;
-    transition: translate 0.35s ease;
+    transition: opacity 0.35s ease;
   }
   .dcol.top .dprice { color: var(--positive); font-weight: 600; }
-  /* the boat is under this one */
-  .dcol[aria-pressed="true"] .dprice { translate: 0 calc(-100% - 28px); color: var(--strong); font-weight: 600; }
-  .dday { position: absolute; left: 0; right: 0; top: 116px; display: grid; justify-items: center; line-height: 1.3; }
+  /* the boat is here, and its price is the big one above */
+  .dcol[aria-pressed="true"] .dprice { opacity: 0; }
+  .dday { position: absolute; left: 0; right: 0; top: 90px; display: grid; justify-items: center; line-height: 1.3; }
   .dnum { font-size: var(--text-sm); font-weight: 500; }
   .dmine { font-size: var(--text-2xs); white-space: nowrap; }
   .dboat {
@@ -298,15 +315,24 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-1) var(--space-6);
-    margin-top: var(--space-3);
+    gap: var(--space-2) var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-sm);
-    .st-kind[open] { flex-basis: 100%; }
+    color: var(--muted);
   }
-  .st-kind { color: var(--muted); min-width: 0; }
-  .st-kind.none { color: var(--faint); font-size: var(--text-xs); }
-  .st-kind b { color: var(--strong); font-weight: 600; }
-  .st-n { color: var(--faint); font-size: var(--text-xs); }
+  .st-kind {
+    min-width: 0;
+    &[open] { flex-basis: 100%; }
+    > summary {
+      width: fit-content;
+      list-style: none;
+      cursor: pointer;
+      &::-webkit-details-marker { display: none; }
+      .textlink { color: var(--fg); }
+      &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    }
+  }
+  .pmore > .textlink { color: var(--fg); }
   .st-kind ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
   .st-kind li a {
     display: grid;
