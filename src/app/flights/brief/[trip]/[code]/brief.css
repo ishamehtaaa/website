@@ -1,29 +1,30 @@
-/* a place's brief: the plan first, then what's on, things to do and the
-   basics. Short lines; each pick shows its one-line why, and opens to how
-   and who said so. Lives inside .flights-page. */
+/* a place's brief, a tab each: the plan, things to do, what's on and the
+   basics. Short lines; each pick opens to why, how and who said so. Lives inside .flights-page. */
 
 .flights-page .brief {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-5);
 
   & section { display: flex; flex-direction: column; gap: var(--space-3); }
   .shead + .rows { margin-top: calc(-1 * var(--space-2)); }
-  /* the trip's dates sit close under the title, with the interests under them */
-  .sub { margin: 0 0 calc(-1 * var(--space-5)); }
+  .b-panel { display: flex; flex-direction: column; gap: var(--space-6); }
+  /* the trip's dates sit close under the title */
+  .sub { margin: calc(-1 * var(--space-3)) 0 0; }
   .b-sum { font-size: var(--text-md); }
 
-  /* what it leans towards, start over beside */
-  .b-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-  /* on its own line on a phone: its word, not its padding, lines up */
-  .b-controls .btn { @media (max-width: 640px) { margin-left: -14px; } }
+  /* what it leans towards: a line, opening to the toggles */
+  .b-controls { margin-top: calc(-1 * var(--space-4)); font-size: var(--text-sm); }
+  .b-controls .chips { margin: var(--space-2) 0; }
+  .b-controls .btn { margin-left: -12px; }
 
   /* the plan: where to sleep and what to book, then a day per row, its
      date in a narrow column and each slot's rough time beside it */
   .faint { color: var(--faint); font-weight: 400; }
   .p-bases, .p-book { font-size: var(--text-sm); color: var(--muted); display: flex; gap: var(--space-2); align-items: baseline; }
   .p-bases b, .p-book b { color: var(--fg); font-weight: 600; }
-  .p-book ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+  .p-book ul { margin: 0; padding: 0; list-style: none; }
+  .p-book .fold > summary { padding: 1px 0; }
   .days > li { padding: var(--space-3) 0; }
   .d-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
   .d-date { flex: none; width: 52px; color: var(--faint); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -49,10 +50,12 @@
   .c-src { margin: 0 0 var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--text-xs); }
   .c-src a { color: var(--muted); }
 
-  .basics dl { margin: 0; display: grid; gap: var(--space-1) var(--space-4); font-size: var(--text-sm); grid-template-columns: 1fr;
-    @media (min-width: 641px) { grid-template-columns: 120px 1fr; } }
-  .basics dt { color: var(--faint); font-size: var(--text-xs); padding-top: 2px; @media (max-width: 640px) { margin-top: var(--space-2); } }
-  .basics dd { margin: 0; color: var(--muted); }
-  .basics dd b { color: var(--fg); font-weight: 600; }
+  .rows .entry .row { padding: var(--space-3) 0; gap: 2px; }
+  .rows .r-title { font-size: var(--text-md); }
+
+  .basics { color: var(--muted); gap: var(--space-1); }
+  .basics .shead { padding: 0; }
+  .basics .shead:not(:first-child) { margin-top: var(--space-4); }
+  .basics b { color: var(--fg); font-weight: 600; }
   .basics ul { margin: 0; padding-left: var(--space-4); }
 }

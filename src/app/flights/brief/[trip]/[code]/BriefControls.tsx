@@ -14,8 +14,8 @@ const LABEL: Record<Interest, string> = {
   slow: "slow pace",
 };
 
-// What a place's brief leans towards, as toggles (mine to change: friends
-// see them as they are), "start over", and a quiet refresh while a brief is
+// What a place's brief leans towards, in a line that opens to toggles and
+// "start over" (mine to change: friends just see the line), and a quiet refresh while a brief is
 // being made so it appears without a reload. Opening a place without a plan
 // asks for one (from here, not the page, so a link's prefetch never does).
 export function BriefControls({
@@ -80,26 +80,21 @@ export function BriefControls({
     setBusy(false);
   }
 
+  const leaning = `planned around ${on.map(i => LABEL[i]).join(", ") || "a bit of everything"}`;
+  if (!owner) return <p className="note b-controls">{leaning}</p>;
+
   return (
-    <div className="b-controls">
-      <span className="label">{owner ? "plan more of (changing this re-plans the days)" : "planned around"}</span>
+    <details className="fold b-controls">
+      <summary>{leaning}</summary>
       <div className="chips" role="group" aria-label="what this brief leans towards">
         {ALL.map(i => (
-          <button
-            key={i}
-            type="button"
-            className="chip"
-            aria-pressed={on.includes(i)}
-            disabled={!owner || busy}
-            onClick={() => toggle(i)}
-          >
+          <button key={i} type="button" className="chip" aria-pressed={on.includes(i)} disabled={busy} onClick={() => toggle(i)}>
             {LABEL[i]}
           </button>
         ))}
       </div>
-      {owner && (
-        <ConfirmButton label="start over" ask="start over? uses new searches" disabled={busy || making} onConfirm={redo} />
-      )}
-    </div>
+      <p className="hint">changing these re-plans the days</p>
+      <ConfirmButton label="start over" ask="start over? uses new searches" disabled={busy || making} onConfirm={redo} />
+    </details>
   );
 }
