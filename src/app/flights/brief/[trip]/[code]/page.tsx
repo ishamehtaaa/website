@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Out } from "@/components/Out";
 import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
-import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type DayKind, type Events, type Guide, type GuideItem, type Itinerary, type Source } from "@/server/briefs";
+import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type Events, type Guide, type GuideItem, type Itinerary, type Source } from "@/server/briefs";
 import { loadFlights } from "@/server/flights";
 import { fmt, md, wd } from "../../../days";
 import { BriefControls } from "./BriefControls";
@@ -13,7 +13,7 @@ import "./brief.css";
 
 // One place on one trip, a tab each: a day-by-day plan, the things worth doing
 // there (backed by what people actually said, with links), what's on during
-// the dates, and the basics. Made in the background by server/briefs.ts. Friends can read it;
+// the dates, and the basics. What it leans towards is at the bottom. Made in the background by server/briefs.ts. Friends can read it;
 // only I can change what it leans towards or start it over.
 export const metadata: Metadata = { title: { absolute: "flights · plans" }, robots: { index: false, follow: false } };
 
@@ -44,7 +44,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
   const shown = b.interests.filter((i): i is Category => i !== "slow");
   const items = g ? g.items.filter(i => !shown.length || shown.includes(i.category)) : [];
   const panels: Panel[] = [];
-  if (b.itinerary?.days.length) panels.push({ key: "plan", label: "plan", body: <Plan it={b.itinerary} plannedAt={b.plannedAt} /> });
+  if (b.itinerary?.days.length) panels.push({ key: "plan", label: "plan", body: <Plan it={b.itinerary} plannedAt={b.plannedAt} today={meta.today} /> });
   if (items.length) panels.push({ key: "ideas", label: "ideas", count: items.length, body: <Ideas items={items} /> });
   if (b.events) panels.push({ key: "on", label: "what’s on", count: b.events.events.length, body: <WhatsOn events={b.events} /> });
   if (g) panels.push({ key: "know", label: "good to know", body: <Basics g={g} /> });
@@ -55,10 +55,8 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
       <TopBar title={place.name} parent={{ href: `/flights#${trip.id}`, label: "flights" }} />
       <main className="brief column">
         <p className="sub">
-          {trip.name} · {wd(trip.depart)} {md(trip.depart)} → {wd(trip.return)} {md(trip.return)} · {trip.nights} nights
+          {md(trip.depart)} to {md(trip.return)}, {trip.nights} nights
         </p>
-
-        <BriefControls trip={trip.id} code={place.code} interests={b.interests} owner={owner} making={making} hasPlan={!!b.itinerary} />
 
         {!briefsEnabled() && b.status === "none" && (
           <p className="note">plans need ANTHROPIC_API_KEY on the server.</p>
@@ -71,9 +69,9 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
         {!making && !b.planned && !b.itinerary && !owner && briefsEnabled() && <p className="note">no day-by-day plan for this one yet.</p>}
         {b.status === "failed" && <p className="err">this one didn&rsquo;t work ({b.error}). it tries again in a few hours.</p>}
 
-        {g && <p className="b-sum">{g.summary}</p>}
-
         <BriefTabs panels={panels} />
+
+        <BriefControls trip={trip.id} code={place.code} interests={b.interests} owner={owner} making={making} hasPlan={!!b.itinerary} />
 
         {g && (
           <p className="hint">
@@ -195,89 +193,68 @@ function Basics({ g }: { g: Guide }) {
   );
 }
 
-// The plan: where to sleep, what to book (each opens to why), then a card per day with
-// rough times, the exact spot and the practical how.
-const KIND_LABEL: Record<DayKind, string> = { arrive: "arrive", off: "", wfh: "work day", leave: "fly home" };
+// The plan: a line per day, opening to its times and spots (today starts
+// open), then what to book. Where I sleep shows on the days it changes.
+const mapLink = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-function Plan({ it, plannedAt }: { it: Itinerary; plannedAt: string | null }) {
+function Plan({ it, plannedAt, today }: { it: Itinerary; plannedAt: string | null; today: string }) {
   return (
-    <section>
-      {it.bases.length > 0 && (
-        <p className="p-bases">
-          <span className="d-when">sleep</span>
-          {it.bases.map((x, i) => (
-            <span key={i} title={x.why}>
-              {i > 0 && " → "}
-              <b>{x.area}</b> {md(x.from)}–{md(x.to)}
-            </span>
-          ))}
-        </p>
-      )}
-      {it.book_now.length > 0 && (
-        <div className="p-book">
-          <span className="d-when">book</span>
-          <ul>
-            {it.book_now.map((x, i) => (
-              <li key={i}>
-                <details className="fold">
-                  <summary>
-                    <b>{x.what}</b> · {x.by}
-                  </summary>
-                  {x.why}
-                </details>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <>
       <ol className="days lines">
-        {it.days.map(d => (
-          <li key={d.date} className={d.kind}>
-            <div className="d-head">
-              <span className="d-date">
-                {fmt(d.date, { weekday: "short" })} {fmt(d.date, { day: "numeric" })}
-              </span>
-              <span className="d-title">{d.title}</span>
-              <span className="d-base">
-                {KIND_LABEL[d.kind] && <span className="d-kind">{KIND_LABEL[d.kind]}</span>}
-                {d.base}
-              </span>
-            </div>
-            <ul>
-              {d.slots.map((x, i) => (
-                <li key={i}>
-                  <span className="d-time">{x.time}</span>
-                  <span className="d-slot">
-                    <b>{x.what}</b>
-                    {x.where && <span className="faint">{x.where}</span>}
-                    <span className="d-how">
-                      {x.how}
-                      {x.source && (
-                        <>
-                          {" "}
-                          <Out href={x.source}>source</Out>
-                        </>
+        {it.days.map((d, i) => (
+          <li key={d.date}>
+            <details open={d.date === today}>
+              <summary>
+                <span className="d-date">
+                  {wd(d.date)} {fmt(d.date, { day: "numeric" })}
+                </span>
+                <span className="d-title">{d.title}</span>
+                <span className="d-base">{d.kind === "wfh" ? "work day" : d.kind !== "leave" && d.base !== it.days[i - 1]?.base && d.base}</span>
+              </summary>
+              <ul className="slots">
+                {d.slots.map((x, n) => (
+                  <li key={n}>
+                    <span className="d-time">{x.time}</span>
+                    <div>
+                      {x.what}
+                      {x.where && (
+                        <p>
+                          <Out href={mapLink(x.where)}>{x.where}</Out>
+                        </p>
                       )}
-                    </span>
-                  </span>
-                </li>
-              ))}
-              {d.rainy && (
-                <li className="d-rainy">
-                  <span className="d-time">if wet</span>
-                  <span className="d-slot">{d.rainy}</span>
-                </li>
-              )}
-            </ul>
+                      {x.how && <p>{x.how}</p>}
+                    </div>
+                  </li>
+                ))}
+                {d.rainy && (
+                  <li>
+                    <span className="d-time">if wet</span>
+                    <div>{d.rainy}</div>
+                  </li>
+                )}
+              </ul>
+            </details>
           </li>
         ))}
       </ol>
-      {plannedAt && (
+      {it.book_now.length > 0 && (
+        <section>
+          <h2 className="shead">to book</h2>
+          <ul className="to-book">
+            {it.book_now.map((x, i) => (
+              <li key={i}>
+                {x.what} <span>{x.by}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {plannedAt && it.reason && (
         <p className="hint">
-          {it.reason ? `re-planned ${md(plannedAt.slice(0, 10))}: ${it.reason}` : `planned ${md(plannedAt.slice(0, 10))}`}
+          re-planned {md(plannedAt.slice(0, 10))}: {it.reason}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
