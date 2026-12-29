@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HaulIcon } from "@/components/HaulIcon";
 import { Out } from "@/components/Out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/server/flights";
-import { addDays, fmt, md, wd } from "./days";
+import { addDays, fmt, md, offBy, versusUsual, wd } from "./days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
 export type DayPoint = FlexPoint & { from?: string };
@@ -21,8 +21,22 @@ const FULL_SWELL = 0.25;
 // One place's prices as a tide: a day you could leave every so often along the
 // shore (same number of nights), the water as high as its price. Cheap is low
 // tide. The boat is on the day that's picked, the cheapest to begin with, and
-// the line above says what that day is and where to buy it.
-export function DayPrices({ depart, flex, points, best }: { depart: string; flex: number; points: DayPoint[]; best: DayPoint }) {
+// the lines above say how good its price is, which days those are and what your
+// own dates cost, with where to buy it and the plan beside. A price is only
+// written on the shore where it changes.
+export function DayPrices({
+  depart,
+  flex,
+  points,
+  best,
+  plan,
+}: {
+  depart: string;
+  flex: number;
+  points: DayPoint[];
+  best: DayPoint;
+  plan: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(best.shift);
   const at = new Map(points.map(p => [p.shift, p]));
@@ -35,7 +49,9 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
   const swell = Math.max(Math.max(...prices) - min, min * FULL_SWELL) || 1;
   const level = (p: DayPoint) => LOW - ((p.price_num - min) / swell) * (LOW - HIGH);
   const across = (p: DayPoint) => p.shift + flex + 0.5;
-  const sea = tide([...points].sort((a, b) => a.shift - b.shift).map(p => [across(p), level(p)]), days);
+  const inOrder = [...points].sort((a, b) => a.shift - b.shift);
+  const sea = tide(inOrder.map(p => [across(p), level(p)]), days);
+  const same = new Set(inOrder.filter((p, i) => p.price_num === inOrder[i - 1]?.price_num));
 
   // more days than fit: start with the cheapest in the middle, once the place
   // is opened (nothing has a size before that)
@@ -51,19 +67,42 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
     return () => seen.disconnect();
   }, []);
 
-  const notes = [picked.usual ? `usually ${picked.usual}` : picked.is_deal && "a deal", picked.from && `from ${picked.from}`].filter(Boolean);
+  const versus = versusUsual(picked);
+  const yours = at.get(0);
 
   return (
     <div>
       <div className="dpick" aria-live="polite">
-        <b className="amount">{picked.price}</b>
-        <span className="dwhen">
-          {wd(picked.depart)} {md(picked.depart)} to {wd(picked.return)} {md(picked.return)}
-          {notes.length > 0 && <span className={picked.is_deal ? "dnotes deal" : "dnotes"}>{notes.join(", ")}</span>}
-        </span>
-        <Out className="textlink" href={picked.link} title="on Google Flights">
-          book ↗
-        </Out>
+        <div className="dbuy">
+          <b className="amount">{picked.price}</b>
+          {versus && (
+            <span className={picked.is_deal ? "deal" : undefined} title={picked.usual ? `usually ${picked.usual}` : undefined}>
+              {versus}
+            </span>
+          )}
+          <span className="dact">
+            <Out className="btn primary" href={picked.link} title="on Google Flights">
+              book
+            </Out>
+            {plan}
+          </span>
+        </div>
+        <p>
+          <span className="dwhen">
+            {wd(picked.depart)} {md(picked.depart)} to {wd(picked.return)} {md(picked.return)}
+          </span>
+          , {picked.shift === 0 ? "your dates" : offBy(picked.shift)}
+          {picked.from && `, from ${picked.from}`}
+        </p>
+        {!yours && <p>no price found for your dates</p>}
+        {yours && picked !== yours && (
+          <p>
+            your dates are{" "}
+            <button type="button" className="textlink" onClick={() => setShift(0)}>
+              {yours.price}
+            </button>
+          </p>
+        )}
       </div>
       <div className="dsea" ref={box} role="group" aria-label="day you leave">
         <div className="dwater" style={{ "--days": days, height: DEEP } as React.CSSProperties}>
@@ -96,7 +135,7 @@ export function DayPrices({ depart, flex, points, best }: { depart: string; flex
               <button
                 key={s}
                 type="button"
-                className={cx("dcol", s === best.shift && "top")}
+                className={cx("dcol", s === best.shift && "top", same.has(p) && "same")}
                 aria-pressed={p === picked}
                 aria-label={`${wd(d)} ${md(d)}, ${p.price}`}
                 onClick={() => setShift(s)}

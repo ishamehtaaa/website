@@ -15,6 +15,18 @@ export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" });
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
 
+// "5 days early": how far a price's dates are from the trip's own
+export const offBy = (shift: number) => `${Math.abs(shift)} ${Math.abs(shift) === 1 ? "day" : "days"} ${shift < 0 ? "early" : "later"}`;
+
+// How a price compares with what Google says it usually costs. Within 5% is
+// just the usual price; empty when Google doesn't say.
+export function versusUsual(p: { price_num: number; usual?: string | null; is_deal: boolean }): string {
+  const usual = Number(p.usual?.replace(/[^\d.]/g, ""));
+  if (!usual) return p.is_deal ? "a deal" : "";
+  const pct = Math.round((1 - p.price_num / usual) * 100);
+  return Math.abs(pct) < 5 ? "about the usual price" : `${Math.abs(pct)}% ${pct > 0 ? "under" : "over"} usual`;
+}
+
 export const LEVEL_LABEL: Record<Level, string> = {
   book: "book",
   soon: "decide soon",

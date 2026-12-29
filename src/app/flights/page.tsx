@@ -7,7 +7,7 @@ import { cx, plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, wd } from "./days";
+import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, offBy, versusUsual, wd } from "./days";
 import { DayPrices, type DayPoint } from "./DayPrices";
 import { EditTrip, NewTrip } from "./TripEdit";
 import { AddPlace, TripPlaces } from "./TripPlaces";
@@ -293,7 +293,8 @@ const Trips = ({ trips, mine }: { trips: Trip[]; mine: boolean }) => (
 type PlaceInfo = { code: string; name: string; points: DayPoint[]; best?: DayPoint; stays: StayGroup[] };
 
 // Every place on the trip, cheapest first, the ones without prices last. From
-// more than one airport, each day keeps its cheapest.
+// more than one airport, each day keeps its cheapest. Between days at the same
+// price, the one nearest the trip's own dates is best.
 function placesOf(w: Trip): PlaceInfo[] {
   const manyOrigins = new Set(w.fares.map(f => f.origin)).size > 1;
   const names = new Map([...w.fares, ...w.missing].map(p => [p.dest, p.dest_name]));
@@ -307,18 +308,20 @@ function placesOf(w: Trip): PlaceInfo[] {
         }
       }
       const points = [...byDay.values()];
-      const best = points.length ? points.reduce((a, b) => (b.price_num < a.price_num ? b : a)) : undefined;
+      const best = points.length ? points.reduce((a, b) => (b.price_num - a.price_num || Math.abs(b.shift) - Math.abs(a.shift)) < 0 ? b : a) : undefined;
       return { code, name, points, best, stays: (w.stays ?? []).filter(g => g.dest === code) };
     })
     .sort((a, b) => (a.best?.price_num ?? 1e9) - (b.best?.price_num ?? 1e9));
 }
 
-// Closed: when, and the best price. Open: its places side by side, the
+// Closed: when, and the best price, with how good it is and how far off the
+// trip's own dates. Open: its places side by side, the
 // cheapest one's prices underneath. I can change it from here (`mine`).
 function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
-  const c = w.cheapest;
   const surprises = w.surprises ?? [];
   const places = placesOf(w);
+  const c = places[0]?.best;
+  const versus = c && versusUsual(c);
   return (
     <details className="trip" id={w.id}>
       <summary>
@@ -332,10 +335,14 @@ function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
         <span className="tright">
           {c ? (
             <>
-              <span className="tprice amount" title={`${wd(c.depart)} ${md(c.depart)} to ${md(c.return)}`}>
-                {c.price}
+              <span className="tbest">
+                {places[0].name} <b className="amount">{c.price}</b>
               </span>
-              <span className="tmeta">{c.dest_name}</span>
+              <span className="tmeta">
+                {versus && <span className={c.is_deal ? "deal" : undefined}>{versus}</span>}
+                {versus && c.shift !== 0 && ", "}
+                {c.shift !== 0 && <span title={`${wd(c.depart)} ${md(c.depart)} to ${wd(c.return)} ${md(c.return)}`}>{offBy(c.shift)}</span>}
+              </span>
             </>
           ) : (
             <Status at={LEVEL_AT[w.level]}>{LEVEL_LABEL[w.level]}</Status>
@@ -373,19 +380,19 @@ function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
 function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
   const hasPlan = briefsEnabled() || briefFor(w, p.code).status !== "none";
   const stays = (["hotel", "rental"] as const).flatMap(kind => p.stays.find(g => g.kind === kind && g.items.length) ?? []);
+  const plan = hasPlan && (
+    <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className="btn">
+      plan
+    </Link>
+  );
   return (
     <div className="pbody">
-      {p.best && <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} />}
-      {(stays.length > 0 || hasPlan) && (
+      {p.best ? <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} /> : plan}
+      {stays.length > 0 && (
         <div className="pmore">
           {stays.map(g => (
             <StayList key={g.kind} group={g} />
           ))}
-          {hasPlan && (
-            <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className="textlink">
-              plan
-            </Link>
-          )}
         </div>
       )}
       {!p.best && !stays.length && !hasPlan && <p className="hint">nothing found here yet</p>}
@@ -401,7 +408,7 @@ function StayList({ group: { kind, items, guests, searched_at } }: { group: Stay
   return (
     <details className="st-kind">
       <summary title={`a night, for ${plural(guests, "guest")}, checked ${md(searched_at)}`}>
-        <span className="textlink">{kind === "hotel" ? "hotels" : "rentals"}</span> {items[0].night}
+        <span className="textlink">{kind === "hotel" ? "hotels" : "rentals"}</span> from {items[0].night} a night
       </summary>
       <ul>
         {items.slice(0, STAY_SHOWN).map((s: Stay) => (
