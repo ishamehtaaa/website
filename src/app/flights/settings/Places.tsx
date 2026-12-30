@@ -11,7 +11,8 @@ import { HAULS, placeName, type HaulOf } from "./hauls";
 import type { Commit } from "./section";
 
 // Every place you watch, by haul.
-// Trips add their places here on their own. These are also checked on any
+// Trips add their places here on their own; places never to suggest are the
+// opposite list (HiddenPlaces.tsx). These are also checked on any
 // dates, for "other fares".
 export function Places({
   settings: s,
@@ -30,7 +31,6 @@ export function Places({
     if (only) throw new ApiError(400, `it's the only place on “${only.name}”. change the trip first`);
     await commit(
       {
-        ...s,
         destinations: { curated: places.filter(p => p.code !== code) },
         travel_windows: s.travel_windows.map(w => ({ ...w, destinations: w.destinations.filter(c => c !== code) })),
       },
@@ -40,7 +40,7 @@ export function Places({
 
   const add = (a: Airport) =>
     attempt("couldn't add that", () =>
-      commit({ ...s, destinations: { curated: [...places, { code: a.iata, name: placeName(a) }] } }, "added · scanning soon"),
+      commit({ destinations: { curated: [...places, { code: a.iata, name: placeName(a) }] } }, "added · scanning soon"),
     );
 
   return (
@@ -72,7 +72,7 @@ export function Places({
                     trips={tripsWith(p.code).length}
                     onPick={haul =>
                       commit(
-                        { ...s, destinations: { curated: places.map(x => (x.code === p.code ? { ...x, haul } : x)) } },
+                        { destinations: { curated: places.map(x => (x.code === p.code ? { ...x, haul } : x)) } },
                         haul ? `${p.name} is ${haul} haul now` : `${p.name} is back to automatic`,
                       )
                     }

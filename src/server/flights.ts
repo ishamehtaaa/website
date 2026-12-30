@@ -13,6 +13,8 @@ import { HttpError } from "./http";
 export type Level = "book" | "watch" | "soon" | "closed" | "none";
 export type Haul = "short" | "medium" | "long";
 
+export type Country = { code: string; name: string };
+
 export type Change = { dir: "down" | "up"; amount: string; since: string };
 
 /** One departure day in a trip's flex range: same trip length, shifted dates. */
@@ -30,6 +32,8 @@ export type FlexPoint = {
 export type Fare = {
   dest: string;
   dest_name: string;
+  /** only on fares the scanner went looking for: surprises, and deals elsewhere */
+  country?: Country | null;
   origin: string;
   depart: string;
   return: string;
@@ -160,9 +164,14 @@ export type TravelWindow = {
 
 export type Range = { min: number; max: number };
 
+/** Never suggested: a whole country (its ISO code), or one destination (an
+ *  airport, and with it the rest of its city). */
+export type Hidden = { kind: "country" | "place"; code: string; name: string };
+
 export type FlightSettings = {
   destinations: { curated: Destination[] };
   travel_windows: TravelWindow[];
+  hidden: Hidden[];
   dashboard: {
     sweet_spot: Partial<Record<Haul, Range>>;
     stale_after_hours: number;
@@ -185,6 +194,7 @@ export type SettingsPayload = {
   settings: FlightSettings;
   hauls: Record<string, Haul>;
   airports: Record<string, string | null>;
+  countries: Country[];
   origin: string;
   currency: string;
   /** SerpApi searches spent this calendar month: stays and deals elsewhere */
@@ -239,6 +249,6 @@ async function scanner<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const loadSettings = () => scanner<SettingsPayload>("/settings");
-export const saveSettings = (s: FlightSettings) =>
+export const saveSettings = (s: Partial<FlightSettings>) =>
   scanner<SettingsPayload>("/settings", { method: "PUT", body: JSON.stringify(s) });
 export const searchAirports = (q: string) => scanner<Airport[]>(`/airports?q=${encodeURIComponent(q)}`);

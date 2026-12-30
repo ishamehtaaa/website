@@ -192,6 +192,18 @@
 
   /* the panel for a trip: TripEdit.tsx */
   .tdates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; .field + .field { margin-top: 0; } }
+  /* "copy from a trip…": a plain select dressed as a chip */
+  .form .chips .dcopy {
+    width: auto;
+    max-width: 14rem;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    text-overflow: ellipsis;
+    @media (min-width: 641px) { font-size: var(--text-sm); padding: 4px 11px; }
+  }
   .modal .err { margin-top: var(--space-3); }
   .modal .chips { gap: var(--space-2) var(--space-3); }
   .tdays { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: var(--space-1); }
@@ -367,7 +379,7 @@
       gap: 0 var(--space-4);
     }
   }
-  .orow .odates { grid-area: dates; font-size: var(--text-sm); color: var(--muted); }
+  .orow .odates { grid-area: dates; display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-size: var(--text-sm); color: var(--muted); }
   .orow .badges { grid-area: sigs; }
   .orow .dest { grid-area: dest; font-weight: 500; }
 }

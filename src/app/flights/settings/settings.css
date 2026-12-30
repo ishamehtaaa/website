@@ -1,37 +1,10 @@
-/* flights settings: a tab each for trips, places, pto and booking. Trips open
-   in place to a small form with its own save; places are a grid of names.
+/* flights settings: a tab each for places, hidden, pto and booking.
    Lives inside .flights-page. Fields, buttons, chips, tabs and the list itself
    are the shared ones in globals.css. */
 
 .flights-page {
   > .tabs { margin-bottom: var(--space-4); }
   .booking { display: flex; flex-direction: column; gap: var(--space-12); }
-  /* ---- the trip form: one column on phones, two on desktop ---- */
-  .tripform {
-    padding: var(--space-2) 0 var(--space-5);
-    display: grid;
-    gap: var(--space-4) var(--space-5);
-    grid-template-columns: 1fr;
-    animation: open-in 0.18s ease;
-    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
-  }
-  .tripform .frow { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .tripform .full { grid-column: 1 / -1; }
-  .tripform .label { margin: 0; }
-  .addslot { border-bottom: 1px solid var(--line); }
-
-  /* a trip's work days: a line each, with what the day costs */
-  .workdays li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-1) 0;
-  }
-  .wday { font-size: var(--text-sm); color: var(--fg); min-width: 0; }
-  .wday i { display: block; font-style: normal; font-size: var(--text-xs); color: var(--muted); }
-  .workdays .switch { flex: none; width: 180px; }
-
   /* ---- pto: a line per year ---- */
   .ptoyear {
     display: grid;
@@ -55,7 +28,9 @@
   .ptoyear .rline { @media (max-width: 640px) { grid-column: 1 / -1; } }
   .ptoyear .pleft.over { color: var(--danger); }
 
-  /* ---- places on a trip: chips with an × ---- */
+  /* ---- hidden: chips with an × ---- */
+  .hiddens { margin-top: var(--space-4); }
+  .place i { font-style: normal; font-size: var(--text-xs); color: var(--faint); }
   .place { padding-block: 4px; padding-right: var(--space-1); color: var(--fg); cursor: default; @media (min-width: 641px) { padding-block: 1px; } }
   .place > button {
     width: 28px;
@@ -72,19 +47,6 @@
     @media (min-width: 641px) { width: 24px; height: 24px; }
     @media (hover: hover) { &:hover { color: var(--danger); background: var(--hover); } }
   }
-  /* "copy from a trip…": a plain select dressed as a chip */
-  .form .chips .dcopy {
-    width: auto;
-    max-width: 14rem;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-    text-overflow: ellipsis;
-    @media (min-width: 641px) { font-size: var(--text-sm); padding: 4px 11px; }
-  }
-
   .places .shead { align-items: center; }
   .placepop .switch > button { display: grid; justify-items: center; gap: var(--space-1); padding-block: var(--space-2); }
   .rl b { display: flex; align-items: center; gap: var(--space-2); font-weight: 500; }

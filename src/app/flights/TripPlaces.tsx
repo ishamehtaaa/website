@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { attempt, flash } from "@/components/Flash";
 import { cx } from "@/lib/text";
 import type { Destination, SettingsPayload } from "@/server/flights";
-import { changeTrip, loadTripSettings } from "./saveTrips";
+import { changeTrip, loadSettings } from "./saveSettings";
 import { placeName } from "./settings/hauls";
 import { PlacePicker } from "./settings/PlacePicker";
 
@@ -71,7 +71,7 @@ function ChangePlaces({ depart, now }: { depart: string; now: PlaceTab[] }) {
       places={[...(mine?.settings.destinations.curated ?? now.map(({ code, name }) => ({ code, name }))), ...added]}
       chosen={chosen}
       haulOf={p => p.haul ?? mine?.hauls[p.code] ?? "medium"}
-      onOpen={() => attempt("couldn't load your places", async () => setMine(await loadTripSettings()))}
+      onOpen={() => attempt("couldn't load your places", async () => setMine(await loadSettings()))}
       onClose={close}
       onPick={code => setTurned({ ...turned, [code]: !chosen.includes(code) })}
       onNew={a => {

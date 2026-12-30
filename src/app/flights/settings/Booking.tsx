@@ -18,7 +18,7 @@ export function Rules({
   commit: Commit;
 }) {
   // only the numbers: trips and places save on their own
-  const section = useSection(s.dashboard, r => commit({ ...s, dashboard: r }));
+  const section = useSection(s.dashboard, r => commit({ dashboard: r }, "saved"));
   const { draft: r, setDraft: setR } = section;
 
   // a few of your places per haul, so the rows read as "Mexico City, Cancún…" not "medium"
@@ -81,19 +81,17 @@ export function Rules({
 
 // Hotels and rentals, rationed to SerpApi's monthly searches.
 export function Stays({
-  settings: s,
   stays,
   used,
   hasKey,
   commit,
 }: {
-  settings: FlightSettings;
   stays: StaySettings;
   used: number;
   hasKey: boolean;
   commit: Commit;
 }) {
-  const section = useSection(stays, r => commit({ ...s, stays: r }));
+  const section = useSection(stays, r => commit({ stays: r }, "saved"));
   const r = section.draft;
   const set = (x: Partial<StaySettings>) => section.setDraft({ ...r, ...x });
 
@@ -113,17 +111,23 @@ export function Stays({
           <Num value={r.guests} label="guests" onChange={v => set({ guests: Math.min(Math.max(v ?? 2, 1), 6) })} />
           {r.guests === 1 ? "guest" : "guests"}
         </span>
-        <span className="rline">
-          check again every
-          <Num value={r.refresh_days} label="days between checks" onChange={v => set({ refresh_days: Math.max(v ?? 3, 1) })} />
-          days
-        </span>
-        <span className="rline">
-          use at most
-          <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
-          searches a month (250 are free)
-        </span>
       </div>
+
+      <details className="fold">
+        <summary>fine-tuning</summary>
+        <div className="rtable">
+          <span className="rline">
+            check again every
+            <Num value={r.refresh_days} label="days between checks" onChange={v => set({ refresh_days: Math.max(v ?? 3, 1) })} />
+            days
+          </span>
+          <span className="rline">
+            use at most
+            <Num value={r.monthly_searches} step={10} label="searches a month" onChange={v => set({ monthly_searches: v ?? 0 })} />
+            searches a month (250 are free)
+          </span>
+        </div>
+      </details>
 
       <SectionSave section={section} label="save stays" />
     </section>

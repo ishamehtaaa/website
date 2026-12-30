@@ -1,9 +1,7 @@
 "use client";
 import type { TravelWindow } from "@/server/flights";
-import { ptoIn, type PtoYear } from "../timeoff";
+import { ptoIn, ptoLeft, type PtoYear } from "../timeoff";
 import { Num, SectionSave, useSection } from "./section";
-
-export const ptoLeft = (n: number) => (n < 0 ? `${-n} over` : `${n} left`);
 
 // A line per year: what trips take, and what's left.
 export function Pto({

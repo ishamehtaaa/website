@@ -8,8 +8,8 @@ import { SettingsEditor } from "./SettingsEditor";
 import "../flights.css";
 import "./settings.css";
 
-// Your trips, places and deal rules. They're stored by the scanner (its
-// settings.json), not in either repo; saving starts a fresh scan.
+// Places to watch and places to hide, pto, and when to book. Pto is in this
+// site's database; the rest is stored by the scanner (its settings.json).
 export const metadata: Metadata = { title: { absolute: "flights · settings" }, robots: { index: false, follow: false } };
 
 export default async function FlightSettingsPage() {

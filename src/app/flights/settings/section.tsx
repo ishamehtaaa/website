@@ -3,8 +3,8 @@ import { useState } from "react";
 import { useSave } from "@/lib/hooks";
 import type { FlightSettings } from "@/server/flights";
 
-// Sends the whole settings object to the scanner, and says `done` once it's in.
-export type Commit = (next: FlightSettings, done?: string) => Promise<void>;
+// Sends the sections that changed to the scanner, and says `done` once they're in.
+export type Commit = (part: Partial<FlightSettings>, done: string) => Promise<void>;
 
 // A section's own copy of its settings, saved together or put back. `saved` is
 // what the scanner has now.

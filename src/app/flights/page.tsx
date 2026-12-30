@@ -10,6 +10,7 @@ import { loadFlights, type Fare, type FlightsData, type Health, type Level, type
 import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, offBy, versusUsual, wd } from "./days";
 import { DayPrices, type DayPoint } from "./DayPrices";
 import { EditTrip, NewTrip } from "./TripEdit";
+import { HideFare } from "./HideFare";
 import { AddPlace, TripPlaces } from "./TripPlaces";
 import { shortName } from "./settings/hauls";
 import { OpenOnHash } from "./OpenOnHash";
@@ -62,7 +63,7 @@ export default async function FlightsPage() {
     <div className="flights-page shell">
       <OpenOnHash trips={windows.map(w => w.id).join()} />
       <TopBar title="flights">
-        {mine && <NewTrip lastReturn={windows.map(w => w.return).sort().at(-1)} />}
+        {mine && <NewTrip />}
         {settingsLink}
       </TopBar>
 
@@ -112,11 +113,11 @@ export default async function FlightsPage() {
           <summary className="shead">
             {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
           </summary>
-          <FareList nights fares={other.slice(0, OTHER_SHOWN)} />
+          <FareList nights mine={mine} fares={other.slice(0, OTHER_SHOWN)} />
           {other.length > OTHER_SHOWN && (
             <details className="fold">
               <summary>{other.length - OTHER_SHOWN} more</summary>
-              <FareList nights fares={other.slice(OTHER_SHOWN)} />
+              <FareList nights mine={mine} fares={other.slice(OTHER_SHOWN)} />
             </details>
           )}
         </details>
@@ -351,9 +352,7 @@ function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
       </summary>
 
       <div className="tbody">
-        {mine && (
-          <EditTrip trip={{ name: w.name, depart: w.depart, return_on: w.return, flex_days: w.flex_days, pto: w.pto, wfh: w.wfh }} />
-        )}
+        {mine && <EditTrip depart={w.depart} />}
         <TripPlaces
           depart={w.depart}
           editable={mine}
@@ -369,7 +368,7 @@ function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
         {surprises.length > 0 && (
           <details className="fold">
             <summary>{plural(surprises.length, "cheap surprise")}</summary>
-            <FareList fares={surprises} addTo={mine ? w.depart : undefined} />
+            <FareList fares={surprises} mine={mine} addTo={w.depart} />
           </details>
         )}
       </div>
@@ -448,9 +447,9 @@ function Compared({ f }: { f: Fare }) {
 }
 
 // Fares, a line each. Other fares say when; a trip's surprises needn't, since
-// they're all about its dates, but I can add one to the trip that leaves on
-// `addTo`.
-function FareList({ fares, nights, addTo }: { fares: Fare[]; nights?: boolean; addTo?: string }) {
+// they're all about its dates. When they're `mine` to change, I can add one to
+// the trip that leaves on `addTo`, or hide one I didn't ask for.
+function FareList({ fares, nights, mine, addTo }: { fares: Fare[]; nights?: boolean; mine: boolean; addTo?: string }) {
   return (
     <div className="olist">
       {fares.map(f => (
@@ -460,7 +459,8 @@ function FareList({ fares, nights, addTo }: { fares: Fare[]; nights?: boolean; a
           </span>
           <span className="odates">
             {nights && `${wd(f.depart)} ${md(f.depart)} to ${md(f.return)}`}
-            {addTo && <AddPlace depart={addTo} code={f.dest} name={f.dest_name} />}
+            {mine && addTo && <AddPlace depart={addTo} code={f.dest} name={f.dest_name} />}
+            {mine && f.country && <HideFare code={f.dest} name={f.dest_name} country={f.country} />}
           </span>
           <span className="dp amount">{f.price}</span>
           <span className="badges">

@@ -77,6 +77,8 @@ export function marksFor(depart: string, return_on: string, old?: Marks & { depa
 /** One year's pto: how much I get, and what I've used on other things. */
 export type PtoYear = { year: number; allowance: number | null; other: number };
 
+export const ptoLeft = (n: number) => (n < 0 ? `${-n} over` : `${n} left`);
+
 /** pto days on these trips that fall in a year (a trip over New Year is split). */
 export const ptoIn = (trips: { pto: string[] }[], year: number) =>
   trips.reduce((n, t) => n + t.pto.filter(d => d.startsWith(`${year}-`)).length, 0);

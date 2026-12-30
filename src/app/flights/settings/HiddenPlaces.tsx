@@ -1,0 +1,66 @@
+"use client";
+import { attempt } from "@/components/Flash";
+import type { Country, FlightSettings, Hidden } from "@/server/flights";
+import { sameHidden } from "../saveSettings";
+import { placeName } from "./hauls";
+import { Picker } from "./Picker";
+import type { Commit } from "./section";
+
+const COUNTRIES_SHOWN = 4;
+
+// "Curaçao" is found by "curacao"
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+// Everywhere never to suggest, whole countries first. "hide" on a surprise
+// adds to it from the flights page (HideFare.tsx). Each change saves itself.
+export function HiddenPlaces({ settings: s, countries, commit }: { settings: FlightSettings; countries: Country[]; commit: Commit }) {
+  const list = [...s.hidden].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  const isHidden = (h: Hidden) => s.hidden.some(x => sameHidden(x, h));
+  const add = (h: Hidden) => attempt("couldn't hide that", () => commit({ hidden: [...s.hidden, h] }, `${h.name} is hidden`));
+  const remove = (h: Hidden) =>
+    attempt("couldn't bring that back", () => commit({ hidden: s.hidden.filter(x => !sameHidden(x, h)) }, `${h.name} can show up again`));
+
+  return (
+    <section>
+      <p className="note">never suggested as a surprise or a cheap fare. you can still put them on a trip.</p>
+      <div className="chips hiddens">
+        {list.map(h => (
+          <span key={`${h.kind}-${h.code}`} className="chip place">
+            {h.name}
+            {h.kind === "country" && <i>whole country</i>}
+            <button type="button" aria-label={`stop hiding ${h.name}`} onClick={() => remove(h)}>
+              ×
+            </button>
+          </span>
+        ))}
+        <Picker label="+ country or place">
+          {({ needle, airports, err, picked }) => {
+            const found: { h: Hidden; about: string }[] = [
+              ...countries
+                .filter(c => needle.length > 1 && plain(c.name).split(/[\s-]+/).some((_, i, words) => words.slice(i).join(" ").startsWith(plain(needle))))
+                .slice(0, COUNTRIES_SHOWN)
+                .map(c => ({ h: { kind: "country" as const, ...c }, about: "whole country" })),
+              ...airports.map(a => ({
+                h: { kind: "place" as const, code: a.iata, name: placeName(a) },
+                about: [a.region, a.country].filter(Boolean).join(", "),
+              })),
+            ].filter(f => !isHidden(f.h));
+            return (
+              <>
+                {found.map(({ h, about }) => (
+                  <button key={`${h.kind}-${h.code}`} type="button" onClick={() => { add(h); picked(); }}>
+                    {h.name} {h.kind === "place" && <i>{h.code}</i>}
+                    <span>{about}</span>
+                  </button>
+                ))}
+                {!found.length && (
+                  <p className="hint">{err ?? (needle.length < 2 ? "type a country or city" : airports.length ? "already hidden" : "no match")}</p>
+                )}
+              </>
+            );
+          }}
+        </Picker>
+      </div>
+    </section>
+  );
+}

@@ -4,73 +4,86 @@ import { useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { attempt } from "@/components/Flash";
 import { Field, Modal } from "@/components/Modal";
-import { errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { plural } from "@/lib/text";
 import { useUnsaved } from "@/lib/unsaved";
 import type { Destination, SettingsPayload, TravelWindow } from "@/server/flights";
-import { addDays, daysBetween, fmt, isoOf, wd, wmd } from "./days";
-import { addTrip, changeTrip, loadTripSettings, removeTrip } from "./saveTrips";
+import { addDays, daysBetween, fmt, isoOf, md, wd, wmd } from "./days";
+import { addTrip, changeTrip, loadSettings, removeTrip } from "./saveSettings";
 import { placeName, shortName } from "./settings/hauls";
 import { PlacePicker } from "./settings/PlacePicker";
-import { marksFor, weekdaysOf, type DayUse } from "./timeoff";
+import { marksFor, ptoIn, ptoLeft, weekdaysOf, type DayUse, type PtoYear } from "./timeoff";
 
 // "edit" on a trip, and "+ trip" in the top bar: the same small panel, over
-// the page. An open trip's places change in its own row (TripPlaces.tsx), so
-// only a new one asks for them here. Stops are in settings.
-type Draft = Pick<TravelWindow, "name" | "depart" | "return_on" | "flex_days" | "pto" | "wfh">;
+// the page, and the only place trips are changed. An open trip's places change
+// in its own row (TripPlaces.tsx), so only a new one asks for them here.
 
 const NEXT_USE: Record<DayUse, DayUse> = { pto: "wfh", wfh: "off", off: "pto" };
 
-export function EditTrip({ trip }: { trip: Draft }) {
-  const [open, setOpen] = useState(false);
+// What the panel needs: my settings as they are now, and my pto by year.
+type Loaded = { mine: SettingsPayload; years: PtoYear[] };
+
+function useTripPanel() {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const open = () =>
+    attempt("couldn't open that", async () => {
+      const [mine, years] = await Promise.all([loadSettings(), api<PtoYear[]>("/api/flights/pto")]);
+      setLoaded({ mine, years });
+    });
+  return { loaded, open, close: () => setLoaded(null) };
+}
+
+export function EditTrip({ depart }: { depart: string }) {
+  const { loaded, open, close } = useTripPanel();
+  const trip = loaded?.mine.settings.travel_windows.find(w => w.depart === depart);
   return (
     <>
-      <button type="button" className="textlink tedit" onClick={() => setOpen(true)}>
+      <button type="button" className="textlink tedit" onClick={open}>
         edit
       </button>
-      {open && <TripPanel initial={trip} onClose={() => setOpen(false)} />}
+      {loaded && trip && <TripPanel {...loaded} old={trip} onClose={close} />}
     </>
   );
 }
 
-export function NewTrip({ lastReturn }: { lastReturn?: string }) {
-  const [mine, setMine] = useState<SettingsPayload | null>(null);
-  // two weeks after the last one comes home, or a couple of months from now
-  const depart = lastReturn ? addDays(lastReturn, 14) : addDays(isoOf(Date.now()), 60);
-  const return_on = addDays(depart, 5);
+export function NewTrip() {
+  const { loaded, open, close } = useTripPanel();
   return (
     <>
-      <button
-        type="button"
-        className="btn primary towel"
-        onClick={() => attempt("couldn't open that", async () => setMine(await loadTripSettings()))}
-      >
+      <button type="button" className="btn primary towel" onClick={open}>
         + trip
       </button>
-      {mine && (
-        <TripPanel
-          initial={{ name: "", depart, return_on, flex_days: 2, ...marksFor(depart, return_on) }}
-          mine={mine}
-          onClose={() => setMine(null)}
-        />
-      )}
+      {loaded && <TripPanel {...loaded} onClose={close} />}
     </>
   );
 }
 
-function TripPanel({ initial, mine, onClose }: { initial: Draft; mine?: SettingsPayload; onClose: () => void }) {
+// a new trip starts two weeks after the last one comes home, or a couple of
+// months from now
+function blankTrip(trips: TravelWindow[]): TravelWindow {
+  const last = trips.map(w => w.return_on).sort().at(-1);
+  const today = isoOf(Date.now());
+  const depart = last && last > today ? addDays(last, 14) : addDays(today, 60);
+  const return_on = addDays(depart, 5);
+  return { name: "", depart, return_on, destinations: [], max_stops: 1, flex_days: 2, ...marksFor(depart, return_on) };
+}
+
+function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow; onClose: () => void }) {
   const router = useRouter();
+  const others = mine.settings.travel_windows.filter(t => t !== old);
+  const [initial] = useState(() => old ?? blankTrip(others));
   const [w, setW] = useState(initial);
   // the trip as of its last good dates, for carrying the day marks over
   const [marked, setMarked] = useState(initial);
-  const [codes, setCodes] = useState<string[]>([]);
   const [added, setAdded] = useState<Destination[]>([]);
   const [error, setError] = useState("");
-  useUnsaved(codes.length > 0 || JSON.stringify(w) !== JSON.stringify(initial));
+  useUnsaved(JSON.stringify(w) !== JSON.stringify(initial));
 
   const nights = daysBetween(w.depart, w.return_on);
   const ok = nights >= 1 && nights <= 60;
-  const places = [...(mine?.settings.destinations.curated ?? []), ...added];
+  const places = [...mine.settings.destinations.curated, ...added];
+  const nameOf = (code: string) => shortName(places.find(p => p.code === code)?.name ?? code);
+  const setPlaces = (destinations: string[]) => setW({ ...w, destinations });
 
   function setDates(depart: string, return_on: string) {
     // moving the day it leaves moves the whole trip
@@ -90,6 +103,12 @@ function TripPanel({ initial, mine, onClose }: { initial: Draft; mine?: Settings
     setW(next);
   }
 
+  // what it costs, and what that leaves for the year
+  const left = [...new Set(w.pto.map(d => Number(d.slice(0, 4))))].flatMap(year => {
+    const y = years.find(p => p.year === year);
+    return y?.allowance == null ? [] : `${ptoLeft(y.allowance - y.other - ptoIn([...others, w], year))} for ${year}`;
+  });
+
   // saved: show the page as it is now, with this trip open (OpenOnHash.tsx)
   async function send(work: () => Promise<unknown>, hash: string) {
     try {
@@ -103,49 +122,46 @@ function TripPanel({ initial, mine, onClose }: { initial: Draft; mine?: Settings
   }
 
   function submit() {
-    const name = w.name.trim();
-    if (!name) return setError("give the trip a name");
+    const next = { ...w, name: w.name.trim() };
+    if (!next.name) return setError("give the trip a name");
     if (!ok) return setError("a trip is 1 to 60 nights");
-    if (mine && !codes.length) return setError("pick at least one place");
-    const next = { ...w, name };
+    if (!w.destinations.length) return setError("pick at least one place");
     return send(
-      () =>
-        mine
-          ? addTrip({ ...next, destinations: codes, max_stops: 1 }, added.filter(p => codes.includes(p.code)))
-          : changeTrip(initial.depart, old => ({ ...old, ...next })),
+      () => (old ? changeTrip(old.depart, () => next) : addTrip(next, added.filter(p => w.destinations.includes(p.code)))),
       `#w-${w.depart}`,
     );
   }
 
   return (
     <Modal
-      title={mine ? "new trip" : "edit trip"}
-      okLabel={mine ? "add" : "save"}
-      look={mine ? "primary towel" : "primary plank"}
-      start={!mine && <ConfirmButton onConfirm={() => send(() => removeTrip(initial.depart), "")} />}
+      title={old ? "edit trip" : "new trip"}
+      okLabel={old ? "save" : "add"}
+      look={old ? "primary plank" : "primary towel"}
+      start={old && <ConfirmButton onConfirm={() => send(() => removeTrip(old.depart), "")} />}
       onSubmit={submit}
       onCancel={onClose}
     >
       <Field label="name">
         <input value={w.name} placeholder="spring long weekend" onChange={e => setW({ ...w, name: e.target.value })} />
       </Field>
-      {mine && (
+      {!old && (
         <div className="field">
           <span>where</span>
           <div className="chips">
-            {codes.length > 0 && codes.map(c => shortName(places.find(p => p.code === c)?.name ?? c)).join(", ")}
+            {w.destinations.map(nameOf).join(", ")}
             <PlacePicker
-              label={codes.length ? "change" : "+ place"}
+              label={w.destinations.length ? "change" : "+ place"}
               many
               places={places}
-              chosen={codes}
+              chosen={w.destinations}
               haulOf={p => p.haul ?? mine.hauls[p.code] ?? "medium"}
-              onPick={code => setCodes(codes.includes(code) ? codes.filter(c => c !== code) : [...codes, code])}
+              onPick={code => setPlaces(w.destinations.includes(code) ? w.destinations.filter(c => c !== code) : [...w.destinations, code])}
               onNew={a => {
                 setAdded([...added, { code: a.iata, name: placeName(a) }]);
-                setCodes([...codes, a.iata]);
+                setPlaces([...w.destinations, a.iata]);
               }}
             />
+            <CopyPlaces trips={others} chosen={w.destinations} nameOf={nameOf} onCopy={codes => setPlaces([...w.destinations, ...codes])} />
           </div>
         </div>
       )}
@@ -156,20 +172,27 @@ function TripPanel({ initial, mine, onClose }: { initial: Draft; mine?: Settings
         <Field label="come home">
           <input type="date" value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
         </Field>
+        <Field label="flexible">
+          <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>
+            <option value={0}>no, these dates</option>
+            {[1, 2, 3, 4, 5, 6, 7].map(n => (
+              <option key={n} value={n}>
+                {plural(n, "day")} either way
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="stops">
+          <select value={w.max_stops} onChange={e => setW({ ...w, max_stops: Number(e.target.value) })}>
+            <option value={0}>nonstop only</option>
+            <option value={1}>up to 1</option>
+            <option value={2}>up to 2</option>
+          </select>
+        </Field>
       </div>
-      <Field label="flexible">
-        <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>
-          <option value={0}>no, these dates</option>
-          {[1, 2, 3, 4, 5, 6, 7].map(n => (
-            <option key={n} value={n}>
-              {plural(n, "day")} either way
-            </option>
-          ))}
-        </select>
-      </Field>
       {ok && (
         <div className="field">
-          <span>tap a day to change it, {w.pto.length} pto</span>
+          <span>tap a day to change it. {[`${w.pto.length} pto`, ...left].join(", ")}</span>
           <div className="tdays">
             {weekdaysOf(w).map(d => (
               <button
@@ -191,5 +214,45 @@ function TripPanel({ initial, mine, onClose }: { initial: Draft; mine?: Settings
       )}
       {error && <p className="err">{error}</p>}
     </Modal>
+  );
+}
+
+// "copy from a trip…": adds another trip's places that this one doesn't have
+// yet. Only trips with something left to add are offered.
+function CopyPlaces({
+  trips,
+  chosen,
+  nameOf,
+  onCopy,
+}: {
+  trips: TravelWindow[];
+  chosen: string[];
+  nameOf: (code: string) => string;
+  onCopy: (codes: string[]) => void;
+}) {
+  const offers = trips
+    .map(t => ({ t, codes: t.destinations.filter(c => !chosen.includes(c)) }))
+    .filter(o => o.codes.length)
+    .sort((a, b) => b.t.depart.localeCompare(a.t.depart));
+  if (!offers.length) return null;
+  return (
+    <select
+      className="dcopy"
+      aria-label="copy places from another trip"
+      value=""
+      onChange={e => {
+        const o = offers[Number(e.target.value)];
+        if (o) onCopy(o.codes);
+      }}
+    >
+      <option value="" disabled>
+        copy from a trip…
+      </option>
+      {offers.map((o, i) => (
+        <option key={o.t.depart} value={i}>
+          {o.t.name}, {md(o.t.depart)}: {o.codes.map(nameOf).join(", ")}
+        </option>
+      ))}
+    </select>
   );
 }
