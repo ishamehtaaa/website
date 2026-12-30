@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Field, Modal } from "@/components/Modal";
 import { parseAmount } from "@/lib/statements";
 import type { ExpenseInput, MoneyFriend, MoneySplit, MoneyTransaction } from "@/lib/types";
@@ -93,7 +94,7 @@ export function ExpenseDialog({
           <input inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
         </Field>
         <Field label="when">
-          <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
+          <DateInput value={date} onChange={e => setDate(e.target.value)} required />
         </Field>
         {theyPaid && <p className="note">only your share counts as your spending.</p>}
         {reopens && <p className="note">this is settled. changing who paid or how much opens it again.</p>}

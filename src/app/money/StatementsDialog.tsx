@@ -1,6 +1,6 @@
 "use client";
 import { Modal } from "@/components/Modal";
-import { dayText } from "@/lib/statements";
+import { dayText } from "@/lib/dates";
 import { plural } from "@/lib/text";
 import type { MoneyState } from "@/lib/types";
 import type { Books } from "./books";
@@ -33,7 +33,7 @@ export function StatementsDialog({
               <span className="mn-doc-name">{d.name}</span>
               <span className="note">
                 {plural(dates.length, "transaction")}
-                {dates.length > 0 && ` · ${dayText(dates[0], true)} to ${dayText(dates.at(-1)!, true)}`}
+                {dates.length > 0 && ` · ${dayText(dates[0])} to ${dayText(dates.at(-1)!)}`}
               </span>
               <span className="mn-doc-actions">
                 <button type="button" className="btn" onClick={() => onColumns(d)}>

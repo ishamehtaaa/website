@@ -8,6 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import { plural } from "@/lib/text";
 import { useUnsaved } from "@/lib/unsaved";
 import type { Destination, SettingsPayload, TravelWindow } from "@/server/flights";
+import { DateInput } from "@/components/DateInput";
 import { addDays, daysBetween, fmt, isoOf, md, wd, wmd } from "./days";
 import { addTrip, changeTrip, loadSettings, removeTrip } from "./saveSettings";
 import { placeName, shortName } from "./settings/hauls";
@@ -167,10 +168,10 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
       )}
       <div className="tdates">
         <Field label="leave">
-          <input type="date" value={w.depart} onChange={e => e.target.value && setDates(e.target.value, w.return_on)} />
+          <DateInput value={w.depart} onChange={e => e.target.value && setDates(e.target.value, w.return_on)} />
         </Field>
         <Field label="come home">
-          <input type="date" value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
+          <DateInput value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
         </Field>
         <Field label="flexible">
           <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>

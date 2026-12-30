@@ -2,7 +2,8 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Status } from "@/components/Sun";
 import { Tabs } from "@/components/Tabs";
-import { amountText, dayText, formatMoney, monthText } from "@/lib/statements";
+import { dayText } from "@/lib/dates";
+import { amountText, formatMoney, monthText } from "@/lib/statements";
 import type { MoneyTransaction } from "@/lib/types";
 import type { Books } from "./books";
 

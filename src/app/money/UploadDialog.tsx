@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { FileDrop } from "@/components/FileDrop";
 import { Field, Modal } from "@/components/Modal";
+import { dayText } from "@/lib/dates";
 import {
   amountText,
   columnNames,
@@ -82,7 +83,7 @@ export function UploadDialog({
                 <tbody>
                   {rows.slice(0, PREVIEW).map((r, i) => (
                     <tr key={i}>
-                      <td>{r.date}</td>
+                      <td>{dayText(r.date)}</td>
                       <td>{r.description}</td>
                       <td className={r.amount < 0 ? "in" : ""}>{amountText(r.amount)}</td>
                     </tr>

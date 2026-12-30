@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/components/DateInput";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { PLACES } from "@/homes/places";
@@ -88,7 +89,7 @@ export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
         </div>
         <label>
           <span className="label">free by</span>
-          <input type="date" value={draft.moveIn ?? ""} onChange={e => set({ moveIn: e.target.value || null })} />
+          <DateInput value={draft.moveIn ?? ""} onChange={e => set({ moveIn: e.target.value || null })} />
           <span className="hint">hides places that are only free later. Ones that don&apos;t say still show</span>
         </label>
         {chips("must have", FEATURES, draft.must, must => set({ must }), f => FEATURE_NAMES[f])}

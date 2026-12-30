@@ -5,7 +5,7 @@ import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type Events, type Guide, type GuideItem, type Itinerary, type Source } from "@/server/briefs";
 import { loadFlights } from "@/server/flights";
-import { fmt, md, wd } from "../../../days";
+import { fmt, md, mdRange, wd } from "../../../days";
 import { BriefControls } from "./BriefControls";
 import { BriefTabs, type Panel } from "./BriefTabs";
 import "../../../flights.css";
@@ -55,7 +55,7 @@ export default async function BriefPage({ params }: { params: Promise<{ trip: st
       <TopBar title={place.name} parent={{ href: `/flights#${trip.id}`, label: "flights" }} />
       <main className="brief column">
         <p className="sub">
-          {md(trip.depart)} to {md(trip.return)}, {trip.nights} nights
+          {mdRange(trip.depart, trip.return)}, {trip.nights} nights
         </p>
 
         {!briefsEnabled() && b.status === "none" && (

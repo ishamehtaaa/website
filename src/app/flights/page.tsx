@@ -7,7 +7,7 @@ import { cx, plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, mdRange, ms, wd } from "./days";
+import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, mdRange, ms, wd, wmd } from "./days";
 import { DayPrices, type DayPoint } from "./DayPrices";
 import { EditTrip, NewTrip } from "./TripEdit";
 import { HideFare } from "./HideFare";
@@ -301,7 +301,7 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
         </span>
         <span className="r-meta twhen">{mdRange(w.depart, w.return)}</span>
         <span className="r-meta tfull">
-          {wd(w.depart)} {md(w.depart)} to {wd(w.return)} {md(w.return)}
+          {wmd(w.depart)} to {wmd(w.return)}
           {w.pto.length > 0 && `, ${w.pto.length} pto`}
         </span>
         {best && <span className="r-meta twhere">{places[0].name}</span>}
@@ -419,7 +419,7 @@ function FareList({ fares, nights, mine, addTo }: { fares: Fare[]; nights?: bool
             {f.dest_name}
           </span>
           <span className="odates">
-            {nights && `${wd(f.depart)} ${md(f.depart)} to ${md(f.return)}`}
+            {nights && `${wd(f.depart)} ${mdRange(f.depart, f.return)}`}
             {mine && addTo && <AddPlace depart={addTo} code={f.dest} name={f.dest_name} />}
             {mine && f.country && <HideFare code={f.dest} name={f.dest_name} country={f.country} />}
           </span>

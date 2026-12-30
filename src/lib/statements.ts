@@ -35,9 +35,6 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 
 // "2026-12" → "December 2026"
 export const monthText = (ym: string) => `${MONTH_NAMES[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
-// "2026-12-03" → "Dec 3", or "Dec 3, 2026" with the year
-export const dayText = (date: string, year = false) =>
-  `${MONTH_NAMES[+date.slice(5, 7) - 1].slice(0, 3)} ${+date.slice(8, 10)}${year ? `, ${date.slice(0, 4)}` : ""}`;
 
 // "$1,234.56", "-12.50", "(12.50)", "12.50-", "1234" → cents; null if it isn't money.
 export function parseAmount(raw: string): number | null {

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Field } from "@/components/Modal";
 import type { TravelWindow } from "@/server/flights";
-import { addDays, daysBetween, md, wmd } from "../days";
+import { DateInput } from "@/components/DateInput";
+import { addDays, daysBetween, mdRange, wmd } from "../days";
 import { holidaysIn, isWeekend, ptoIn, ptoLeft, withHolidays, yearIn, yearOf, type Holiday, type PtoYear } from "../timeoff";
 import { Num, SectionSave, useSection } from "./section";
 
@@ -85,7 +86,7 @@ export function Pto({
             <div className="chips">
               {ahead.map(run => {
                 const [first, last] = [run[0], run[run.length - 1]];
-                const when = first === last ? wmd(first.date) : `${md(first.date)} to ${md(last.date)}`;
+                const when = first === last ? wmd(first.date) : mdRange(first.date, last.date);
                 return (
                   <span key={first.date} className="chip place">
                     {when}: {first.name}
@@ -128,10 +129,10 @@ function AddDaysOff({ today, onAdd }: { today: string; onAdd: (days: Holiday[]) 
   return (
     <form className="addoff" onSubmit={submit}>
       <Field label="company holiday">
-        <input type="date" required min={`${yearOf(today)}-01-01`} max="2100-12-31" value={from} onChange={e => setFrom(e.target.value)} />
+        <DateInput required min={`${yearOf(today)}-01-01`} max="2100-12-31" value={from} onChange={e => setFrom(e.target.value)} />
       </Field>
       <Field label="last day, if longer">
-        <input type="date" min={from || undefined} max={from ? addDays(from, LONGEST - 1) : undefined} value={to} onChange={e => setTo(e.target.value)} />
+        <DateInput min={from || undefined} max={from ? addDays(from, LONGEST - 1) : undefined} value={to} onChange={e => setTo(e.target.value)} />
       </Field>
       <Field label="name">
         <input value={name} maxLength={60} placeholder="winter shutdown" onChange={e => setName(e.target.value)} />

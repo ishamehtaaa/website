@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Modal } from "@/components/Modal";
+import { dayText } from "@/lib/dates";
 import { amountText, formatMoney, parseAmount } from "@/lib/statements";
 import { plural } from "@/lib/text";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
@@ -123,7 +124,7 @@ export function ShareDialog({
     >
       <div className="mn-form">
         <p className="note">
-          {tx.date} · <b>{amountText(tx.amount)}</b>
+          {dayText(tx.date)} · <b>{amountText(tx.amount)}</b>
         </p>
         {paidBack && (
           <p className="note">

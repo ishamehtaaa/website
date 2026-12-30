@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Field, Modal } from "@/components/Modal";
-import { dayText, formatMoney } from "@/lib/statements";
+import { dayText } from "@/lib/dates";
+import { formatMoney } from "@/lib/statements";
 import type { MoneyFriend, MoneySplit, MoneyTransaction } from "@/lib/types";
 
 const MAX_TRANSFERS = 40;
@@ -75,7 +76,7 @@ export function SettleDialog({
             <option value="">no transfer (cash, or it's not in a statement)</option>
             {transfers.map(({ tx }) => (
               <option key={tx.id} value={tx.id}>
-                {dayText(tx.date, true)} · {tx.description} · {formatMoney(Math.abs(tx.amount))}
+                {dayText(tx.date)} · {tx.description} · {formatMoney(Math.abs(tx.amount))}
                 {takenBy.has(tx.id) ? " (already linked)" : ""}
               </option>
             ))}
@@ -93,7 +94,7 @@ export function SettleDialog({
                     <input type="checkbox" checked={ticked.has(s.id)} onChange={() => toggle(s.id)} />
                     <span className="mn-settle-what">
                       {tx?.description}
-                      <span className="note">{tx && dayText(tx.date, true)}</span>
+                      <span className="note">{tx && dayText(tx.date)}</span>
                     </span>
                   </label>
                   <span className="mn-share-amt">{s.amount < 0 ? `you owe ${formatMoney(-s.amount)}` : formatMoney(s.amount)}</span>

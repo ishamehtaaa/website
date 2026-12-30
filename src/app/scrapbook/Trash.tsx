@@ -58,7 +58,7 @@ export function Trash({ slug, onPutBack, onClose }: { slug: string; onPutBack: (
               <span className="what">
                 {it.type === "image" ? it.caption || "photo" : it.content}
                 <span className="meta">
-                  removed <LocalDate value={it.deletedAt} options={{ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }} />
+                  removed <LocalDate value={it.deletedAt} options={{ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }} />
                 </span>
               </span>
               <button type="button" className="btn" onClick={() => putBack(it.id)}>

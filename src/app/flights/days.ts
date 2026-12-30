@@ -1,3 +1,4 @@
+import { dayText } from "@/lib/dates";
 import type { SunAt } from "@/components/Sun";
 import type { Level } from "@/server/flights";
 
@@ -11,12 +12,16 @@ export const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) 
 // anything that isn't a day (a plan Claude dated "Mar 5") shows as it is
 export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
   Number.isNaN(ms(iso)) ? iso : new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
-export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" }); // Mar 14
+export const md = dayText; // Mar 14, 2026
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
-export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
+export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); // Sat, Mar 14, 2026
 
-// Nov 10 to 15, Jun 30 to Jul 5
-export const mdRange = (a: string, b: string) => `${md(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? fmt(b, { day: "numeric" }) : md(b)}`;
+// Nov 10 to 15, 2026, Jun 30 to Jul 5, 2026, Dec 28, 2026 to Jan 3, 2027
+export function mdRange(a: string, b: string): string {
+  if (a.slice(0, 4) !== b.slice(0, 4)) return `${md(a)} to ${md(b)}`;
+  const start = fmt(a, { month: "short", day: "numeric" });
+  return `${start} to ${a.slice(0, 7) === b.slice(0, 7) ? fmt(b, { day: "numeric" }) + `, ${b.slice(0, 4)}` : md(b)}`;
+}
 
 // "5 days early": how far a price's dates are from the trip's own
 export const offBy = (shift: number) => `${Math.abs(shift)} ${Math.abs(shift) === 1 ? "day" : "days"} ${shift < 0 ? "early" : "later"}`;

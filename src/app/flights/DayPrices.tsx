@@ -4,7 +4,7 @@ import { HaulIcon } from "@/components/HaulIcon";
 import { Out } from "@/components/Out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/server/flights";
-import { addDays, fmt, md, offBy, versusUsual, wd } from "./days";
+import { addDays, fmt, offBy, versusUsual, wd, wmd } from "./days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
 export type DayPoint = FlexPoint & { from?: string };
@@ -89,7 +89,7 @@ export function DayPrices({
         </div>
         <p>
           <span className="dwhen">
-            {wd(picked.depart)} {md(picked.depart)} to {wd(picked.return)} {md(picked.return)}
+            {wmd(picked.depart)} to {wmd(picked.return)}
           </span>
           , {picked.shift === 0 ? "your dates" : offBy(picked.shift)}
           {picked.from && `, from ${picked.from}`}
@@ -120,7 +120,7 @@ export function DayPrices({
             const day = (
               <span className="dday">
                 <span>{wd(d)}</span>
-                <span className="dnum">{s === first || d.slice(8) === "01" ? md(d) : fmt(d, { day: "numeric" })}</span>
+                <span className="dnum">{s === first || d.slice(8) === "01" ? fmt(d, { month: "short", day: "numeric" }) : fmt(d, { day: "numeric" })}</span>
                 {s === 0 && <span className="dmine">your dates</span>}
               </span>
             );
@@ -137,7 +137,7 @@ export function DayPrices({
                 type="button"
                 className={cx("dcol", s === best.shift && "top", same.has(p) && "same")}
                 aria-pressed={p === picked}
-                aria-label={`${wd(d)} ${md(d)}, ${p.price}`}
+                aria-label={`${wmd(d)}, ${p.price}`}
                 onClick={() => setShift(s)}
               >
                 <span className="dprice" style={{ top: level(p) }}>

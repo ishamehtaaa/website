@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
+import { dayText } from "@/lib/dates";
 import { amountText, describe, recordColumns, type SourceField } from "@/lib/statements";
 import type { MoneyTransaction } from "@/lib/types";
 
@@ -73,7 +74,7 @@ export function DescribeDialog({
               <tbody>
                 {recorded.slice(0, PREVIEW).map(tx => (
                   <tr key={tx.id}>
-                    <td>{tx.date}</td>
+                    <td>{dayText(tx.date)}</td>
                     <td>{describe(tx.source, columns)}</td>
                     <td className={tx.amount < 0 ? "in" : ""}>{amountText(tx.amount)}</td>
                   </tr>

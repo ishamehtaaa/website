@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
-import { amountText, dayText, formatMoney } from "@/lib/statements";
+import { dayText } from "@/lib/dates";
+import { amountText, formatMoney } from "@/lib/statements";
 import { plural } from "@/lib/text";
 import type { PaidBack, ReportLine } from "@/lib/types";
 import { friendReport } from "@/server/money";
@@ -33,7 +34,7 @@ function Lines({ lines, legend = true }: { lines: ReportLine[]; legend?: boolean
         {lines.map((l, i) => (
           <li key={i}>
             <div className="ow-line">
-              <span className="ow-date">{dayText(l.date, true)}</span>
+              <span className="ow-date">{dayText(l.date)}</span>
               <span className="ow-what">
                 {l.description}
                 <span className="ow-of">{l.theyPaid ? "you paid · isha's share" : `of ${amountText(l.total)}`}</span>
@@ -54,7 +55,7 @@ function PaidBackList({ groups }: { groups: PaidBack[] }) {
     <div key={i} className="ow-paid">
       {transfer ? (
         <p className="ow-paid-head">
-          {dayText(transfer.date, true)} · {transfer.fromThem ? "you sent" : "isha sent you"} <b>{formatMoney(transfer.amount)}</b>
+          {dayText(transfer.date)} · {transfer.fromThem ? "you sent" : "isha sent you"} <b>{formatMoney(transfer.amount)}</b>
         </p>
       ) : (
         groups.length > 1 && <p className="ow-paid-head">also paid back</p>

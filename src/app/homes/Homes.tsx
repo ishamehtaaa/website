@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { attempt, flash } from "@/components/Flash";
+import { DateInput } from "@/components/DateInput";
 import { LocalDate } from "@/components/LocalDate";
 import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
@@ -202,7 +203,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
             ))}
             <label className="hm-by-day">
               no later than
-              <input type="date" className="hm-choice" key={s.moveIn} defaultValue={s.moveIn ?? ""} onBlur={e => e.target.value !== (s.moveIn ?? "") && ask({ moveIn: e.target.value || null })} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} />
+              <DateInput className="hm-choice" key={s.moveIn} defaultValue={s.moveIn ?? ""} onBlur={e => e.target.value !== (s.moveIn ?? "") && ask({ moveIn: e.target.value || null })} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} />
             </label>
           </div>
           <div className="hm-bar">
