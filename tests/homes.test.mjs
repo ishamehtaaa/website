@@ -5,6 +5,7 @@ import { fits, groupSame, rate } from "../src/homes/match.ts";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "../src/homes/places.ts";
 import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
 import { DEFAULTS } from "../src/homes/types.ts";
+import { homesIn, readView, viewQuery } from "../src/homes/view.ts";
 import { startSite } from "./server.mjs";
 
 const home = { title: "a house", body: "", price: 5000, beds: 3, baths: 3, sqft: null, lat: DEFAULTS.lat, lon: DEFAULTS.lon, area: "", availableOn: null, features: [] };
@@ -50,6 +51,26 @@ describe("best picks", () => {
     const dearNear = { ...poor, km: 0.5 };
     assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["rent"] }).score > rate(dearNear, { ...DEFAULTS, bestBy: ["rent"] }).score);
     assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["close"] }).score < rate(dearNear, { ...DEFAULTS, bestBy: ["close"] }).score);
+  });
+});
+
+describe("what the page shows", () => {
+  const h = (id, part) => ({ id, price: 5000, beds: 3, km: 2, sqft: null, score: 0.5, hood: "Kitsilano", firstSeen: "2027-01-01", isNew: false, best: false, mark: null, ...part });
+  const homes = [h(1, { best: true, score: 0.9 }), h(2, { price: 3500, beds: 4, sqft: 1500 }), h(3, { hood: "Fairview", isNew: true, mark: "saved" }), h(4, { mark: "hidden" })];
+  const ids = query => homesIn(homes, readView(new URLSearchParams(query))).map(x => x.id);
+  test("tabs, filters and sorts", () => {
+    assert.deepEqual(ids(""), [1]);
+    assert.deepEqual(ids("tab=all"), [1, 2, 3]);
+    assert.deepEqual(ids("tab=hidden"), [4]);
+    assert.deepEqual(ids("tab=all&sort=cheapest"), [2, 1, 3]);
+    assert.deepEqual(ids("tab=all&rent=4000"), [2]);
+    assert.deepEqual(ids("tab=all&beds=4"), [2]);
+    assert.deepEqual(ids("tab=all&area=Fairview&new=1"), [3]);
+  });
+  test("the address says it all, and nonsense in it is ignored", () => {
+    const query = "?tab=all&sort=closest&rent=4500&beds=4&area=West+End&new=1&map=1&home=7";
+    assert.equal(viewQuery(readView(new URLSearchParams(query))), query);
+    assert.equal(viewQuery(readView(new URLSearchParams("tab=nope&sort=1&rent=-5&home=x"))), "");
   });
 });
 
@@ -144,7 +165,7 @@ describe("the page", () => {
     for (const page of ["/homes", "/wiki"]) {
       assert.equal((await visitor("GET", page)).status, 307);
       const seen = (await friend("GET", page)).bytes.toString();
-      assert.doesNotMatch(seen, /friend-key|check now|href="\/homes\/settings"/);
+      assert.doesNotMatch(seen, /friend-key|check now|>hide<|href="\/homes\/settings"/);
       assert.match((await me("GET", page)).bytes.toString(), /friend link/);
     }
     assert.match((await friend("GET", "/wiki")).bytes.toString(), /<fieldset[^>]*disabled/);

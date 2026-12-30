@@ -17,12 +17,14 @@ export function HomesMap({
   middle,
   radiusKm,
   picked,
+  hot,
   onPick,
 }: {
   homes: HomeView[];
   middle: Point;
   radiusKm: number;
   picked: number[];
+  hot: number | null; // its card is under the pointer
   onPick: (ids: number[]) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -32,6 +34,7 @@ export function HomesMap({
   useEffect(() => {
     let map: LeafletMap | undefined;
     let left = false;
+    let watch: ResizeObserver | undefined;
     void import("leaflet").then(({ default: L }) => {
       if (left || !box.current) return;
       map = L.map(box.current, { scrollWheelZoom: false, zoomSnap: 0.5 });
@@ -41,10 +44,18 @@ export function HomesMap({
       }).addTo(map);
       const m = map;
       m.on("zoomend", () => m.getContainer().classList.toggle("dots", m.getZoom() < LABELS_FROM));
-      setOn({ L, map, pins: L.layerGroup().addTo(map) });
+      const pins = L.layerGroup().addTo(map);
+      // a phone keeps the map out of sight until it's asked for, with no size to fit to
+      watch = new ResizeObserver(([e]) => {
+        if (!e.contentRect.width) return;
+        m.invalidateSize();
+        setOn(was => was ?? { L, map: m, pins });
+      });
+      watch.observe(box.current);
     });
     return () => {
       left = true;
+      watch?.disconnect();
       map?.remove();
     };
   }, []);
@@ -55,8 +66,8 @@ export function HomesMap({
   useEffect(() => {
     if (!on) return;
     const { L, map } = on;
-    const pts = spots.split(",").map(s => s.split(":").slice(1).map(Number) as [number, number]);
-    const bounds = L.latLngBounds(pts);
+    const pts = spots.split(",").filter(Boolean).map(s => s.split(":").slice(1).map(Number) as [number, number]);
+    const bounds = pts.length ? L.latLngBounds(pts) : L.latLng(lat, lon).toBounds(radiusKm * 2000);
     map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14, animate: false });
     const circle = L.circle([lat, lon], { radius: radiusKm * 1000, className: "hm-circle", interactive: false }).addTo(map);
     return () => void circle.remove();
@@ -73,7 +84,7 @@ export function HomesMap({
     }
     for (const here of bySpot.values()) {
       const ids = here.map(h => h.id);
-      const isPicked = ids.some(id => picked.includes(id));
+      const isPicked = ids.some(id => picked.includes(id) || id === hot);
       const price = `$${(Math.min(...here.map(h => h.price)) / 1000).toFixed(1)}k`;
       L.marker([here[0].lat, here[0].lon], {
         title: `${price}, ${here[0].hood}`,
@@ -87,12 +98,14 @@ export function HomesMap({
         .on("click", () => onPick(ids))
         .addTo(pins);
     }
-  }, [on, homes, picked, onPick]);
+  }, [on, homes, picked, hot, onPick]);
 
-  // "on the map" on a card brings its pin into view
+  // "show on the map" brings its pin into view
   useEffect(() => {
     const h = picked.length === 1 && homes.find(x => x.id === picked[0]);
-    if (on && h) on.map.setView([h.lat, h.lon], Math.max(on.map.getZoom(), LABELS_FROM + 1));
+    if (!on || !h) return;
+    on.map.invalidateSize();
+    on.map.setView([h.lat, h.lon], Math.max(on.map.getZoom(), LABELS_FROM + 1), { animate: false });
     // only when the pick changes, not on every refresh
   }, [on, picked]);
 

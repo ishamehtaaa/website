@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: { absolute: "homes" }, robots: { inde
 export default async function HomesPage() {
   const owner = (await requireViewer("friend", "/homes")) === "owner";
   const { homes, settings, ...rest } = homesState();
-  const { minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, everyMinutes, paused, lat, lon } = settings;
+  const { minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, paused, lat, lon } = settings;
   // a pasted map link is too long to read
   const place = /^https?:/i.test(settings.place) ? "my pin" : settings.place;
-  const ask = { place, lat, lon, minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, everyMinutes, paused };
+  const ask = { place, lat, lon, minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, paused };
   const seen = owner ? homes : homes.filter(h => h.mark !== "hidden");
   return (
     <div className="homes-page shell">

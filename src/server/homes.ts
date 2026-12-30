@@ -96,6 +96,7 @@ export type HomeView = {
   availableOn: string | null;
   features: Feature[];
   photos: string[];
+  about: string; // the posting's own words
   score: number; // how good a pick, 0 to 1
   why: string[]; // what it does well on
   best: boolean; // one of the best picks
@@ -159,6 +160,7 @@ export function homesState(): HomesState {
       availableOn: l.availableOn,
       features: l.features,
       photos: l.photos,
+      about: l.body,
       ...rate({ price: l.price ?? s.maxRent, km, sqft: l.sqft, features: l.features }, s),
       best: false,
       mark: marks.includes("saved") ? "saved" : marks.includes("hidden") ? "hidden" : null,

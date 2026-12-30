@@ -174,7 +174,8 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds the top 10, ranked by rent, distance, size and extras (laundry, parking, ac), each scored against your settings and averaged (`rate` in `src/homes/match.ts`).
 
 - **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
-- Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/homes/areas.json`), since postings often only say "Vancouver". The map on top shows them all. Its tiles come from OpenStreetMap.
+- Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/homes/areas.json`), since postings often only say "Vancouver". A phone switches between the list and the map, and wider screens show both. Its tiles come from OpenStreetMap.
+- Pressing a home opens it over the list: every photo, what the posting says, and links to it. The tab, sort, filters and open home are in the address (`src/homes/view.ts`), so back and refresh keep your place.
 - The same home posted twice shows once, with a link to each posting.
 - A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/homes/read.ts`.
 
