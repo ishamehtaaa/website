@@ -4,6 +4,7 @@ import { attempt, flash } from "@/components/Flash";
 import { usePopover } from "@/lib/hooks";
 import type { Country, Hidden } from "@/server/flights";
 import { hide, unhide } from "./saveSettings";
+import { flagOf } from "./settings/hauls";
 
 // "hide" beside a fare I didn't ask for: never suggest that place again, or
 // anywhere in its country. The whole list is in settings, under hidden.
@@ -36,7 +37,7 @@ export function HideFare({ code, name, country }: { code: string; name: string; 
           </button>
         )}
         <button type="button" onClick={() => pick({ kind: "country", ...country })}>
-          all of {country.name}
+          {flagOf(country.code)} all of {country.name}
         </button>
       </div>
     </>

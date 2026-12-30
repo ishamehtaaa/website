@@ -30,7 +30,6 @@
 
   /* ---- hidden: chips with an × ---- */
   .hiddens { margin-top: var(--space-4); }
-  .place i { font-style: normal; font-size: var(--text-xs); color: var(--faint); }
   .place { padding-block: 4px; padding-right: var(--space-1); color: var(--fg); cursor: default; @media (min-width: 641px) { padding-block: 1px; } }
   .place > button {
     width: 28px;

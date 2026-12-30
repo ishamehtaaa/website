@@ -2,7 +2,7 @@
 import { attempt } from "@/components/Flash";
 import type { Country, FlightSettings, Hidden } from "@/server/flights";
 import { sameHidden } from "../saveSettings";
-import { placeName } from "./hauls";
+import { flagOf, placeName } from "./hauls";
 import { Picker } from "./Picker";
 import type { Commit } from "./section";
 
@@ -10,6 +10,9 @@ const COUNTRIES_SHOWN = 4;
 
 // "Curaçao" is found by "curacao"
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+// a flag means the whole country
+const label = (h: Hidden) => (h.kind === "country" ? `${flagOf(h.code)} ${h.name}` : h.name);
 
 // Everywhere never to suggest, whole countries first. "hide" on a surprise
 // adds to it from the flights page (HideFare.tsx). Each change saves itself.
@@ -26,8 +29,7 @@ export function HiddenPlaces({ settings: s, countries, commit }: { settings: Fli
       <div className="chips hiddens">
         {list.map(h => (
           <span key={`${h.kind}-${h.code}`} className="chip place">
-            {h.name}
-            {h.kind === "country" && <i>whole country</i>}
+            {label(h)}
             <button type="button" aria-label={`stop hiding ${h.name}`} onClick={() => remove(h)}>
               ×
             </button>
@@ -39,7 +41,7 @@ export function HiddenPlaces({ settings: s, countries, commit }: { settings: Fli
               ...countries
                 .filter(c => needle.length > 1 && plain(c.name).split(/[\s-]+/).some((_, i, words) => words.slice(i).join(" ").startsWith(plain(needle))))
                 .slice(0, COUNTRIES_SHOWN)
-                .map(c => ({ h: { kind: "country" as const, ...c }, about: "whole country" })),
+                .map(c => ({ h: { kind: "country" as const, ...c }, about: "" })),
               ...airports.map(a => ({
                 h: { kind: "place" as const, code: a.iata, name: placeName(a) },
                 about: [a.region, a.country].filter(Boolean).join(", "),
@@ -49,8 +51,8 @@ export function HiddenPlaces({ settings: s, countries, commit }: { settings: Fli
               <>
                 {found.map(({ h, about }) => (
                   <button key={`${h.kind}-${h.code}`} type="button" onClick={() => { add(h); picked(); }}>
-                    {h.name} {h.kind === "place" && <i>{h.code}</i>}
-                    <span>{about}</span>
+                    {label(h)} {h.kind === "place" && <i>{h.code}</i>}
+                    {about && <span>{about}</span>}
                   </button>
                 ))}
                 {!found.length && (
