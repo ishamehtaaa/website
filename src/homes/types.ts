@@ -14,6 +14,9 @@ export const FEATURE_NAMES: Record<Feature, string> = {
   ac: "air conditioning",
 };
 
+// The ones that count as extras in a home's score.
+export const EXTRAS: Feature[] = ["laundry", "parking", "ac"];
+
 // What can make a home a best pick, and how the settings say it.
 export const BEST_BY = ["rent", "close", "space", "extras"] as const;
 export type BestBy = (typeof BEST_BY)[number];

@@ -323,9 +323,17 @@ export const homeListings = sqliteTable(
     mark: text("mark", { enum: ["saved", "hidden"] }),
     firstSeen: text("first_seen").notNull(),
     lastSeen: text("last_seen").notNull(),
+    prints: text("prints", { mode: "json" }).$type<string[]>(), // of its photos (server/home-photos.ts)
   },
   t => [uniqueIndex("idx_home_listing").on(t.source, t.sourceId)],
 );
+
+// Searches people made that reach past my settings, so they get looked for too.
+export const homeSearches = sqliteTable("home_searches", {
+  query: text("query").primaryKey(), // as in the page's address
+  usedAt: text("used_at").notNull(),
+  searchedAt: text("searched_at"),
+});
 
 // How each site's last check went.
 export const homeSources = sqliteTable("home_sources", {

@@ -1,6 +1,8 @@
 // The home finder: reading listings, what fits, and who can see it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { covers, withSearch } from "../src/homes/search.ts";
+import { freeFrom, shortTerm } from "../src/homes/words.ts";
 import { fits, groupSame, rate } from "../src/homes/match.ts";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "../src/homes/places.ts";
 import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
@@ -35,16 +37,53 @@ describe("what fits", () => {
     const near = { ...home, lat: home.lat + 0.0005 };
     const pricier = { ...home, price: 5100 };
     assert.deepEqual(groupSame([home, pricier, near]), [[home, near], [pricier]]);
+    // a photo in common, on a site that's vague about where and with other rent
+    const a = { ...home, prints: ["f0f0f0f0f0f0f0f0", "123456789abcdef0"] };
+    const b = { ...home, price: 5100, lat: home.lat + 0.008, prints: ["f0f0f0f0f0f0f0f1"] };
+    assert.equal(groupSame([a, b]).length, 1);
+    assert.equal(groupSame([a, { ...b, prints: ["0f0f0f0f0f0f0f0f"] }]).length, 2);
+    assert.equal(groupSame([a, { ...b, beds: 4 }]).length, 2);
+    assert.equal(groupSame([a, { ...b, price: 6000 }]).length, 2);
+  });
+  test("someone's own search, on top of mine", () => {
+    const mine = withSearch(DEFAULTS, {});
+    assert.deepEqual(mine, DEFAULTS);
+    const wider = withSearch(DEFAULTS, { minBeds: 2, place: "Kitsilano", moveIn: null });
+    assert.deepEqual([wider.minBeds, wider.lat, wider.moveIn, wider.maxRent], [2, 49.2684, null, 6000]);
+    assert.equal(withSearch(DEFAULTS, { place: "43.65, -79.38" }).lat, DEFAULTS.lat); // Toronto
+    assert.ok(covers(DEFAULTS, withSearch(DEFAULTS, { minBeds: 4, maxRent: 5000, radiusKm: 2 })));
+    for (const s of [{ minBeds: 2 }, { maxRent: 7000 }, { radiusKm: 8 }, { place: "Kitsilano" }, { moveIn: null }, { moveIn: "2027-03-01" }]) assert.ok(!covers(DEFAULTS, withSearch(DEFAULTS, s)));
+  });
+});
+
+describe("what the words say", () => {
+  const free = text => freeFrom(text, "2026-12-30");
+  test("when it's free", () => {
+    for (const now of ["house | Available now", "13.Available：Now", "Available: NOW!", "* Available immediately", "AVAILABLE NOW OR JANUARY"]) assert.equal(free(now), "2026-12-30");
+    assert.equal(free("Availability: Jan 1st"), "2027-01-01");
+    assert.equal(free("Status: Available February 1, 2027"), "2027-02-01");
+    assert.equal(free("AVAILABLE: FEBRUARY 15"), "2027-02-15");
+    assert.equal(free("Available: Jan 2027"), "2027-01-01");
+    for (const none of ["Rarely available, custom-built", "Preferred move-in date and", "available upon request", "move-in fee of $300", "Available marble counters", "availability may change"]) assert.equal(free(none), null);
+  });
+  test("only for a while", () => {
+    const short = (title, body = "") => shortTerm(title, body, "2026-12-30");
+    for (const yes of ["TO AUG 31 2027 ONLY | House", "NO LONG-TERM LEASE OFFERED", "Short term only", "limited-term rental", "6 months only", "Lovely sublet in Kits", "fixed term until June 30"]) assert.ok(short(yes), yes);
+    for (const no of ["house", "one year fixed term and month to month after", "long/short term", "lease term: minimum 1 year"]) assert.ok(!short(no), no);
+    assert.ok(!short("house", "NO SUBLETTING or any short term rental (ie. Airbnb)\nNo subletting / Airbnb / short term rentals etc.\nsuite that you can rent out / sublet\nfixed term until Dec 31, 2027"));
   });
 });
 
 describe("best picks", () => {
   const good = { price: 3000, km: 1, sqft: 2000, features: ["laundry", "parking"] };
   const poor = { price: 5900, km: 4.8, sqft: null, features: [] };
-  test("a cheaper, closer, bigger home with more in it comes first, and says why", () => {
+  test("a cheaper, closer, bigger home with more in it comes first, and shows where from", () => {
     assert.ok(rate(good, DEFAULTS).score > rate(poor, DEFAULTS).score);
-    assert.deepEqual(rate(good, DEFAULTS).why, ["lower rent", "close", "lots of space", "in-suite laundry, parking"]);
-    assert.deepEqual(rate(poor, DEFAULTS).why, []);
+    const { score, on } = rate(good, DEFAULTS);
+    assert.deepEqual(Object.keys(on), ["rent", "close", "space", "extras"]);
+    assert.ok(Math.abs(on.close - 0.8) < 1e-9 && Math.abs(on.extras - 2 / 3) < 1e-9);
+    assert.ok(Math.abs(score - (on.rent + on.close + on.space + on.extras) / 4) < 1e-9);
+    assert.equal(rate(poor, DEFAULTS).on.space, 0.4); // doesn't say
   });
   test("only what I said matters counts", () => {
     const cheapFar = { ...poor, price: 2000 };
@@ -55,22 +94,28 @@ describe("best picks", () => {
 });
 
 describe("what the page shows", () => {
-  const h = (id, part) => ({ id, price: 5000, beds: 3, km: 2, sqft: null, score: 0.5, hood: "Kitsilano", firstSeen: "2027-01-01", isNew: false, best: false, mark: null, ...part });
-  const homes = [h(1, { best: true, score: 0.9 }), h(2, { price: 3500, beds: 4, sqft: 1500 }), h(3, { hood: "Fairview", isNew: true, mark: "saved" }), h(4, { mark: "hidden" })];
-  const ids = query => homesIn(homes, readView(new URLSearchParams(query))).map(x => x.id);
+  const h = (id, part) => ({ id, price: 5000, beds: 3, km: 2, sqft: null, score: 0.5, hood: "Kitsilano", firstSeen: "2027-01-01", isNew: false, gone: false, availableOn: null, features: [], mark: null, ...part });
+  const homes = [h(1, { score: 0.9, availableOn: "2026-12-01" }), h(2, { availableOn: "2027-01-15", features: ["parking"], price: 3500, beds: 4, sqft: 1500 }), h(3, { hood: "Fairview", isNew: true, mark: "saved" }), h(4, { mark: "hidden" })];
+  const ids = query => homesIn(homes, readView(new URLSearchParams(query)), { today: "2026-12-30", picks: 1 }).map(x => x.id);
   test("tabs, filters and sorts", () => {
     assert.deepEqual(ids(""), [1]);
     assert.deepEqual(ids("tab=all"), [1, 2, 3]);
     assert.deepEqual(ids("tab=hidden"), [4]);
     assert.deepEqual(ids("tab=all&sort=cheapest"), [2, 1, 3]);
-    assert.deepEqual(ids("tab=all&rent=4000"), [2]);
-    assert.deepEqual(ids("tab=all&beds=4"), [2]);
     assert.deepEqual(ids("tab=all&area=Fairview&new=1"), [3]);
+    assert.deepEqual(ids("tab=all&has=parking"), [2]);
+  });
+  test("move-in dates: now, by month, or not given", () => {
+    assert.deepEqual(ids("tab=all&free=now"), [1]);
+    assert.deepEqual(ids("tab=all&free=2027-01"), [2]);
+    assert.deepEqual(ids("tab=all&free=now,2027-01&sort=move-in"), [1, 2]);
+    assert.deepEqual(ids("tab=all&free=unsaid"), [3]);
+    assert.deepEqual(ids("free=2027-01"), [2]); // the best of what's left, not what's left of the best
   });
   test("the address says it all, and nonsense in it is ignored", () => {
-    const query = "?tab=all&sort=closest&rent=4500&beds=4&area=West+End&new=1&map=1&home=7";
+    const query = "?beds=2&baths=1.5&max=7000&km=8&by=any&near=West+End&tab=all&sort=closest&free=now,2027-01&area=West+End&has=parking&new=1&map=1&home=7";
     assert.equal(viewQuery(readView(new URLSearchParams(query))), query);
-    assert.equal(viewQuery(readView(new URLSearchParams("tab=nope&sort=1&rent=-5&home=x"))), "");
+    assert.equal(viewQuery(readView(new URLSearchParams("tab=nope&sort=1&free=soon&has=x&beds=-5&by=2027-99-99&home=x"))), "");
   });
 });
 
@@ -175,7 +220,17 @@ describe("the page", () => {
     const link = await me("GET", "/friend/friend-key");
     const friend = site.from("192.0.2.11", link.headers.getSetCookie()[0].split(";")[0]);
     await me("PUT", "/api/homes/settings", { ...DEFAULTS, place: "49.2612, -123.1139" });
-    assert.match((await friend("GET", "/homes")).bytes.toString(), /within.*49\.2612, -123\.1139/);
+    assert.match((await friend("GET", "/homes")).bytes.toString(), /<option[^>]*>49\.2612, -123\.1139</);
+  });
+  test("a friend's own search changes nothing for me", async () => {
+    const link = await me("GET", "/friend/friend-key");
+    const friend = site.from("192.0.2.12", link.headers.getSetCookie()[0].split(";")[0]);
+    await me("PUT", "/api/homes/settings", DEFAULTS);
+    const seen = (await friend("GET", "/homes?beds=1&near=Yaletown")).bytes.toString();
+    assert.match(seen, /only you see this search/);
+    assert.match(seen, /looking for more/);
+    assert.doesNotMatch(seen, /make this the usual one/);
+    assert.doesNotMatch((await me("GET", "/homes")).bytes.toString(), /only you see this search/);
   });
   test("settings are checked and kept", async () => {
     const put = part => me("PUT", "/api/homes/settings", { ...DEFAULTS, ...part });

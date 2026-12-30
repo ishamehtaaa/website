@@ -1,33 +1,82 @@
 // What the homes page is showing, kept in its address so refresh, back and a
 // link all come back to the same thing.
 import type { HomeView } from "../server/homes.ts";
+import { FEATURES, type Feature, type HomeSettings } from "./types.ts";
 
 export const TABS = ["best", "all", "saved", "hidden"] as const;
 export type Tab = (typeof TABS)[number];
-export const SORTS = ["recommended", "newest", "cheapest", "closest", "biggest"] as const;
+export const SORTS = ["top score", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
 export type Sort = (typeof SORTS)[number];
 
+// The parts of the search anyone can change for themselves. What's missing is
+// as in my settings.
+export type Search = Partial<Pick<HomeSettings, "place" | "radiusKm" | "minRent" | "maxRent" | "minBeds" | "minBaths" | "moveIn">>;
+
 export type View = {
+  search: Search;
   tab: Tab;
   sort: Sort;
-  rent: number | null; // at most
-  beds: number | null; // at least
+  free: string[]; // when it's free: "now", months like "2027-01", "unsaid". Any of them will do
   area: string | null;
+  has: Feature | null;
   fresh: boolean; // first seen in the last day
   map: boolean; // phones show the list or the map. Wider screens show both
   home: number | null; // the one that's open
 };
 
 const oneOf = <T extends string>(list: readonly T[], v: string | null) => list.find(x => x === v) ?? list[0];
+// now, then the months in order, then the ones that don't say
+const place = (f: string) => (f === "now" ? "0" : f === "unsaid" ? "9999" : f);
+export const byFree = (a: string, b: string) => place(a).localeCompare(place(b));
+
+// Which move-in choice a home falls under.
+export const freeWhen = (h: Pick<HomeView, "availableOn">, today: string) =>
+  !h.availableOn ? "unsaid" : h.availableOn <= today ? "now" : h.availableOn.slice(0, 7);
+
 const count = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null);
+
+const NUMBERS = [
+  ["beds", "minBeds", 0, 10],
+  ["baths", "minBaths", 0, 10],
+  ["min", "minRent", 0, 100_000],
+  ["max", "maxRent", 1, 100_000],
+  ["km", "radiusKm", 0.5, 50],
+] as const;
+
+export function readSearch(q: { get(key: string): string | null }): Search {
+  const search: Search = {};
+  for (const [key, field, low, high] of NUMBERS) {
+    const v = q.get(key);
+    if (v && /^\d+(\.\d+)?$/.test(v)) search[field] = Math.min(high, Math.max(low, Number(v)));
+  }
+  const by = q.get("by");
+  if (by === "any") search.moveIn = null;
+  else if (by && /^\d{4}-\d\d-\d\d$/.test(by) && !Number.isNaN(Date.parse(by))) search.moveIn = by;
+  const near = q.get("near")?.trim();
+  if (near && near.length <= 1000) search.place = near;
+  return search;
+}
+
+function addSearch(q: URLSearchParams, s: Search) {
+  for (const [key, field] of NUMBERS) if (s[field] !== undefined) q.set(key, String(s[field]));
+  if (s.moveIn !== undefined) q.set("by", s.moveIn ?? "any");
+  if (s.place !== undefined) q.set("near", s.place);
+}
+
+export function searchQuery(s: Search): string {
+  const q = new URLSearchParams();
+  addSearch(q, s);
+  return q.toString();
+}
 
 export function readView(q: { get(key: string): string | null }): View {
   return {
+    search: readSearch(q),
     tab: oneOf(TABS, q.get("tab")),
     sort: oneOf(SORTS, q.get("sort")),
-    rent: count(q.get("rent")),
-    beds: count(q.get("beds")),
+    free: [...new Set((q.get("free") ?? "").split(",").filter(f => /^(now|unsaid|\d{4}-\d\d)$/.test(f)))].sort(byFree),
     area: q.get("area") || null,
+    has: FEATURES.find(f => f === q.get("has")) ?? null,
     fresh: q.get("new") !== null,
     map: q.get("map") !== null,
     home: count(q.get("home")),
@@ -37,39 +86,52 @@ export function readView(q: { get(key: string): string | null }): View {
 // Only what isn't the usual goes in the address.
 export function viewQuery(v: View): string {
   const q = new URLSearchParams();
+  addSearch(q, v.search);
   if (v.tab !== TABS[0]) q.set("tab", v.tab);
   if (v.sort !== SORTS[0]) q.set("sort", v.sort);
-  if (v.rent) q.set("rent", String(v.rent));
-  if (v.beds) q.set("beds", String(v.beds));
+  if (v.free.length) q.set("free", v.free.join(","));
   if (v.area) q.set("area", v.area);
+  if (v.has) q.set("has", v.has);
   if (v.fresh) q.set("new", "1");
   if (v.map) q.set("map", "1");
   if (v.home) q.set("home", String(v.home));
-  return q.size ? `?${q}` : "";
+  return q.size ? `?${q}`.replaceAll("%2C", ",") : "";
 }
 
-export const filtered = (v: View) => v.rent !== null || v.beds !== null || v.area !== null || v.fresh;
+export const NO_FILTERS = { free: [], area: null, has: null, fresh: false } satisfies Partial<View>;
+export const filtered = (v: View) => v.free.length > 0 || v.has !== null || v.area !== null || v.fresh;
 
 const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
-  best: h => h.best,
+  best: h => h.mark !== "hidden" && !h.gone,
   all: h => h.mark !== "hidden",
   saved: h => h.mark === "saved",
   hidden: h => h.mark === "hidden",
 };
 const ORDER: Record<Sort, (a: HomeView, b: HomeView) => number> = {
-  recommended: (a, b) => b.score - a.score,
+  "top score": (a, b) => b.score - a.score || a.id - b.id,
+  "move-in": (a, b) => (a.availableOn ?? "9999").localeCompare(b.availableOn ?? "9999"),
   newest: (a, b) => b.firstSeen.localeCompare(a.firstSeen),
   cheapest: (a, b) => a.price - b.price,
   closest: (a, b) => a.km - b.km,
   biggest: (a, b) => (b.sqft ?? 0) - (a.sqft ?? 0),
 };
 
-export function homesIn(homes: HomeView[], v: View, tab: Tab = v.tab): HomeView[] {
+type Now = { today: string; picks: number };
+
+// Everything in a tab that gets through the filters.
+export function matching(homes: HomeView[], v: View, today: string, tab: Tab = v.tab): HomeView[] {
   return homes
     .filter(IN_TAB[tab])
-    .filter(h => v.rent === null || h.price <= v.rent)
-    .filter(h => v.beds === null || (h.beds ?? 0) >= v.beds)
+    .filter(h => !v.free.length || v.free.includes(freeWhen(h, today)))
     .filter(h => v.area === null || h.hood === v.area)
-    .filter(h => !v.fresh || h.isNew)
-    .sort(ORDER[v.sort]);
+    .filter(h => v.has === null || h.features.includes(v.has))
+    .filter(h => !v.fresh || h.isNew);
+}
+
+// What a tab lists. The best are the top scores of what's left after the
+// filters, so narrowing it down never empties the list of picks.
+export function homesIn(homes: HomeView[], v: View, { today, picks }: Now, tab: Tab = v.tab): HomeView[] {
+  const list = matching(homes, v, today, tab);
+  const kept = tab === "best" ? list.sort(ORDER["top score"]).slice(0, picks) : list;
+  return kept.sort(ORDER[v.sort]);
 }

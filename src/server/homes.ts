@@ -1,10 +1,14 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { fits, groupSame, hasMusts, rate } from "@/homes/match";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/homes/read";
-import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
+import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type BestBy, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
+import { covers, FARTHEST, VANCOUVER, withSearch } from "@/homes/search";
+import { readSearch, searchQuery, type Search } from "@/homes/view";
+import { freeFrom, shortTerm } from "@/homes/words";
+import { photoPrints } from "./home-photos";
 import { HttpError, numberIn, optionalText, requiredText } from "./http";
 
 // The home finder: every so often, look at each listing site for homes that
@@ -18,6 +22,9 @@ const OPEN_PER_CHECK = 30; // listings' own pages read in one check
 const MAX_TRIES = 3; // at opening a listing
 const LEAVE_ALONE = 6 * HOUR; // after a site turns us away
 const SOONEST = 2 * 60_000; // between checks, however often I press the button
+const REMEMBER = 3 * DAY; // a search nobody has open any more
+const OTHER_SEARCHES = 4; // besides mine, in one check
+const PRINTS_PER_CHECK = 60; // homes whose photos get fingerprinted
 const ZUMPER_PAGES = 4; // per number of bedrooms
 // Kijiji's pages only hold its newest, so an older listing drops off them
 // while it's still up. The other two show everything that fits.
@@ -37,12 +44,14 @@ function listOf<T extends string>(value: unknown, allowed: readonly T[]): T[] {
   return allowed.filter(a => value.includes(a));
 }
 
-export function saveHomeSettings(input: Record<string, unknown>): HomeSettings {
+// Whatever isn't sent stays as it was.
+export function saveHomeSettings(changes: Record<string, unknown>): HomeSettings {
   const old = loadHomeSettings();
+  const input: Record<string, unknown> = { ...old, ...changes };
   const place = requiredText(input.place, 1000, "a place");
   const at = place === old.place ? old : findPlace(place);
   if (!at) throw new HttpError(400, "I don't know that place. Pick one from the list, or paste a Google Maps link or a point like 49.27, -123.12");
-  if (kmBetween(at, { lat: 49.2827, lon: -123.1207 }) > 50) throw new HttpError(400, "that's outside Greater Vancouver, which is all this looks at");
+  if (kmBetween(at, VANCOUVER) > FARTHEST) throw new HttpError(400, "that's outside Greater Vancouver, which is all this looks at");
   const moveIn = optionalText(input.moveIn, 10);
   if (moveIn && (!/^\d{4}-\d\d-\d\d$/.test(moveIn) || Number.isNaN(Date.parse(moveIn)))) throw new HttpError(400, "that move-in date isn't a date");
   const words = Array.isArray(input.hideWords) ? input.hideWords : [];
@@ -76,6 +85,30 @@ export function saveHomeSettings(input: Record<string, unknown>): HomeSettings {
   return next;
 }
 
+// ---- other people's searches ----
+
+// Mine, then the latest ones that reach past it and each other.
+function searches(): { all: HomeSettings[]; queries: string[] } {
+  const mine = loadHomeSettings();
+  getDb().delete(t.homeSearches).where(lt(t.homeSearches.usedAt, new Date(Date.now() - REMEMBER).toISOString())).run();
+  const rows = getDb().select().from(t.homeSearches).orderBy(desc(t.homeSearches.usedAt)).all()
+    .map(r => ({ query: r.query, s: withSearch(mine, readSearch(new URLSearchParams(r.query))) }));
+  const all = [mine];
+  for (const { s } of rows) if (all.length <= OTHER_SEARCHES && !all.some(a => covers(a, s))) all.push(s);
+  return { all, queries: rows.filter(r => all.some(a => covers(a, r.s))).map(r => r.query) };
+}
+
+// Notes a search that reaches past mine, so the next check looks for it too.
+// True until one has.
+function remember(search: Search): boolean {
+  const query = searchQuery(search);
+  const old = getDb().select().from(t.homeSearches).where(eq(t.homeSearches.query, query)).get();
+  const usedAt = now();
+  getDb().insert(t.homeSearches).values({ query, usedAt }).onConflictDoUpdate({ target: t.homeSearches.query, set: { usedAt } }).run();
+  if (!old) worker.__homesSoon = true;
+  return !old?.searchedAt;
+}
+
 // ---- the page ----
 
 export type HomeView = {
@@ -98,19 +131,20 @@ export type HomeView = {
   photos: string[];
   about: string; // the posting's own words
   score: number; // how good a pick, 0 to 1
-  why: string[]; // what it does well on
-  best: boolean; // one of the best picks
+  on: Record<BestBy, number>; // the same for each thing that can count
   mark: "saved" | "hidden" | null;
   firstSeen: string;
   isNew: boolean; // first seen in the last day
   gone: boolean; // no longer listed (only saved ones stay on the page)
-  links: { source: Source; url: string }[];
+  links: { source: Source; url: string; price: number | null }[];
 };
 
 export type HomesState = {
   homes: HomeView[];
   waiting: number; // fit so far, not opened yet
-  settings: HomeSettings;
+  settings: HomeSettings; // with this search on top
+  usual: HomeSettings;
+  looking: boolean; // nobody has searched this wide before, so more is on its way
   checkedAt: string | null;
   checking: boolean;
   trouble: { source: Source; error: string; waitUntil: string | null }[];
@@ -118,15 +152,20 @@ export type HomesState = {
 
 const sourceRows = () => new Map(getDb().select().from(t.homeSources).all().map(r => [r.source, r]));
 
-export function homesState(): HomesState {
-  const s = loadHomeSettings();
+export function homesState(search: Search): HomesState {
+  const usual = loadHomeSettings();
+  const s = withSearch(usual, search);
+  const looking = !s.paused && !covers(usual, s) && remember(search);
   const sites = sourceRows();
   const listed = (l: Listing) => {
     const okAt = sites.get(l.source)?.okAt;
     return !okAt || Date.parse(l.lastSeen) >= Date.parse(okAt) - KEEP[l.source];
   };
   let waiting = 0;
-  const all = getDb().select().from(t.homeListings).all().filter(l => {
+  // a date left out of the form is often in the words
+  const rows = getDb().select().from(t.homeListings).all()
+    .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }));
+  const all = rows.filter(l => {
     if (l.mark === "saved") return true; // whatever else changes
     if (!s.sources.includes(l.source) || !listed(l) || !fits(l, s)) return false;
     if (!l.complete) {
@@ -137,8 +176,15 @@ export function homesState(): HomesState {
   });
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
-  const homes = groupSame(all).map((group): HomeView => {
+  // one posting saying it's short term is enough to drop the home
+  const kept = groupSame(all).filter(g => g.some(l => l.mark === "saved") || !g.some(l => shortTerm(l.title, l.body, l.firstSeen.slice(0, 10))));
+  const homes = kept.map((group): HomeView => {
     const [l] = group;
+    // the postings fill in each other's blanks. The rent is the lowest one still up
+    const up = group.some(listed) ? group.filter(listed) : group;
+    const price = Math.min(...up.map(g => g.price ?? Infinity));
+    const sqft = group.find(g => g.sqft && g.sqft > 0)?.sqft ?? null;
+    const features = FEATURES.filter(f => group.some(g => g.features.includes(f)));
     const hood = neighbourhood(l);
     const km = kmBetween(l, s);
     const marks = group.map(g => g.mark);
@@ -146,10 +192,10 @@ export function homesState(): HomesState {
       id: l.id,
       ids: group.map(g => g.id),
       title: l.title,
-      price: l.price ?? 0,
+      price: Number.isFinite(price) ? price : 0,
       beds: l.beds,
       baths: l.baths,
-      sqft: l.sqft,
+      sqft,
       lat: l.lat,
       lon: l.lon,
       rough: [l.lat, l.lon].every(n => Number(n.toFixed(2)) === n),
@@ -157,27 +203,26 @@ export function homesState(): HomesState {
       way: wayFrom(s, l),
       hood,
       address: addressIn(l.area, hood),
-      availableOn: l.availableOn,
-      features: l.features,
+      availableOn: group.find(g => g.availableOn)?.availableOn ?? null,
+      features,
       photos: l.photos,
       about: l.body,
-      ...rate({ price: l.price ?? s.maxRent, km, sqft: l.sqft, features: l.features }, s),
-      best: false,
+      ...rate({ price: Number.isFinite(price) ? price : s.maxRent, km, sqft, features }, s),
       mark: marks.includes("saved") ? "saved" : marks.includes("hidden") ? "hidden" : null,
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
       // a home my settings now leave out isn't looked for, so there's no telling
-      gone: !group.some(listed) && fits(l, s),
-      links: group.map(g => ({ source: g.source, url: g.url })),
+      gone: !group.some(listed) && fits(l, usual),
+      links: group.map(g => ({ source: g.source, url: g.url, price: g.price })),
     };
   });
-  const picks = homes.filter(h => h.mark !== "hidden" && !h.gone).sort((a, b) => b.score - a.score || a.id - b.id);
-  for (const h of picks.slice(0, s.picks)) h.best = true;
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
     homes,
     waiting,
     settings: s,
+    usual,
+    looking,
     checkedAt: checks.sort().at(-1) ?? null,
     checking: !!worker.__homesRun,
     trouble: s.sources.flatMap(source => {
@@ -214,21 +259,22 @@ async function page(url: string): Promise<string> {
   return res.text();
 }
 
-async function search(source: Source, s: HomeSettings): Promise<Found[]> {
-  if (source === "craigslist") return readCraigslistSearch(await page(craigslistSearch(s)));
+async function search(source: Source, wanted: HomeSettings[]): Promise<Found[]> {
+  const urls = (of: (s: HomeSettings) => string[]) => [...new Set(wanted.flatMap(of))];
   const all = new Map<string, Found>();
   const add = (list: Found[]) => {
     const before = all.size;
     for (const l of list) if (!all.has(l.sourceId)) all.set(l.sourceId, l);
     return all.size > before;
   };
-  if (source === "kijiji") {
-    for (const url of kijijiSearches(s)) {
+  if (source !== "zumper") {
+    const read = source === "kijiji" ? readKijiji : readCraigslistSearch;
+    for (const url of urls(source === "kijiji" ? kijijiSearches : s => [craigslistSearch(s)])) {
       if (all.size) await pause();
-      add(readKijiji(await page(url)));
+      add(read(await page(url)));
     }
   } else {
-    for (const url of zumperSearches(s)) {
+    for (const url of urls(zumperSearches)) {
       for (let n = 1; n <= ZUMPER_PAGES; n++) {
         if (all.size) await pause();
         const list = readZumper(await page(n === 1 ? url : `${url}?page=${n}`));
@@ -240,14 +286,16 @@ async function search(source: Source, s: HomeSettings): Promise<Found[]> {
   return [...all.values()];
 }
 
-function store(found: Found[], s: HomeSettings) {
+const fitsAny = (l: Parameters<typeof fits>[0], wanted: HomeSettings[]) => wanted.some(s => fits(l, s));
+
+function store(found: Found[], wanted: HomeSettings[]) {
   const at = now();
   getDb().transaction(tx => {
     for (const l of found) {
       const key = and(eq(t.homeListings.source, l.source), eq(t.homeListings.sourceId, l.sourceId));
       const old = tx.select().from(t.homeListings).where(key).get();
       if (!old) {
-        if (fits(l, s)) tx.insert(t.homeListings).values({ ...l, price: l.price && Math.round(l.price), firstSeen: at, lastSeen: at }).run();
+        if (fitsAny(l, wanted)) tx.insert(t.homeListings).values({ ...l, price: l.price && Math.round(l.price), firstSeen: at, lastSeen: at }).run();
       } else if (l.complete) {
         tx.update(t.homeListings)
           .set({ ...l, price: l.price && Math.round(l.price), lastSeen: at })
@@ -271,28 +319,28 @@ function noteTrouble(source: Source, err: unknown) {
   note(source, { error, waitUntil: err instanceof TurnedAway ? new Date(Date.now() + LEAVE_ALONE).toISOString() : null });
 }
 
-async function checkSource(source: Source, s: HomeSettings) {
+async function checkSource(source: Source, wanted: HomeSettings[]) {
   const wait = sourceRows().get(source)?.waitUntil;
   if (wait && wait > now()) return;
   // everything this check sees is stamped after this
   const started = now();
   note(source, { checkedAt: started });
   try {
-    const found = await search(source, s);
-    store(found, s);
+    const found = await search(source, wanted);
+    store(found, wanted);
     note(source, { okAt: started, error: null, waitUntil: null });
-    console.log(`homes: ${source}: ${found.length} listings, ${found.filter(l => fits(l, s)).length} fit`);
-    if (source === "craigslist") await openListings(s, new Set(found.map(l => l.sourceId)));
+    console.log(`homes: ${source}: ${found.length} listings, ${found.filter(l => fitsAny(l, wanted)).length} fit`);
+    if (source === "craigslist") await openListings(wanted, new Set(found.map(l => l.sourceId)));
   } catch (err) {
     noteTrouble(source, err);
   }
 }
 
 // Craigslist's search has no photos, so each new listing that fits is opened, once.
-async function openListings(s: HomeSettings, live: Set<string>) {
+async function openListings(wanted: HomeSettings[], live: Set<string>) {
   const rows = getDb().select().from(t.homeListings)
     .where(and(eq(t.homeListings.source, "craigslist"), eq(t.homeListings.complete, false))).all()
-    .filter(l => live.has(l.sourceId) && l.openTries < MAX_TRIES && l.mark !== "hidden" && fits(l, s))
+    .filter(l => live.has(l.sourceId) && l.openTries < MAX_TRIES && l.mark !== "hidden" && fitsAny(l, wanted))
     .slice(0, OPEN_PER_CHECK);
   for (const l of rows) {
     const set = (values: Partial<Listing>) => getDb().update(t.homeListings).set(values).where(eq(t.homeListings.id, l.id)).run();
@@ -307,10 +355,23 @@ async function openListings(s: HomeSettings, live: Set<string>) {
   }
 }
 
+// Each home's photos are read once, for telling when two postings are one home.
+async function printPhotos(wanted: HomeSettings[]) {
+  const rows = getDb().select().from(t.homeListings).where(and(eq(t.homeListings.complete, true), isNull(t.homeListings.prints))).all()
+    .filter(l => l.photos.length && fitsAny(l, wanted))
+    .slice(0, PRINTS_PER_CHECK);
+  for (const l of rows) {
+    const prints = await photoPrints(l.photos);
+    if (prints) getDb().update(t.homeListings).set({ prints }).where(eq(t.homeListings.id, l.id)).run();
+  }
+}
+
 async function check() {
-  const s = loadHomeSettings();
+  const { all: wanted, queries } = searches();
   // different sites, so they can go at once
-  await Promise.all(s.sources.map(source => checkSource(source, s)));
+  await Promise.all(wanted[0].sources.map(source => checkSource(source, wanted)));
+  if (queries.length) getDb().update(t.homeSearches).set({ searchedAt: now() }).where(inArray(t.homeSearches.query, queries)).run();
+  await printPhotos(wanted);
 }
 
 // ---- when ----

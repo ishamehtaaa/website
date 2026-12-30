@@ -169,14 +169,17 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 ## Homes
 
-`/homes` is for you, and friends can look: homes to rent around Vancouver that fit what you're after, the best picks first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, what makes a best pick and how many, how many photos, which sites, and how often to check (every 15 minutes at the most).
+`/homes` is for you and friends: homes to rent around Vancouver that fit what you're after, the best picks first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, what makes a best pick and how many, how many photos, which sites, and how often to check (every 15 minutes at the most).
 
-The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds the top 10, ranked by rent, distance, size and extras (laundry, parking, ac), each scored against your settings and averaged (`rate` in `src/homes/match.ts`).
+The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds the top 10, by score out of 100: the average of rent, distance, size and extras (laundry, parking, ac), each scored against your settings (`rate` in `src/homes/match.ts`). Every home shows its score and a bar for each part. With filters on, it's the top 10 of what matches.
 
+- **move in** picks homes by when they're free: now, a month (as many as you like), or no date given. **no later than** leaves out later ones altogether.
 - **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
 - Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/homes/areas.json`), since postings often only say "Vancouver". A phone switches between the list and the map, and wider screens show both. Its tiles come from OpenStreetMap.
 - Pressing a home opens it over the list: every photo, what the posting says, and links to it. The tab, sort, filters and open home are in the address (`src/homes/view.ts`), so back and refresh keep your place.
-- The same home posted twice shows once, with a link to each posting.
+- The bar at the top changes the search (bedrooms, bathrooms, rent, distance, place, latest move-in) for whoever is looking, friends too. It lives in the address and on that device, so your settings don't change unless you press **make this the usual one**. A search wider than yours is added to the checks for 3 days after someone last had it open.
+- The same home posted twice shows once, with a link to each posting. It's told by its rent and spot, or by a photo in common (`src/server/home-photos.ts`).
+- A move-in date missing from the posting's form is read from its words, and homes that say they're only short term are left out (`src/homes/words.ts`). Zumper and Kijiji cut their descriptions short, so one can slip through.
 - A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/homes/read.ts`.
 
 It doesn't run by itself in `npm run dev` (use **check now**). `HOMES_AUTO=off` stops it anywhere.

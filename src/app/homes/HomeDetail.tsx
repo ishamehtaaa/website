@@ -4,6 +4,7 @@ import { Out } from "@/components/Out";
 import { FEATURE_NAMES } from "@/homes/types";
 import type { HomeView } from "@/server/homes";
 import { Marks } from "./Homes";
+import { Scores, ScoreHouse, type Counts } from "./Scores";
 import { dollars, freeOn, googleMap, rooms } from "./say";
 
 // One home, over the list: every photo, everything the posting says, and
@@ -12,6 +13,8 @@ import { dollars, freeOn, googleMap, rooms } from "./say";
 export function HomeDetail({
   home: h,
   place,
+  today,
+  counts,
   spot,
   hasPrev,
   hasNext,
@@ -22,6 +25,8 @@ export function HomeDetail({
 }: {
   home: HomeView;
   place: string;
+  today: string;
+  counts: Counts;
   spot: string | null; // "3 of 10"
   hasPrev: boolean;
   hasNext: boolean;
@@ -117,7 +122,7 @@ export function HomeDetail({
                   {dollars(h.price)} {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
                 </p>
                 <p className="hm-rooms">{rooms(h)}</p>
-                <p>{freeOn(h)}</p>
+                <p>{freeOn(h, today)}</p>
               </div>
               {onMark && <Marks home={h} onMark={onMark} />}
             </div>
@@ -128,6 +133,7 @@ export function HomeDetail({
                 return (
                   <Out key={l.url} className={i ? "btn" : "btn primary"} href={l.url}>
                     see it on {l.source}
+                    {l.price !== null && l.price !== h.price && `, ${dollars(l.price)}`}
                     {same.length > 1 && ` (${same.indexOf(l) + 1})`}
                   </Out>
                 );
@@ -151,11 +157,18 @@ export function HomeDetail({
               </div>
             </section>
 
-            {(h.features.length > 0 || (h.best && h.why.length > 0)) && (
+            <section>
+              <h2 className="shead">its score</h2>
+              <div className="hm-scored">
+                <ScoreHouse home={h} />
+                <Scores home={h} counts={counts} />
+              </div>
+            </section>
+
+            {h.features.length > 0 && (
               <section>
                 <h2 className="shead">what it has</h2>
-                {h.features.length > 0 && <p>{h.features.map(f => FEATURE_NAMES[f]).join(", ")}</p>}
-                {h.best && h.why.length > 0 && <p className="meta">a best pick for {h.why.join(", ")}</p>}
+                <p>{h.features.map(f => FEATURE_NAMES[f]).join(", ")}</p>
               </section>
             )}
 
