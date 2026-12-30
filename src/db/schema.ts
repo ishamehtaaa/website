@@ -320,13 +320,6 @@ export const homeListings = sqliteTable(
     body: text("body").notNull(),
     complete: integer("complete", { mode: "boolean" }).notNull(), // its own page has been read, or didn't need to be
     openTries: integer("open_tries").notNull().default(0),
-    // Claude's look at the photos: a score out of 10, the best ones (indexes
-    // into photos, best first) and a few words
-    photoScore: real("photo_score"),
-    photoBest: text("photo_best", { mode: "json" }).$type<number[]>(),
-    photoNote: text("photo_note"),
-    photoTries: integer("photo_tries").notNull().default(0),
-    photoAt: text("photo_at"), // the last try
     mark: text("mark", { enum: ["saved", "hidden"] }),
     firstSeen: text("first_seen").notNull(),
     lastSeen: text("last_seen").notNull(),

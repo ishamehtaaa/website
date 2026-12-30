@@ -1,22 +1,21 @@
 import "server-only";
-import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import { fits, groupSame, hasMusts } from "@/homes/match";
+import { fits, groupSame, hasMusts, rate } from "@/homes/match";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/homes/read";
-import { DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
+import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
 import { HttpError, numberIn, optionalText, requiredText } from "./http";
-import { ratePhotos, ratingEnabled } from "./home-photos";
 
 // The home finder: every so often, look at each listing site for homes that
-// fit my settings, read the new ones, and have Claude rate their photos. Goes
-// gently: one page at a time with a pause between, only new listings are
+// fit my settings, read the new ones, and pick out the best. Goes gently: one
+// page at a time with a pause between, only new listings are
 // opened, and a site that says no is left alone for hours.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const OPEN_PER_CHECK = 30; // listings' own pages read in one check
-const MAX_TRIES = 3; // at opening a listing, or rating its photos
+const MAX_TRIES = 3; // at opening a listing
 const LEAVE_ALONE = 6 * HOUR; // after a site turns us away
 const SOONEST = 2 * 60_000; // between checks, however often I press the button
 const ZUMPER_PAGES = 4; // per number of bedrooms
@@ -61,13 +60,14 @@ export function saveHomeSettings(input: Record<string, unknown>): HomeSettings {
     avoid: listOf(input.avoid, FEATURES),
     hideWords: [...new Set(words.map(w => optionalText(w, 60)).filter(w => w !== null))].slice(0, 50),
     minPhotos: Math.round(numberIn(input.minPhotos, 1, 20, "photos")),
-    minPhotoScore: numberIn(input.minPhotoScore, 0, 10, "the photo score"),
     sources: listOf(input.sources, SOURCES),
     everyMinutes: Math.round(numberIn(input.everyMinutes, 15, 1440, "minutes between checks")),
-    ratingsPerDay: Math.round(numberIn(input.ratingsPerDay, 0, 500, "ratings a day")),
+    bestBy: listOf(input.bestBy, BEST_BY),
+    picks: Math.round(numberIn(input.picks, 1, 100, "best picks")),
     paused: input.paused === true,
   };
   if (next.minRent > next.maxRent) throw new HttpError(400, "the lowest rent is more than the highest");
+  if (!next.bestBy.length) throw new HttpError(400, "pick at least one thing that makes a home a best pick");
   const both = next.must.find(f => next.avoid.includes(f));
   if (both) throw new HttpError(400, `${both} can't be both a must and a no`);
   getDb().insert(t.homeSettings).values({ id: 1, body: next }).onConflictDoUpdate({ target: t.homeSettings.id, set: { body: next } }).run();
@@ -89,16 +89,16 @@ export type HomeView = {
   lat: number;
   lon: number;
   rough: boolean; // the site only gives it to within a kilometre or so
-  // from the middle of the search. null when that's kept from who's looking
-  km: number | null;
-  way: string | null; // "southwest"
+  km: number; // from the middle of the search
+  way: string; // "southwest"
   hood: string; // "Kerrisdale"
   address: string | null; // whatever else the posting says
   availableOn: string | null;
   features: Feature[];
-  photos: string[]; // best first
-  photoScore: number | null;
-  photoNote: string | null;
+  photos: string[];
+  score: number; // how good a pick, 0 to 1
+  why: string[]; // what it does well on
+  best: boolean; // one of the best picks
   mark: "saved" | "hidden" | null;
   firstSeen: string;
   isNew: boolean; // first seen in the last day
@@ -108,12 +108,11 @@ export type HomeView = {
 
 export type HomesState = {
   homes: HomeView[];
-  waiting: number; // fit so far, photos not rated yet
+  waiting: number; // fit so far, not opened yet
   settings: HomeSettings;
   checkedAt: string | null;
   checking: boolean;
   trouble: { source: Source; error: string; waitUntil: string | null }[];
-  rating: boolean; // Claude can look at photos
 };
 
 const sourceRows = () => new Map(getDb().select().from(t.homeSources).all().map(r => [r.source, r]));
@@ -125,7 +124,6 @@ export function homesState(): HomesState {
     const okAt = sites.get(l.source)?.okAt;
     return !okAt || Date.parse(l.lastSeen) >= Date.parse(okAt) - KEEP[l.source];
   };
-  const rating = ratingEnabled();
   let waiting = 0;
   const all = getDb().select().from(t.homeListings).all().filter(l => {
     if (l.mark === "saved") return true; // whatever else changes
@@ -134,17 +132,14 @@ export function homesState(): HomesState {
       if (l.openTries < MAX_TRIES) waiting++;
       return false;
     }
-    if (!hasMusts(l, s) || l.photos.length < s.minPhotos) return false;
-    if (l.photoScore !== null) return l.photoScore >= s.minPhotoScore;
-    if (rating && l.photoTries < MAX_TRIES) waiting++;
-    return true;
+    return hasMusts(l, s) && l.photos.length >= s.minPhotos;
   });
-  // the posting with the best photos speaks for its group
-  all.sort((a, b) => (b.photoScore ?? -1) - (a.photoScore ?? -1) || b.photos.length - a.photos.length || a.id - b.id);
+  // the posting with the most photos speaks for its group
+  all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
   const homes = groupSame(all).map((group): HomeView => {
     const [l] = group;
     const hood = neighbourhood(l);
-    const best = (l.photoBest ?? []).filter(i => i < l.photos.length);
+    const km = kmBetween(l, s);
     const marks = group.map(g => g.mark);
     return {
       id: l.id,
@@ -157,15 +152,15 @@ export function homesState(): HomesState {
       lat: l.lat,
       lon: l.lon,
       rough: [l.lat, l.lon].every(n => Number(n.toFixed(2)) === n),
-      km: kmBetween(l, s),
+      km,
       way: wayFrom(s, l),
       hood,
       address: addressIn(l.area, hood),
       availableOn: l.availableOn,
       features: l.features,
-      photos: [...best.map(i => l.photos[i]), ...l.photos.filter((_, i) => !best.includes(i))],
-      photoScore: l.photoScore,
-      photoNote: l.photoNote,
+      photos: l.photos,
+      ...rate({ price: l.price ?? s.maxRent, km, sqft: l.sqft, features: l.features }, s),
+      best: false,
       mark: marks.includes("saved") ? "saved" : marks.includes("hidden") ? "hidden" : null,
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
@@ -174,6 +169,8 @@ export function homesState(): HomesState {
       links: group.map(g => ({ source: g.source, url: g.url })),
     };
   });
+  const picks = homes.filter(h => h.mark !== "hidden" && !h.gone).sort((a, b) => b.score - a.score || a.id - b.id);
+  for (const h of picks.slice(0, s.picks)) h.best = true;
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
     homes,
@@ -185,7 +182,6 @@ export function homesState(): HomesState {
       const r = sites.get(source);
       return r?.error ? [{ source, error: r.error, waitUntil: r.waitUntil }] : [];
     }),
-    rating,
   };
 }
 
@@ -251,10 +247,8 @@ function store(found: Found[], s: HomeSettings) {
       if (!old) {
         if (fits(l, s)) tx.insert(t.homeListings).values({ ...l, price: l.price && Math.round(l.price), firstSeen: at, lastSeen: at }).run();
       } else if (l.complete) {
-        // new photos need another look
-        const same = JSON.stringify(old.photos) === JSON.stringify(l.photos);
         tx.update(t.homeListings)
-          .set({ ...l, price: l.price && Math.round(l.price), lastSeen: at, ...(same ? {} : { photoScore: null, photoBest: null, photoNote: null, photoTries: 0 }) })
+          .set({ ...l, price: l.price && Math.round(l.price), lastSeen: at })
           .where(key)
           .run();
       } else {
@@ -311,32 +305,10 @@ async function openListings(s: HomeSettings, live: Set<string>) {
   }
 }
 
-async function rateNew(s: HomeSettings) {
-  if (!ratingEnabled()) return;
-  const since = new Date(Date.now() - DAY).toISOString();
-  const used = getDb().select({ id: t.homeListings.id }).from(t.homeListings).where(and(isNotNull(t.homeListings.photoAt), gte(t.homeListings.photoAt, since))).all().length;
-  const rows = getDb().select().from(t.homeListings).where(eq(t.homeListings.complete, true)).all()
-    .filter(l => l.photoScore === null && l.photoTries < MAX_TRIES && l.mark !== "hidden" && s.sources.includes(l.source))
-    .filter(l => fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos)
-    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))
-    .slice(0, Math.max(0, s.ratingsPerDay - used));
-  for (const l of rows) {
-    const set = (values: Partial<Listing>) => getDb().update(t.homeListings).set(values).where(eq(t.homeListings.id, l.id)).run();
-    set({ photoAt: now(), photoTries: l.photoTries + 1 });
-    try {
-      const r = await ratePhotos(l.photos);
-      set({ photoScore: r.score, photoBest: r.best, photoNote: r.note });
-    } catch (err) {
-      console.error(`homes: couldn't rate the photos of ${l.url}:`, err);
-    }
-  }
-}
-
 async function check() {
   const s = loadHomeSettings();
   // different sites, so they can go at once
   await Promise.all(s.sources.map(source => checkSource(source, s)));
-  await rateNew(s);
 }
 
 // ---- when ----

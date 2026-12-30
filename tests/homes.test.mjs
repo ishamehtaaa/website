@@ -1,7 +1,7 @@
 // The home finder: reading listings, what fits, and who can see it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { fits, groupSame } from "../src/homes/match.ts";
+import { fits, groupSame, rate } from "../src/homes/match.ts";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "../src/homes/places.ts";
 import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
 import { DEFAULTS } from "../src/homes/types.ts";
@@ -34,6 +34,22 @@ describe("what fits", () => {
     const near = { ...home, lat: home.lat + 0.0005 };
     const pricier = { ...home, price: 5100 };
     assert.deepEqual(groupSame([home, pricier, near]), [[home, near], [pricier]]);
+  });
+});
+
+describe("best picks", () => {
+  const good = { price: 3000, km: 1, sqft: 2000, features: ["laundry", "parking"] };
+  const poor = { price: 5900, km: 4.8, sqft: null, features: [] };
+  test("a cheaper, closer, bigger home with more in it comes first, and says why", () => {
+    assert.ok(rate(good, DEFAULTS).score > rate(poor, DEFAULTS).score);
+    assert.deepEqual(rate(good, DEFAULTS).why, ["lower rent", "close", "lots of space", "in-suite laundry, parking"]);
+    assert.deepEqual(rate(poor, DEFAULTS).why, []);
+  });
+  test("only what I said matters counts", () => {
+    const cheapFar = { ...poor, price: 2000 };
+    const dearNear = { ...poor, km: 0.5 };
+    assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["rent"] }).score > rate(dearNear, { ...DEFAULTS, bestBy: ["rent"] }).score);
+    assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["close"] }).score < rate(dearNear, { ...DEFAULTS, bestBy: ["close"] }).score);
   });
 });
 
@@ -134,19 +150,18 @@ describe("the page", () => {
     assert.match((await friend("GET", "/wiki")).bytes.toString(), /<fieldset[^>]*disabled/);
     assert.equal((await friend("POST", "/api/wiki/rewrite", { text: "x" })).status, 401);
   });
-  test("a pin isn't shown to friends as typed", async () => {
+  test("friends see where I'm searching from", async () => {
     const link = await me("GET", "/friend/friend-key");
     const friend = site.from("192.0.2.11", link.headers.getSetCookie()[0].split(";")[0]);
     await me("PUT", "/api/homes/settings", { ...DEFAULTS, place: "49.2612, -123.1139" });
-    const seen = (await friend("GET", "/homes")).bytes.toString();
-    assert.match(seen, /my pin/);
-    assert.doesNotMatch(seen, /49\.2612|123\.1139/);
+    assert.match((await friend("GET", "/homes")).bytes.toString(), /within.*49\.2612, -123\.1139/);
   });
   test("settings are checked and kept", async () => {
     const put = part => me("PUT", "/api/homes/settings", { ...DEFAULTS, ...part });
     assert.equal((await put({ place: "nowhere at all" })).status, 400);
     assert.equal((await put({ place: "43.65, -79.38" })).status, 400);
     assert.equal((await put({ minRent: 7000 })).status, 400);
+    assert.equal((await put({ bestBy: [] })).status, 400);
     assert.equal((await put({ must: ["pets"], avoid: ["pets"] })).status, 400);
     const { status, json } = await put({ place: "Kitsilano", maxRent: "5500", everyMinutes: 1, hideWords: [" basement ", ""] });
     assert.equal(status, 200);

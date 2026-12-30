@@ -12,13 +12,12 @@ import type { HomeSettings } from "@/homes/types";
 import type { HomesState, HomeView } from "@/server/homes";
 import { HomesMap } from "./HomesMap";
 
-type Ask = Pick<HomeSettings, "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "everyMinutes" | "paused"> & {
-  middle: { lat: number; lon: number } | null; // null: friends don't get to know
-};
+type Ask = Pick<HomeSettings, "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "everyMinutes" | "paused" | "lat" | "lon">;
 
-const VIEWS = ["all", "new", "saved", "hidden"] as const;
+const VIEWS = ["best", "all", "new", "saved", "hidden"] as const;
 type View = (typeof VIEWS)[number];
 const SHOWS: Record<View, (h: HomeView) => boolean> = {
+  best: h => h.best,
   all: h => h.mark !== "hidden",
   new: h => h.mark !== "hidden" && h.isNew,
   saved: h => h.mark === "saved",
@@ -26,10 +25,10 @@ const SHOWS: Record<View, (h: HomeView) => boolean> = {
 };
 
 const SORTS = {
-  "best photos": (a, b) => (b.photoScore ?? -1) - (a.photoScore ?? -1),
+  "best picks": (a, b) => b.score - a.score,
   newest: (a, b) => b.firstSeen.localeCompare(a.firstSeen),
   cheapest: (a, b) => a.price - b.price,
-  closest: (a, b) => (a.km ?? 0) - (b.km ?? 0),
+  closest: (a, b) => a.km - b.km,
 } satisfies Record<string, (a: HomeView, b: HomeView) => number>;
 type Sort = keyof typeof SORTS;
 
@@ -42,8 +41,8 @@ const dayName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 
 export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & { settings: Ask }; owner: boolean }) {
   const router = useRouter();
-  const [view, setView] = useState<View>("all");
-  const [sort, setSort] = useState<Sort>("best photos");
+  const [view, setView] = useState<View>("best");
+  const [sort, setSort] = useState<Sort>("best picks");
   const [picked, setPicked] = useState<number[]>([]);
   const map = useRef<HTMLDivElement>(null);
   const { homes, settings: s, checking } = state;
@@ -98,7 +97,6 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
             </>
           )}
           {state.waiting > 0 && `, ${state.waiting} still to look at`}
-          {owner && !state.rating && ", photos aren't rated without ANTHROPIC_API_KEY"}
         </p>
         {state.trouble.map(t => (
           <p key={t.source} className="hint hm-trouble">
@@ -126,7 +124,7 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
           <label className="form hm-sort">
             <span className="hint">sort</span>
             <select value={sort} onChange={e => setSort(e.target.value as Sort)}>
-              {Object.keys(SORTS).filter(k => k !== "closest" || s.middle).map(k => (
+              {Object.keys(SORTS).map(k => (
                 <option key={k}>{k}</option>
               ))}
             </select>
@@ -135,7 +133,7 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
 
         {shown.length > 0 && (
           <div className="hm-where" ref={map}>
-            <HomesMap homes={shown} middle={s.middle} radiusKm={s.radiusKm} picked={picked} onPick={setPicked} />
+            <HomesMap homes={shown} middle={s} radiusKm={s.radiusKm} picked={picked} onPick={setPicked} />
             {shown
               .filter(h => picked.includes(h.id))
               .map(h => (
@@ -160,7 +158,7 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
             ))}
           </ul>
         ) : (
-          <p className="note">{view !== "all" ? "nothing here" : checking || !state.checkedAt ? "nothing yet, still looking" : "nothing fits right now"}</p>
+          <p className="note">{view !== "all" && view !== "best" ? "nothing here" : checking || !state.checkedAt ? "nothing yet, still looking" : "nothing fits right now"}</p>
         )}
       </main>
     </>
@@ -198,13 +196,11 @@ function Home({
         <span className="tag">
           {h.gone ? "no longer listed" : h.isNew ? "new" : ""}
         </span>
-        <span className="hm-score" title="Claude's score for the photos">
-          {h.photoScore === null ? "photos not rated" : `photos ${h.photoScore}/10`}
-        </span>
+        {h.best && <span className="hm-score">best pick</span>}
       </div>
       <p className="hm-hood">
         <b>{h.hood}</b>
-        {h.km !== null && (h.km < 0.3 ? `, right by ${place}` : `, ${h.km.toFixed(1)} km ${h.way} of ${place}`)}
+        {h.km < 0.3 ? `, right by ${place}` : `, ${h.km.toFixed(1)} km ${h.way} of ${place}`}
       </p>
       <p className="meta">
         {h.address && `${h.address} · `}
@@ -225,7 +221,7 @@ function Home({
         {h.availableOn ? `free ${dayName(h.availableOn)}` : "doesn't say when it's free"}
       </p>
       {h.features.length > 0 && <p className="hint">{h.features.map(f => FEATURE_NAMES[f]).join(", ")}</p>}
-      {h.photoNote && <p className="hint">{h.photoNote}</p>}
+      {h.best && h.why.length > 0 && <p className="hint">picked for: {h.why.join(", ")}</p>}
       <div className="hm-actions">
         {h.links.map((l, i) => (
           <Out key={l.url} className="textlink" href={l.url}>

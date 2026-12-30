@@ -14,6 +14,16 @@ export const FEATURE_NAMES: Record<Feature, string> = {
   ac: "air conditioning",
 };
 
+// What can make a home a best pick, and how the settings say it.
+export const BEST_BY = ["rent", "close", "space", "extras"] as const;
+export type BestBy = (typeof BEST_BY)[number];
+export const BEST_BY_NAMES: Record<BestBy, string> = {
+  rent: "lower rent",
+  close: "closer",
+  space: "more space",
+  extras: "laundry, parking, ac",
+};
+
 export type HomeSettings = {
   place: string; // what I typed: a neighbourhood, a map link or "lat, lon"
   lat: number;
@@ -28,10 +38,10 @@ export type HomeSettings = {
   avoid: Feature[]; // no listings that say they have it
   hideWords: string[]; // in the title or description
   minPhotos: number;
-  minPhotoScore: number; // out of 10
   sources: Source[];
   everyMinutes: number;
-  ratingsPerDay: number; // listings Claude looks at in 24 hours
+  bestBy: BestBy[]; // what makes a home a best pick
+  picks: number; // how many best picks
   paused: boolean;
 };
 
@@ -48,11 +58,11 @@ export const DEFAULTS: HomeSettings = {
   must: [],
   avoid: [],
   hideWords: [],
-  minPhotos: 4,
-  minPhotoScore: 6,
+  minPhotos: 1,
   sources: [...SOURCES],
   everyMinutes: 30,
-  ratingsPerDay: 40,
+  bestBy: ["rent", "close", "space", "extras"],
+  picks: 10,
   paused: false,
 };
 

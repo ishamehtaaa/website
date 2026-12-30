@@ -20,7 +20,7 @@ export function HomesMap({
   onPick,
 }: {
   homes: HomeView[];
-  middle: Point | null;
+  middle: Point;
   radiusKm: number;
   picked: number[];
   onPick: (ids: number[]) => void;
@@ -50,8 +50,7 @@ export function HomesMap({
   }, []);
 
   // the page refreshes itself, so the view only moves when the search or the homes shown do
-  const lat = middle?.lat;
-  const lon = middle?.lon;
+  const { lat, lon } = middle;
   const spots = homes.map(h => `${h.id}:${h.lat}:${h.lon}`).sort().join();
   useEffect(() => {
     if (!on) return;
@@ -59,7 +58,6 @@ export function HomesMap({
     const pts = spots.split(",").map(s => s.split(":").slice(1).map(Number) as [number, number]);
     const bounds = L.latLngBounds(pts);
     map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14, animate: false });
-    if (lat === undefined || lon === undefined) return;
     const circle = L.circle([lat, lon], { radius: radiusKm * 1000, className: "hm-circle", interactive: false }).addTo(map);
     return () => void circle.remove();
   }, [on, spots, lat, lon, radiusKm]);

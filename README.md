@@ -169,9 +169,9 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 ## Homes
 
-`/homes` is for you, and friends can look: homes to rent around Vancouver that fit what you're after, the ones with the best photos first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, how many photos and how good, which sites, and how often to check (every 15 minutes at the most).
+`/homes` is for you, and friends can look: homes to rent around Vancouver that fit what you're after, the best picks first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, what makes a best pick and how many, how many photos, which sites, and how often to check (every 15 minutes at the most).
 
-The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. Claude scores up to 10 photos of each new listing (`src/server/home-photos.ts`, needs `ANTHROPIC_API_KEY`), and ones under your score don't show. Without a key, every home that fits shows, unrated.
+The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds the top 10, ranked by rent, distance, size and extras (laundry, parking, ac), each scored against your settings and averaged (`rate` in `src/homes/match.ts`).
 
 - **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
 - Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/homes/areas.json`), since postings often only say "Vancouver". The map on top shows them all. Its tiles come from OpenStreetMap.
@@ -240,7 +240,7 @@ The production `docker-compose.yml` and Caddy config live in the deploy repo. A 
 - `DB_PATH=/data/site.db`
 - `SITE_PASSWORD`
 - `FRIEND_KEY` (optional: the friend link)
-- `ANTHROPIC_API_KEY` (the wiki, trip briefs and rating homes' photos) and `WIKIDETECT_URL` (the wiki)
+- `ANTHROPIC_API_KEY` (the wiki and trip briefs) and `WIKIDETECT_URL` (the wiki)
 - a volume on `/data`
 
 Migrations run automatically when the server starts.

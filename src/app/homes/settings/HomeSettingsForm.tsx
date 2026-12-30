@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { PLACES } from "@/homes/places";
-import { FEATURE_NAMES, FEATURES, SOURCES, type HomeSettings } from "@/homes/types";
+import { BEST_BY, BEST_BY_NAMES, FEATURE_NAMES, FEATURES, SOURCES, type HomeSettings } from "@/homes/types";
 import { api } from "@/lib/api";
 import { submitOnModEnter, useSave } from "@/lib/hooks";
 
@@ -101,13 +101,12 @@ export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
       </section>
 
       <section>
-        <h2 className="shead">photos</h2>
+        <h2 className="shead">best picks</h2>
+        {chips("what matters", BEST_BY, draft.bestBy, bestBy => set({ bestBy }), b => BEST_BY_NAMES[b])}
         <div className="hm-pair">
+          {num("picks", "how many best picks")}
           {num("minPhotos", "photos, at least")}
-          {num("minPhotoScore", "photo score out of 10, at least", 0.5)}
         </div>
-        {num("ratingsPerDay", "most listings Claude rates in a day")}
-        <span className="hint">each one costs a few cents</span>
       </section>
 
       <section>
