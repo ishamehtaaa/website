@@ -15,6 +15,9 @@ export const md = (iso: string) => fmt(iso, { month: "short", day: "numeric" });
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" }); // Sat, Mar 14
 
+// Nov 10 to 15, Jun 30 to Jul 5
+export const mdRange = (a: string, b: string) => `${md(a)} to ${a.slice(0, 7) === b.slice(0, 7) ? fmt(b, { day: "numeric" }) : md(b)}`;
+
 // "5 days early": how far a price's dates are from the trip's own
 export const offBy = (shift: number) => `${Math.abs(shift)} ${Math.abs(shift) === 1 ? "day" : "days"} ${shift < 0 ? "early" : "later"}`;
 

@@ -1,24 +1,20 @@
-/* flights: the airplane scanner's read on upcoming trips, grouped by what to do
-   about them. One closed row per trip (when, best price); opening one lists
-   its places, and opening a place shows its prices by day, stays and plan. The
-   calendar and other fares wait, closed, underneath. On a phone the calendar
-   is a strip you swipe. */
+/* flights: the airplane scanner's read on upcoming trips, on the site's shared
+   list. One line per trip (when, cheapest place, price); opening one shows its
+   places, and a place its prices by day, stays and plan. The calendar and
+   other fares wait, closed, underneath. On a phone the calendar is a strip you
+   swipe. */
 
 .flights-page {
   --book: var(--positive);
   --soon: var(--danger);
   --watch: var(--accent);
   --closed: var(--faint);
-  /* desktop: suns and arrows sit under the menu button, so every word on the
-     page starts where the title does */
-  --gutter: 0px;
   --name-w: 170px;
-  @media (min-width: 641px) { --gutter: 28px; }
 
   & a:not([class]) { color: inherit; }
 
   /* ---- how fresh it is, at the very bottom ---- */
-  .stamp { margin: var(--space-12) 0 0 var(--gutter); display: flex; align-items: center; gap: var(--space-2); color: var(--faint); font-size: var(--text-xs); }
+  .stamp { margin-top: var(--space-8); display: flex; align-items: center; gap: var(--space-2); color: var(--faint); font-size: var(--text-xs); }
   .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--positive); }
   .pip.warn { background: var(--warn); }
   .pip.bad { background: var(--danger); }
@@ -112,48 +108,40 @@
     border-radius: 3px;
     background: color-mix(in srgb, var(--muted) 16%, transparent);
   }
-  .ckey .cheap::before { width: 6px; height: 6px; border-radius: 50%; vertical-align: 1px; background: var(--sun); }
+  .ckey .cheap::before { width: 6px; height: 6px; border-radius: 50%; vertical-align: 1px; background: var(--book); }
   .ckey .wfh::before { background: color-mix(in srgb, var(--muted) 28%, transparent); }
   .ckey .pto::before { background: color-mix(in srgb, var(--muted) 42%, transparent); }
 
-  /* ---- trips, under what to do about them. No boxes and no rules: space and
-     size do the sorting ---- */
-  .tgroup + .tgroup { margin-top: var(--space-12); }
-  .tgroup > .shead { align-items: center; .sun { margin: 0; } }
-  @media (min-width: 641px) {
-    .tgroup > .shead, .sect > .shead { gap: 0; }
-    .tgroup > .shead .sun { flex: none; width: 20px; height: 20px; margin-right: 8px; }
-    .sect > .shead::before { width: var(--gutter); padding-left: 5px; }
-    .sect > .shead span { margin-left: var(--space-2); }
-  }
-  .trips, .sect > :is(.olist, .fold, .calendar) { margin-left: var(--gutter); }
-  .trips, .sect > :is(.olist, .fold) { max-width: var(--column); }
+  /* ---- trips: the shared list (.rows), a line each on desktop. Phones put
+     the dates and the place under the name and the price ---- */
   .trip { position: relative; scroll-margin-top: var(--space-4); }
-  .trip > summary {
+  .trip > .row {
     list-style: none;
-    cursor: pointer;
-    /* the price sits by the name, not across the page. Under it on a phone */
-    display: grid;
-    gap: var(--space-1) var(--space-6);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name price" "when where";
     align-items: baseline;
-    @media (min-width: 641px) { grid-template-columns: 280px 1fr; }
-    padding: var(--space-3) 0;
-    &::-webkit-details-marker { display: none; }
-    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-    @media (hover: hover) {
-      &:hover .tname { text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+    gap: var(--space-1) var(--space-4);
+    @media (min-width: 641px) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr) 90px;
+      grid-template-areas: "name when where price";
     }
+    &::-webkit-details-marker { display: none; }
   }
-  .tmain, .tright { display: flex; flex-direction: column; min-width: 0; }
-  .tname { font-size: var(--text-xl); font-weight: 600; color: var(--strong); letter-spacing: -0.015em; line-height: 1.3; }
-  .tbest { font-size: var(--text-lg); color: var(--fg); .amount { font-size: var(--text-xl); margin-left: 2px; } }
-  .tmeta { margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
-  /* open, the places have the prices */
-  .trip[open] > summary { display: block; .tright { display: none; } }
-  .tedit { position: absolute; top: var(--space-4); right: 0; padding: var(--space-1) 0; color: var(--muted); font-size: var(--text-sm); }
-  .trip[open] .tname { font-size: var(--text-title); padding-right: 48px; }
-  .tbody { padding-bottom: var(--space-8); }
-  .trip:last-child .tbody { padding-bottom: 0; }
+  .thead { grid-area: name; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); font-size: var(--text-sm); }
+  .twhen { grid-area: when; }
+  .twhere { grid-area: where; text-align: right; @media (min-width: 641px) { text-align: left; } }
+  .tprice { grid-area: price; text-align: right; white-space: nowrap; &.amount { font-size: var(--text-lg); } }
+  /* open, its places have the prices, and there's room for the full dates */
+  .tfull { display: none; }
+  .trip[open] > .row {
+    grid-template-columns: 1fr;
+    grid-template-areas: "name" "full";
+    padding-right: 48px;
+    .tfull { display: block; grid-area: full; }
+    :is(.twhen, .twhere, .tprice) { display: none; }
+  }
+  .tedit { position: absolute; top: var(--space-4); right: 0; padding: 2px 0; color: var(--muted); font-size: var(--text-sm); }
+  .tbody { max-width: var(--column); padding-bottom: var(--space-6); }
 
   /* its places, a name over its price. The one shown stands on a wave */
   .spots { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-6); margin: var(--space-2) 0 var(--space-5); }
@@ -361,11 +349,9 @@
     .st-kind li a:hover .st-sn { text-decoration: underline; }
   }
 
-  /* ---- other fares ---- */
-  /* calendar and other fares: closed sections under the trips */
-  .sect { margin-top: var(--space-6); }
-  .tgroup + .sect { margin-top: var(--space-12); }
-  .sect[open] > summary { margin-bottom: var(--space-1); }
+  /* ---- calendar and other fares: folded under the trips ---- */
+  .extras { margin-top: var(--space-6); }
+  .extras .calendar { padding: var(--space-3) 0 var(--space-6); }
   .orow {
     display: grid;
     grid-template-columns: 1fr auto auto;

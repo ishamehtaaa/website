@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Out } from "@/components/Out";
-import { Status, Sun, type SunAt } from "@/components/Sun";
+import { Status } from "@/components/Sun";
 import { TopBar } from "@/components/TopBar";
 import { cx, plural } from "@/lib/text";
 import { requireViewer } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, ms, offBy, versusUsual, wd } from "./days";
+import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, mdRange, ms, wd } from "./days";
 import { DayPrices, type DayPoint } from "./DayPrices";
 import { EditTrip, NewTrip } from "./TripEdit";
 import { HideFare } from "./HideFare";
@@ -23,14 +23,8 @@ export const metadata: Metadata = { title: { absolute: "flights" }, robots: { in
 
 const OTHER_SHOWN = 5; // other fares listed before "N more"
 
-// Trips are listed by what to do about them, most pressing first. The last
-// group has nothing to decide yet, so it's folded.
-const GROUPS: { label: string; at: SunAt; levels: Level[] }[] = [
-  { label: LEVEL_LABEL.soon, at: LEVEL_AT.soon, levels: ["soon"] },
-  { label: "good price now", at: LEVEL_AT.book, levels: ["book"] },
-  { label: "watching", at: LEVEL_AT.watch, levels: ["watch"] },
-];
-const LATER: Level[] = ["none", "closed"];
+// The trips to do something about, and what their rows say. They come first.
+const NOW: Partial<Record<Level, string>> = { soon: LEVEL_LABEL.soon, book: "good price" };
 
 export default async function FlightsPage() {
   const who = await requireViewer("friend", "/flights");
@@ -53,7 +47,7 @@ export default async function FlightsPage() {
 
   const data = loaded.data;
   const { meta, windows, other } = data;
-  const later = windows.filter(w => LATER.includes(w.level));
+  const trips = [...windows].sort((a, b) => Number(b.level in NOW) - Number(a.level in NOW) || a.depart.localeCompare(b.depart));
   // trip briefs: start making any that upcoming trips are missing
   topUp(windows, meta.today);
   // a partial scan is normal (some routes have no fares): only the pip says so
@@ -77,51 +71,34 @@ export default async function FlightsPage() {
         </div>
       )}
 
-      {GROUPS.map(g => {
-        const trips = windows.filter(w => g.levels.includes(w.level));
-        return (
-          trips.length > 0 && (
-            <section key={g.label} className="tgroup">
-              <h2 className="shead">
-                <Sun at={g.at} />
-                {g.label}
-              </h2>
-              <Trips trips={trips} mine={mine} />
-            </section>
-          )
-        );
-      })}
-
-      {later.length > 0 && (
-        <details className="fold sect" open={later.length === windows.length}>
-          <summary className="shead">
-            nothing to book yet <span>{later.length}</span>
-          </summary>
-          <Trips trips={later} mine={mine} />
-        </details>
+      {trips.length > 0 && (
+        <div className="rows trips">
+          {trips.map(w => (
+            <TripRow key={w.id} trip={w} mine={mine} />
+          ))}
+        </div>
       )}
 
-      {windows.length > 0 && (
-        <details className="fold sect">
-          <summary className="shead">calendar</summary>
-          <Calendar data={data} />
-        </details>
-      )}
-
-      {other.length > 0 && (
-        <details className="fold sect" open={!windows.length}>
-          <summary className="shead">
-            {windows.length ? "other fares" : "fares"} <span>{other.length}</span>
-          </summary>
-          <FareList nights mine={mine} fares={other.slice(0, OTHER_SHOWN)} />
-          {other.length > OTHER_SHOWN && (
-            <details className="fold">
-              <summary>{other.length - OTHER_SHOWN} more</summary>
-              <FareList nights mine={mine} fares={other.slice(OTHER_SHOWN)} />
-            </details>
-          )}
-        </details>
-      )}
+      <div className="extras">
+        {trips.length > 0 && (
+          <details className="fold">
+            <summary>calendar</summary>
+            <Calendar data={data} />
+          </details>
+        )}
+        {other.length > 0 && (
+          <details className="fold" open={!trips.length}>
+            <summary>{trips.length ? plural(other.length, "other fare") : plural(other.length, "fare")}</summary>
+            <FareList nights mine={mine} fares={other.slice(0, OTHER_SHOWN)} />
+            {other.length > OTHER_SHOWN && (
+              <details className="fold">
+                <summary>{other.length - OTHER_SHOWN} more</summary>
+                <FareList nights mine={mine} fares={other.slice(OTHER_SHOWN)} />
+              </details>
+            )}
+          </details>
+        )}
+      </div>
 
       <p className="stamp" title={status}>
         <span className={`pip ${meta.status}`} aria-hidden="true" />
@@ -282,14 +259,6 @@ function Month({
 }
 
 // ---- trips ----
-const Trips = ({ trips, mine }: { trips: Trip[]; mine: boolean }) => (
-  <div className="trips">
-    {trips.map(w => (
-      <TripCard key={w.id} trip={w} mine={mine} />
-    ))}
-  </div>
-);
-
 // One of a trip's places with everything about it: its prices, where to stay.
 type PlaceInfo = { code: string; name: string; points: DayPoint[]; best?: DayPoint; stays: StayGroup[] };
 
@@ -315,40 +284,32 @@ function placesOf(w: Trip): PlaceInfo[] {
     .sort((a, b) => (a.best?.price_num ?? 1e9) - (b.best?.price_num ?? 1e9));
 }
 
-// Closed: when, and the best price, with how good it is and how far off the
-// trip's own dates. Open: its places side by side, the
-// cheapest one's prices underneath. I can change it from here (`mine`).
-function TripCard({ trip: w, mine }: { trip: Trip; mine: boolean }) {
+// Closed: a line with its name, when, and the cheapest place. A price well
+// under usual is green, and a trip to act on says so with a sun. The rest (how
+// good, which days, pto) waits until it's open. I can change it there (`mine`).
+function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
   const surprises = w.surprises ?? [];
   const places = placesOf(w);
-  const c = places[0]?.best;
-  const versus = c && versusUsual(c);
+  const best = places[0]?.best;
+  const now = NOW[w.level];
   return (
-    <details className="trip" id={w.id}>
-      <summary>
-        <span className="tmain">
-          <span className="tname">{w.name}</span>
-          <span className="tmeta">
-            {wd(w.depart)} {md(w.depart)} to {wd(w.return)} {md(w.return)}
-            {w.pto.length > 0 && `, ${w.pto.length} pto`}
-          </span>
+    <details className="entry trip" id={w.id}>
+      <summary className="row">
+        <span className="thead">
+          <span className="r-title">{w.name}</span>
+          {now && <Status at={LEVEL_AT[w.level]}>{now}</Status>}
         </span>
-        <span className="tright">
-          {c ? (
-            <>
-              <span className="tbest">
-                {places[0].name} <b className="amount">{c.price}</b>
-              </span>
-              <span className="tmeta">
-                {versus && <span className={c.is_deal ? "deal" : undefined}>{versus}</span>}
-                {versus && c.shift !== 0 && ", "}
-                {c.shift !== 0 && <span title={`${wd(c.depart)} ${md(c.depart)} to ${wd(c.return)} ${md(c.return)}`}>{offBy(c.shift)}</span>}
-              </span>
-            </>
-          ) : (
-            <Status at={LEVEL_AT[w.level]}>{LEVEL_LABEL[w.level]}</Status>
-          )}
+        <span className="r-meta twhen">{mdRange(w.depart, w.return)}</span>
+        <span className="r-meta tfull">
+          {wd(w.depart)} {md(w.depart)} to {wd(w.return)} {md(w.return)}
+          {w.pto.length > 0 && `, ${w.pto.length} pto`}
         </span>
+        {best && <span className="r-meta twhere">{places[0].name}</span>}
+        {best ? (
+          <span className={cx("amount tprice", best.is_deal && "in")}>{best.price}</span>
+        ) : (
+          <span className="r-meta tprice">{LEVEL_LABEL[w.level]}</span>
+        )}
       </summary>
 
       <div className="tbody">
