@@ -25,7 +25,7 @@ export async function startSite(env = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: root,
-    env: { ...process.env, SITE_PASSWORD: PASSWORD, FRIEND_KEY: "", ANTHROPIC_API_KEY: "", ...env, DB_PATH: dbPath },
+    env: { ...process.env, SITE_PASSWORD: PASSWORD, FRIEND_KEY: "", ANTHROPIC_API_KEY: "", HOMES_AUTO: "off", ...env, DB_PATH: dbPath },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";

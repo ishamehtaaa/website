@@ -1,0 +1,120 @@
+// The home finder: reading listings, what fits, and who can see it.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { fits, groupSame } from "../src/homes/match.ts";
+import { findPlace, kmBetween } from "../src/homes/places.ts";
+import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
+import { DEFAULTS } from "../src/homes/types.ts";
+import { startSite } from "./server.mjs";
+
+const home = { title: "a house", body: "", price: 5000, beds: 3, baths: 3, sqft: null, lat: DEFAULTS.lat, lon: DEFAULTS.lon, area: "", availableOn: null, features: [] };
+
+describe("what fits", () => {
+  const ok = (part, settings) => fits({ ...home, ...part }, { ...DEFAULTS, ...settings });
+  test("rent, rooms and distance", () => {
+    assert.ok(ok({}));
+    assert.ok(ok({ price: 6000 }));
+    assert.ok(!ok({ price: 6001 }));
+    assert.ok(!ok({ price: null }));
+    assert.ok(!ok({ beds: 2 }));
+    assert.ok(!ok({ baths: 2.5 }));
+    assert.ok(ok({ baths: null }));
+    assert.ok(!ok({ lat: DEFAULTS.lat + 0.05 })); // 5.6 km
+  });
+  test("move-in day, words and things I don't want", () => {
+    assert.ok(ok({ availableOn: "2027-02-01" }));
+    assert.ok(!ok({ availableOn: "2027-02-02" }));
+    assert.ok(ok({ availableOn: "2027-02-02" }, { moveIn: null }));
+    assert.ok(!ok({ body: "Basement suite" }, { hideWords: ["basement"] }));
+    assert.ok(!ok({ features: ["furnished"] }, { avoid: ["furnished"] }));
+  });
+  test("the same home posted twice is one home", () => {
+    const near = { ...home, lat: home.lat + 0.0005 };
+    const pricier = { ...home, price: 5100 };
+    assert.deepEqual(groupSame([home, pricier, near]), [[home, near], [pricier]]);
+  });
+});
+
+describe("places", () => {
+  test("names, points and map links", () => {
+    assert.deepEqual(findPlace(" false creek "), { lat: 49.2715, lon: -123.119 });
+    assert.deepEqual(findPlace("49.25, -123.1"), { lat: 49.25, lon: -123.1 });
+    assert.deepEqual(findPlace("https://www.google.com/maps/place/X/@49.1,-123.2,15z/data=!3d49.25!4d-123.1"), { lat: 49.25, lon: -123.1 });
+    assert.equal(findPlace("somewhere nice"), null);
+    assert.ok(Math.abs(kmBetween({ lat: 49, lon: -123 }, { lat: 50, lon: -123 }) - 111.2) < 0.5);
+  });
+});
+
+describe("reading the sites", () => {
+  test("craigslist's search and a listing", () => {
+    const item = { latitude: 49.27, longitude: -123.12, numberOfBedrooms: 3, numberOfBathroomsTotal: 3 };
+    const [l] = readCraigslistSearch(`<script id="ld_searchpage_results">${JSON.stringify({ itemListElement: [{ item }] })}</script>
+      <li class="cl-static-search-result" title="x"><a href="https://www.craigslist.org/view/d/a-home/abc123"><div class="title">Bright &amp; big</div>
+      <div class="price">$4,500</div><div class="location"> Kitsilano </div></a></li>`);
+    assert.deepEqual([l.sourceId, l.title, l.price, l.beds, l.area, l.complete], ["abc123", "Bright & big", 4500, 3, "Kitsilano", false]);
+
+    const more = readCraigslistListing(`<span class="attr important"> 3BR / 2.5Ba </span><span class="attr important">1,400ft<sup>2</sup></span>
+      <span class="attr important">available jan 1, 2027</span><div class="attr"><span class="valu"><a href="#">w/d in unit</a></span></div>
+      <div class="attr"><span class="valu"><a href="#">street parking</a></span></div>
+      <script>var imgList = [{"url":"https://images.craigslist.org/a_600x450.jpg"}];</script><section id="postingbody">Hello<br>there</section>`);
+    assert.deepEqual(more, {
+      beds: 3, baths: 2.5, sqft: 1400, availableOn: "2027-01-01", features: ["laundry"],
+      photos: ["https://images.craigslist.org/a_1200x900.jpg"], body: "Hello\nthere", complete: true,
+    });
+  });
+  test("zumper", () => {
+    const listing = { listing_id: 7, url: "/x", title: 'a "quoted" } title', lat: 49, lng: -123, min_price: 5000, max_bedrooms: 3, max_all_bathrooms: [2, 1], image_ids: [9], pets: [1], amenity_tags: ["In-Unit Laundry"] };
+    const [l] = readZumper(`<script>window.__PRELOADED_STATE__ = ${JSON.stringify({ currentSearch: { listables: { listables: [listing] } } })};window.x = {}</script>`);
+    assert.deepEqual([l.price, l.baths, l.features, l.photos], [5000, 2.5, ["laundry", "pets"], ["https://img.zumpercdn.com/9/1280x960"]]);
+  });
+  test("kijiji", () => {
+    const ad = {
+      id: "5", title: "t", url: "https://www.kijiji.ca/5", imageUrls: ["https://media.kijiji.ca/a?rule=kijijica-200-jpg"], price: { amount: 480000 },
+      location: { name: "Vancouver", address: null, coordinates: { latitude: 49, longitude: -123 } },
+      attributes: { all: [{ canonicalName: "numberbathrooms", canonicalValues: ["25"] }, { canonicalName: "dateavailable", canonicalValues: ["2027-01-01T00:00:00Z"] }] },
+    };
+    const [l] = readKijiji(`<script id="__NEXT_DATA__">${JSON.stringify({ props: { pageProps: { __APOLLO_STATE__: { "RealEstateListing:5": ad } } } })}</script>`);
+    assert.deepEqual([l.price, l.baths, l.availableOn, l.photos], [4800, 2.5, "2027-01-01", ["https://media.kijiji.ca/a?rule=kijijica-1600-webp"]]);
+  });
+  test("a page that has changed is an error, not no homes", () => {
+    for (const read of [readCraigslistSearch, readCraigslistListing, readZumper, readKijiji]) assert.throws(() => read("<html></html>"), /changed/);
+  });
+  test("searches carry the settings", () => {
+    const q = new URL(craigslistSearch(DEFAULTS)).searchParams;
+    assert.deepEqual(["radius", "max_price", "min_bedrooms", "min_bathrooms"].map(k => q.get(k)), ["5", "6000", "3", "3"]);
+    assert.deepEqual(zumperSearches(DEFAULTS).map(u => u.split("/").pop()), ["3-beds", "4+beds"]);
+  });
+});
+
+describe("the page", () => {
+  let site, me;
+  before(async () => {
+    site = await startSite({ FRIEND_KEY: "friend-key" });
+    me = await site.owner();
+  });
+  after(() => site?.stop());
+
+  test("is only for me", async () => {
+    const visitor = site.from("192.0.2.9");
+    const link = await visitor("GET", "/friend/friend-key");
+    const friend = site.from("192.0.2.10", link.headers.getSetCookie()[0].split(";")[0]);
+    for (const who of [visitor, friend]) {
+      for (const page of ["/homes", "/homes/settings"]) assert.equal((await who("GET", page)).status, 307);
+      assert.equal((await who("PUT", "/api/homes/settings", DEFAULTS)).status, 401);
+      assert.equal((await who("POST", "/api/homes/check")).status, 401);
+      assert.equal((await who("PATCH", "/api/homes/listings", { ids: [1], mark: "saved" })).status, 401);
+    }
+    assert.equal((await me("GET", "/homes")).status, 200);
+  });
+  test("settings are checked and kept", async () => {
+    const put = part => me("PUT", "/api/homes/settings", { ...DEFAULTS, ...part });
+    assert.equal((await put({ place: "nowhere at all" })).status, 400);
+    assert.equal((await put({ place: "43.65, -79.38" })).status, 400);
+    assert.equal((await put({ minRent: 7000 })).status, 400);
+    assert.equal((await put({ must: ["pets"], avoid: ["pets"] })).status, 400);
+    const { status, json } = await put({ place: "Kitsilano", maxRent: "5500", everyMinutes: 1, hideWords: [" basement ", ""] });
+    assert.equal(status, 200);
+    assert.deepEqual([json.lat, json.maxRent, json.everyMinutes, json.hideWords], [49.2684, 5500, 15, ["basement"]]);
+    assert.match((await me("GET", "/homes")).bytes.toString(), /Kitsilano/);
+  });
+});

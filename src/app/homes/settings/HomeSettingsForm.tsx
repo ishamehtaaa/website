@@ -1,0 +1,134 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { PLACES } from "@/homes/places";
+import { FEATURE_NAMES, FEATURES, SOURCES, type HomeSettings } from "@/homes/types";
+import { api } from "@/lib/api";
+import { submitOnModEnter, useSave } from "@/lib/hooks";
+
+type NumberKey = { [K in keyof HomeSettings]: HomeSettings[K] extends number ? K : never }[keyof HomeSettings];
+
+const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter(x => x !== item) : [...list, item]);
+
+export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
+  const router = useRouter();
+  const { busy, error, save } = useSave();
+  const [draft, setDraft] = useState(initial);
+  // numbers and words stay as typed until they're saved
+  const [typed, setTyped] = useState<Partial<Record<NumberKey, string>>>({});
+  const [words, setWords] = useState(initial.hideWords.join(", "));
+  const set = (part: Partial<HomeSettings>) => setDraft(d => ({ ...d, ...part }));
+
+  const submit = () =>
+    save("couldn't save", async () => {
+      await api("/api/homes/settings", { method: "PUT", body: { ...draft, ...typed, hideWords: words.split(",") } });
+      router.push("/homes");
+      router.refresh();
+    });
+
+  const num = (key: NumberKey, label: string, step = 1) => (
+    <label>
+      <span className="label">{label}</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step={step}
+        required
+        value={typed[key] ?? String(draft[key])}
+        onChange={e => setTyped(t => ({ ...t, [key]: e.target.value }))}
+      />
+    </label>
+  );
+  const chips = <T extends string>(label: string, all: readonly T[], on: T[], pick: (next: T[]) => void, show: (o: T) => ReactNode = o => o) => (
+    <div>
+      <span className="label">{label}</span>
+      <div className="chips" role="group" aria-label={label}>
+        {all.map(o => (
+          <button key={o} type="button" className="chip" aria-pressed={on.includes(o)} onClick={() => pick(flip(on, o))}>
+            {show(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <form
+      className="form hm-form"
+      autoComplete="off"
+      onKeyDown={submitOnModEnter}
+      onSubmit={e => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <section>
+        <h2 className="shead">where</h2>
+        <label>
+          <span className="label">around</span>
+          <input list="hm-places" required value={draft.place} onChange={e => set({ place: e.target.value })} />
+          <datalist id="hm-places">
+            {Object.keys(PLACES).map(p => (
+              <option key={p} value={p} />
+            ))}
+          </datalist>
+          <span className="hint">a neighbourhood from the list, a full Google Maps link, or a point like 49.27, -123.12</span>
+        </label>
+        {num("radiusKm", "how far, in km", 0.5)}
+      </section>
+
+      <section>
+        <h2 className="shead">what</h2>
+        <div className="hm-pair">
+          {num("minRent", "lowest rent", 50)}
+          {num("maxRent", "highest rent", 50)}
+          {num("minBeds", "bedrooms, at least")}
+          {num("minBaths", "bathrooms, at least", 0.5)}
+        </div>
+        <label>
+          <span className="label">free by</span>
+          <input type="date" value={draft.moveIn ?? ""} onChange={e => set({ moveIn: e.target.value || null })} />
+          <span className="hint">hides places that are only free later. Ones that don&apos;t say still show</span>
+        </label>
+        {chips("must have", FEATURES, draft.must, must => set({ must }), f => FEATURE_NAMES[f])}
+        {chips("don't want", FEATURES, draft.avoid, avoid => set({ avoid }), f => FEATURE_NAMES[f])}
+        <label>
+          <span className="label">hide listings that say</span>
+          <input value={words} placeholder="basement, short term" onChange={e => setWords(e.target.value)} />
+          <span className="hint">words with commas between</span>
+        </label>
+      </section>
+
+      <section>
+        <h2 className="shead">photos</h2>
+        <div className="hm-pair">
+          {num("minPhotos", "photos, at least")}
+          {num("minPhotoScore", "photo score out of 10, at least", 0.5)}
+        </div>
+        {num("ratingsPerDay", "most listings Claude rates in a day")}
+        <span className="hint">each one costs a few cents</span>
+      </section>
+
+      <section>
+        <h2 className="shead">checking</h2>
+        {chips("sites", SOURCES, draft.sources, sources => set({ sources }))}
+        {num("everyMinutes", "minutes between checks, 15 or more")}
+        <label className="check">
+          <input type="checkbox" checked={draft.paused} onChange={e => set({ paused: e.target.checked })} />
+          pause the checks
+        </label>
+      </section>
+
+      {error && <p className="err">{error}</p>}
+      <div className="form-actions stick">
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? "saving…" : "save"}
+        </button>
+        <a className="btn" href="/homes">
+          cancel
+        </a>
+      </div>
+    </form>
+  );
+}

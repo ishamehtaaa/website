@@ -1,3 +1,4 @@
+import type { Feature, HomeSettings, Source } from "../homes/types.ts";
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { RecipeDetails } from "../lib/recipe-draft";
@@ -289,4 +290,55 @@ export const ptoYears = sqliteTable("pto_years", {
   allowance: real("allowance"), // days I get; null = not said yet
   other: real("other").notNull().default(0), // days used on things that aren't trips
   holidays: text("holidays", { mode: "json" }).$type<{ date: string; name: string }[]>(), // days work gives me; null = B.C.'s holidays
+});
+
+// ---- homes to rent (server/homes.ts): what the listing sites have that could
+// suit me. Times are ISO strings.
+export const homeSettings = sqliteTable("home_settings", {
+  id: integer("id").primaryKey(), // always 1
+  body: text("body", { mode: "json" }).$type<Partial<HomeSettings>>().notNull(),
+});
+
+export const homeListings = sqliteTable(
+  "home_listings",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    source: text("source").$type<Source>().notNull(),
+    sourceId: text("source_id").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    price: integer("price"),
+    beds: real("beds"),
+    baths: real("baths"),
+    sqft: integer("sqft"),
+    lat: real("lat").notNull(),
+    lon: real("lon").notNull(),
+    area: text("area").notNull(),
+    availableOn: text("available_on"),
+    features: text("features", { mode: "json" }).$type<Feature[]>().notNull(),
+    photos: text("photos", { mode: "json" }).$type<string[]>().notNull(),
+    body: text("body").notNull(),
+    complete: integer("complete", { mode: "boolean" }).notNull(), // its own page has been read, or didn't need to be
+    openTries: integer("open_tries").notNull().default(0),
+    // Claude's look at the photos: a score out of 10, the best ones (indexes
+    // into photos, best first) and a few words
+    photoScore: real("photo_score"),
+    photoBest: text("photo_best", { mode: "json" }).$type<number[]>(),
+    photoNote: text("photo_note"),
+    photoTries: integer("photo_tries").notNull().default(0),
+    photoAt: text("photo_at"), // the last try
+    mark: text("mark", { enum: ["saved", "hidden"] }),
+    firstSeen: text("first_seen").notNull(),
+    lastSeen: text("last_seen").notNull(),
+  },
+  t => [uniqueIndex("idx_home_listing").on(t.source, t.sourceId)],
+);
+
+// How each site's last check went.
+export const homeSources = sqliteTable("home_sources", {
+  source: text("source").$type<Source>().primaryKey(),
+  checkedAt: text("checked_at"),
+  okAt: text("ok_at"), // the last check that worked
+  error: text("error"),
+  waitUntil: text("wait_until"), // it turned us away: leave it alone until then
 });

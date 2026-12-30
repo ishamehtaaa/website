@@ -1,0 +1,79 @@
+// The home finder's shapes and settings, shared by the page, the server and
+// the tests (plain TS, Node runs it).
+
+export const SOURCES = ["craigslist", "zumper", "kijiji"] as const;
+export type Source = (typeof SOURCES)[number];
+
+export const FEATURES = ["laundry", "parking", "pets", "furnished", "ac"] as const;
+export type Feature = (typeof FEATURES)[number];
+export const FEATURE_NAMES: Record<Feature, string> = {
+  laundry: "in-suite laundry",
+  parking: "parking",
+  pets: "pets ok",
+  furnished: "furnished",
+  ac: "air conditioning",
+};
+
+export type HomeSettings = {
+  place: string; // what I typed: a neighbourhood, a map link or "lat, lon"
+  lat: number;
+  lon: number;
+  radiusKm: number;
+  minRent: number;
+  maxRent: number;
+  minBeds: number;
+  minBaths: number;
+  moveIn: string | null; // YYYY-MM-DD: hides places that are only free after it
+  must: Feature[]; // only listings that say they have it
+  avoid: Feature[]; // no listings that say they have it
+  hideWords: string[]; // in the title or description
+  minPhotos: number;
+  minPhotoScore: number; // out of 10
+  sources: Source[];
+  everyMinutes: number;
+  ratingsPerDay: number; // listings Claude looks at in 24 hours
+  paused: boolean;
+};
+
+export const DEFAULTS: HomeSettings = {
+  place: "False Creek",
+  lat: 49.2715,
+  lon: -123.119,
+  radiusKm: 5,
+  minRent: 0,
+  maxRent: 6000,
+  minBeds: 3,
+  minBaths: 3,
+  moveIn: "2027-02-01",
+  must: [],
+  avoid: [],
+  hideWords: [],
+  minPhotos: 4,
+  minPhotoScore: 6,
+  sources: [...SOURCES],
+  everyMinutes: 30,
+  ratingsPerDay: 40,
+  paused: false,
+};
+
+// What a site says about a listing. null = it doesn't say.
+export type Found = {
+  source: Source;
+  sourceId: string;
+  url: string;
+  title: string;
+  price: number | null;
+  beds: number | null;
+  baths: number | null;
+  sqft: number | null;
+  lat: number;
+  lon: number;
+  area: string;
+  availableOn: string | null; // YYYY-MM-DD
+  features: Feature[];
+  photos: string[];
+  body: string;
+  // false until the listing's own page has been read (craigslist's search
+  // results have no photos)
+  complete: boolean;
+};

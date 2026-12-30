@@ -1,0 +1,48 @@
+/* homes: places to rent, as cards with their photos on top. Swipe or scroll a
+   card's photos sideways. */
+
+.homes-page {
+  .hm-ask { color: var(--strong); }
+  .hm-trouble { color: var(--warn); }
+
+  .hm-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-4) 0;
+  }
+  .hm-sort { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+  .hm-list {
+    display: grid;
+    gap: var(--space-8) var(--space-6);
+    @media (min-width: 641px) { grid-template-columns: 1fr 1fr; }
+  }
+  .hm-home { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .hm-photos {
+    display: flex;
+    gap: 2px;
+    aspect-ratio: 4 / 3;
+    margin-bottom: var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    border-radius: var(--radius-lg);
+    background: var(--hover);
+    img { flex: none; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; color: var(--faint); font-size: var(--text-xs); }
+  }
+  .hm-photos:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hm-line { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-lg); }
+  .hm-line .tag { color: var(--accent); }
+  .hm-score { margin-left: auto; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+  .hm-title { color: var(--strong); text-decoration: none; overflow-wrap: anywhere; }
+  @media (hover: hover) { .hm-title:hover { text-decoration: underline; text-underline-offset: 3px; } }
+  .hm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: auto; padding-top: var(--space-2); font-size: var(--text-sm); }
+  .hm-marks { display: flex; gap: 6px; margin-left: auto; }
+
+  /* ---- settings ---- */
+  .hm-form { display: grid; gap: var(--space-6); }
+  .hm-form section { display: grid; gap: var(--space-3); }
+  .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: end; }
+}

@@ -37,7 +37,7 @@ Logged in, you can:
 - make and manage scrapbook boards
 - delete guestbook notes
 - write, edit and delete thoughts and projects
-- use the wiki rewriter and money
+- use the wiki rewriter, money and homes
 
 ### The friend link
 
@@ -165,6 +165,18 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 **hide** (in a transaction) takes it out of your list and monthly totals, e.g. transfers between your own accounts. Hidden things live under the **hidden** tab, where you can unhide them. A hidden charge you split still shows in that friend's report and still counts toward what they owe.
 
+## Homes
+
+`/homes` is just for you: homes to rent around Vancouver that fit what you're after, the ones with the best photos first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, how many photos and how good, which sites, and how often to check (every 15 minutes at the most).
+
+The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. Claude scores up to 10 photos of each new listing (`src/server/home-photos.ts`, needs `ANTHROPIC_API_KEY`), and ones under your score don't show. Without a key, every home that fits shows, unrated.
+
+- **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**.
+- The same home posted twice shows once, with a link to each posting.
+- A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/homes/read.ts`.
+
+It doesn't run by itself in `npm run dev` (use **check now**). `HOMES_AUTO=off` stops it anywhere.
+
 ## Wiki
 
 `/wiki` (also the root of `wiki.ishamehta.ca`) is just for you: it rewrites AI-written or promotional prose on Wikipedia, and checks citations. Paste a section or a whole page from Wikipedia's source editor and **check** it. You get an AI score, a line under each flagged phrase and a line beside each paragraph that reads like AI. Then **rewrite**: paragraphs that are AI get cut right down or removed (a cut, then a critic review), and the rest keep every word but for sentences that aren't neutral. Then **copy markup** gives you something to paste straight back. Every rewrite is paid for with `ANTHROPIC_API_KEY`, which is why only you can use it.
@@ -202,6 +214,7 @@ src/components/   shared UI: top bar, ☰ menu, dialogs, toast, file drop
 src/server/       server-only logic: auth, validation, data access
 src/db/           Drizzle schema and connection (runs migrations on start)
 src/lib/          types and helpers shared by browser and server
+src/homes/        the home finder's site readers and matching (plain TS, Node runs it)
 src/wiki/         the wiki rewriter's prompts, pipeline and evals (plain TS, Node runs it)
 src/wikicheck/    the wiki's citation checker (plain TS, Node runs it)
 wikidetect/       the wiki's AI detector: a Python package and its own Docker service
@@ -224,7 +237,7 @@ The production `docker-compose.yml` and Caddy config live in the deploy repo. A 
 - `DB_PATH=/data/site.db`
 - `SITE_PASSWORD`
 - `FRIEND_KEY` (optional: the friend link)
-- `ANTHROPIC_API_KEY` and `WIKIDETECT_URL` (the wiki)
+- `ANTHROPIC_API_KEY` (the wiki, trip briefs and rating homes' photos) and `WIKIDETECT_URL` (the wiki)
 - a volume on `/data`
 
 Migrations run automatically when the server starts.
