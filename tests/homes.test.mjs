@@ -94,17 +94,32 @@ describe("the page", () => {
   });
   after(() => site?.stop());
 
-  test("is only for me", async () => {
+  test("friends can look, and only I can change things", async () => {
     const visitor = site.from("192.0.2.9");
     const link = await visitor("GET", "/friend/friend-key");
     const friend = site.from("192.0.2.10", link.headers.getSetCookie()[0].split(";")[0]);
     for (const who of [visitor, friend]) {
-      for (const page of ["/homes", "/homes/settings"]) assert.equal((await who("GET", page)).status, 307);
+      for (const page of ["/homes/settings", "/money"]) assert.equal((await who("GET", page)).status, 307);
       assert.equal((await who("PUT", "/api/homes/settings", DEFAULTS)).status, 401);
       assert.equal((await who("POST", "/api/homes/check")).status, 401);
       assert.equal((await who("PATCH", "/api/homes/listings", { ids: [1], mark: "saved" })).status, 401);
     }
-    assert.equal((await me("GET", "/homes")).status, 200);
+    for (const page of ["/homes", "/wiki"]) {
+      assert.equal((await visitor("GET", page)).status, 307);
+      const seen = (await friend("GET", page)).bytes.toString();
+      assert.doesNotMatch(seen, /friend-key|check now|href="\/homes\/settings"/);
+      assert.match((await me("GET", page)).bytes.toString(), /friend link/);
+    }
+    assert.match((await friend("GET", "/wiki")).bytes.toString(), /<fieldset[^>]*disabled/);
+    assert.equal((await friend("POST", "/api/wiki/rewrite", { text: "x" })).status, 401);
+  });
+  test("a pin isn't shown to friends as typed", async () => {
+    const link = await me("GET", "/friend/friend-key");
+    const friend = site.from("192.0.2.11", link.headers.getSetCookie()[0].split(";")[0]);
+    await me("PUT", "/api/homes/settings", { ...DEFAULTS, place: "49.2612, -123.1139" });
+    const seen = (await friend("GET", "/homes")).bytes.toString();
+    assert.match(seen, /my pin/);
+    assert.doesNotMatch(seen, /49\.2612|123\.1139/);
   });
   test("settings are checked and kept", async () => {
     const put = part => me("PUT", "/api/homes/settings", { ...DEFAULTS, ...part });

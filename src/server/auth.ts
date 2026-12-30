@@ -10,8 +10,8 @@ import { HttpError, route, YEAR, type Handler } from "./http";
 //
 // Friends get in with a link instead: /friend/<FRIEND_KEY> sets a signed
 // friend cookie (keyed off FRIEND_KEY, so changing it signs every friend out).
-// Friends can use the utils, look at deals and view "friends" boards; they
-// can't change anything.
+// Friends can look at every page but money and the ones for changing things,
+// and use the utils. They can't change anything.
 
 export const SESSION_COOKIE = "session";
 
@@ -65,6 +65,8 @@ const friendSigningKey = () => crypto.createHmac("sha256", friendKey()).update("
 
 // No FRIEND_KEY configured = no friend link.
 export const friendLinkMatches = (key: string) => friendKey() !== "" && safeEqual(key, friendKey());
+// The link itself, to hand out. Only ever sent to me.
+export const friendLink = () => (friendKey() ? `/friend/${encodeURIComponent(friendKey())}` : null);
 export const newFriendToken = () => signedToken(friendSigningKey());
 const friendValid = (token: string | undefined) => friendKey() !== "" && tokenValid(friendSigningKey(), token);
 

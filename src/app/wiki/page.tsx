@@ -7,14 +7,16 @@ import "./wiki.css";
 
 export const metadata: Metadata = { title: "wiki", robots: { index: false, follow: false } };
 
-// Owner only: every rewrite and check is paid for with my Anthropic key. On
+// Friends can look, but only I can run anything: every rewrite and check is
+// paid for with my Anthropic key. On
 // wiki.ishamehta.ca this page is the root.
 export default async function WikiPage() {
-  await requireViewer("owner", (await requestHost()) === WIKI_HOST ? "/" : "/wiki");
+  const who = await requireViewer("friend", (await requestHost()) === WIKI_HOST ? "/" : "/wiki");
   return (
     <div className="wiki-page shell">
       <TopBar title="wiki" />
-      <Modes />
+      {who === "friend" && <p className="note">you can look around, but only isha can run these</p>}
+      <Modes canRun={who === "owner"} />
     </div>
   );
 }

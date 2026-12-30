@@ -1,15 +1,19 @@
 import type { ReactNode } from "react";
+import { FriendLinkButton } from "./FriendLink";
 import { MenuButton } from "./SideNavDrawer";
 
 // Every page's top line: ☰, the page's title (after its parent, if it has
-// one: "utils / speed"), then the page's own actions on the right.
+// one: "utils / speed"), then the page's own actions on the right,
+// and the friend link for me (`friends={false}` where friends can't come in).
 export function TopBar({
   title,
   parent,
+  friends = true,
   children,
 }: {
   title?: string;
   parent?: { href: string; label: string };
+  friends?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -28,7 +32,10 @@ export function TopBar({
           {title}
         </h1>
       )}
-      {children && <div className="topbar-end">{children}</div>}
+      <div className="topbar-end">
+        {children}
+        {friends && <FriendLinkButton />}
+      </div>
     </header>
   );
 }

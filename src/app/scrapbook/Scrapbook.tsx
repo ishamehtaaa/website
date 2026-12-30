@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { attempt, flash } from "@/components/Flash";
+import { FriendLinkButton } from "@/components/FriendLink";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { MenuButton } from "@/components/SideNavDrawer";
 import { api, errorMessage } from "@/lib/api";
@@ -456,6 +457,7 @@ export function Scrapbook({
         {access.edit && (
           <div className="topbar-end">
             {access.owner && <BoardControls board={board} shareUrl={shareUrl} onPutBack={putBackAll} ask={ask} confirm={confirm} />}
+            {board.visibility !== "private" && <FriendLinkButton />}
             <div className="add-controls">
               <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
                 photo

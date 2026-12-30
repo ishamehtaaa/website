@@ -1,4 +1,6 @@
 .wiki-page {
+  .wiki-tools { margin: 0; padding: 0; border: none; min-width: 0; }
+  > .note { margin-bottom: var(--space-4); }
   .wiki-stack { display: grid; gap: var(--space-5); }
   .wiki-stack > * { min-width: 0; }
 

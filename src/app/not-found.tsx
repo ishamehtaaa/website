@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "not found" };
 export default function NotFound() {
   return (
     <div className="shell">
-      <TopBar title="there's nothing here" />
+      <TopBar title="there's nothing here" friends={false} />
       <nav className="form-actions">
         <a className="btn" href="/">
           ← back home

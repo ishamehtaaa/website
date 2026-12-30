@@ -94,7 +94,7 @@ export const PostPage = (kind: PostKind) =>
 
     return (
       <div className={pageClass(kind, !post.publishedAt)}>
-        <TopBar title={post.title} parent={{ href: path, label: plural }}>
+        <TopBar title={post.title} parent={{ href: path, label: plural }} friends={post.publishedAt !== null}>
           {owner && (
             <Link className="btn" href={`${path}/${post.slug}/edit`}>
               edit

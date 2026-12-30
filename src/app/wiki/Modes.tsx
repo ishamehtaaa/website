@@ -11,7 +11,7 @@ import { Wiki } from "./Wiki";
 
 const MODES = ["rewrite", "sources"] as const;
 
-export function Modes() {
+export function Modes({ canRun }: { canRun: boolean }) {
   const [mode, setMode] = useState<(typeof MODES)[number]>("rewrite");
 
   useEffect(() => {
@@ -31,12 +31,14 @@ export function Modes() {
       <div className="modes">
         <Tabs label="what to do" options={MODES} value={mode} onPick={pick} />
       </div>
-      <div hidden={mode !== "rewrite"}>
-        <Wiki />
-      </div>
-      <div hidden={mode !== "sources"}>
-        <Sources />
-      </div>
+      <fieldset className="wiki-tools" disabled={!canRun}>
+        <div hidden={mode !== "rewrite"}>
+          <Wiki />
+        </div>
+        <div hidden={mode !== "sources"}>
+          <Sources />
+        </div>
+      </fieldset>
     </>
   );
 }

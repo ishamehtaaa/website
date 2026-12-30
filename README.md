@@ -37,14 +37,16 @@ Logged in, you can:
 - make and manage scrapbook boards
 - delete guestbook notes
 - write, edit and delete thoughts and projects
-- use the wiki rewriter, money and homes
+- run the wiki rewriter, use money, and change what homes looks for
 
 ### The friend link
 
 Set `FRIEND_KEY` and hand out `https://ishamehta.ca/friend/<FRIEND_KEY>`. It signs a friend in for a year without a password, on the main site, deals. and utils. alike. Add `?next=/flights` (or any path) to land them somewhere other than the home page. Friends can:
 - use the utils
-- look at the flight deals (not the settings)
+- look at the flight deals, recipes, homes and the wiki (not their settings, and they can't run the wiki's tools, which cost money)
 - view **friends** scrapbook boards
+
+**friend link** at the top of a page shares the link to that page: the share sheet on a phone, copied on a computer. Only you see it, and it isn't on money, reports, drafts, archived recipes or private boards, which friends can't open. Anyone with a link from it can open everything friends can.
 
 They can't change anything. To cut everyone off, change `FRIEND_KEY` and redeploy.
 
@@ -167,11 +169,11 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 ## Homes
 
-`/homes` is just for you: homes to rent around Vancouver that fit what you're after, the ones with the best photos first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, how many photos and how good, which sites, and how often to check (every 15 minutes at the most).
+`/homes` is for you, and friends can look: homes to rent around Vancouver that fit what you're after, the ones with the best photos first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, how many photos and how good, which sites, and how often to check (every 15 minutes at the most).
 
 The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. Claude scores up to 10 photos of each new listing (`src/server/home-photos.ts`, needs `ANTHROPIC_API_KEY`), and ones under your score don't show. Without a key, every home that fits shows, unrated.
 
-- **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**.
+- **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
 - The same home posted twice shows once, with a link to each posting.
 - A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/homes/read.ts`.
 

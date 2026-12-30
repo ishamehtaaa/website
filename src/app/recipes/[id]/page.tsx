@@ -28,7 +28,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="recipes-page shell">
-      <TopBar title={recipe.title} parent={{ href: collectionHref, label: archived ? "archive" : "recipes" }}>
+      <TopBar title={recipe.title} parent={{ href: collectionHref, label: archived ? "archive" : "recipes" }} friends={!archived}>
         {owner && <Link className="btn" href={`/recipes/${recipe.id}/edit`}>edit</Link>}
       </TopBar>
       <main className="recipe column">

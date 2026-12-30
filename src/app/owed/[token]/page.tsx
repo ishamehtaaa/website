@@ -73,7 +73,7 @@ export default async function OwedPage({ params }: { params: Promise<{ token: st
 
   return (
     <div className="owed-page shell">
-      <TopBar title={`hi ${report.name}`} />
+      <TopBar title={`hi ${report.name}`} friends={false} />
       <p className="ow-head">
         {owes > 0 ? (
           <>

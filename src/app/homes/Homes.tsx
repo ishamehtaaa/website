@@ -8,7 +8,10 @@ import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { FEATURE_NAMES } from "@/homes/types";
 import { api } from "@/lib/api";
+import type { HomeSettings } from "@/homes/types";
 import type { HomesState, HomeView } from "@/server/homes";
+
+type Ask = Pick<HomeSettings, "place" | "minBeds" | "minBaths" | "maxRent" | "radiusKm" | "moveIn" | "everyMinutes" | "paused">;
 
 const VIEWS = ["all", "new", "saved", "hidden"] as const;
 type View = (typeof VIEWS)[number];
@@ -34,7 +37,7 @@ const Time = ({ iso, options }: { iso: string; options: Intl.DateTimeFormatOptio
 // a plain day, the same in every time zone
 const dayName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export function Homes({ state }: { state: HomesState }) {
+export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & { settings: Ask }; owner: boolean }) {
   const router = useRouter();
   const [view, setView] = useState<View>("all");
   const [sort, setSort] = useState<Sort>("best photos");
@@ -60,16 +63,20 @@ export function Homes({ state }: { state: HomesState }) {
   return (
     <>
       <TopBar title="homes">
-        <button type="button" className="btn" disabled={checking} onClick={check}>
-          {checking ? "checking…" : "check now"}
-        </button>
-        <a className="btn" href="/homes/settings">
-          settings
-        </a>
+        {owner && (
+          <>
+            <button type="button" className="btn" disabled={checking} onClick={check}>
+              {checking ? "checking…" : "check now"}
+            </button>
+            <a className="btn" href="/homes/settings">
+              settings
+            </a>
+          </>
+        )}
       </TopBar>
       <main>
         <p className="meta hm-ask">
-          {s.minBeds}+ bed, {s.minBaths}+ bath, up to {dollars(s.maxRent)}, within {s.radiusKm} km of {s.place.length > 40 ? "my pin" : s.place}
+          {s.minBeds}+ bed, {s.minBaths}+ bath, up to {dollars(s.maxRent)}, within {s.radiusKm} km of {s.place}
           {s.moveIn && <>, free by {dayName(s.moveIn)}</>}
         </p>
         <p className="hint">
@@ -80,7 +87,7 @@ export function Homes({ state }: { state: HomesState }) {
             </>
           )}
           {state.waiting > 0 && `, ${state.waiting} still to look at`}
-          {!state.rating && ", photos aren't rated without ANTHROPIC_API_KEY"}
+          {owner && !state.rating && ", photos aren't rated without ANTHROPIC_API_KEY"}
         </p>
         {state.trouble.map(t => (
           <p key={t.source} className="hint hm-trouble">
@@ -96,7 +103,7 @@ export function Homes({ state }: { state: HomesState }) {
         <div className="hm-controls">
           <Tabs
             label="which homes"
-            options={VIEWS}
+            options={owner ? VIEWS : VIEWS.filter(v => v !== "hidden")}
             value={view}
             onPick={setView}
             show={v => (
@@ -118,7 +125,7 @@ export function Homes({ state }: { state: HomesState }) {
         {shown.length ? (
           <ul className="hm-list">
             {shown.map(h => (
-              <Home key={h.id} home={h} onMark={to => mark(h, to)} />
+              <Home key={h.id} home={h} onMark={owner ? to => mark(h, to) : null} />
             ))}
           </ul>
         ) : (
@@ -129,11 +136,11 @@ export function Homes({ state }: { state: HomesState }) {
   );
 }
 
-function Home({ home: h, onMark }: { home: HomeView; onMark: (to: HomeView["mark"]) => void }) {
+function Home({ home: h, onMark }: { home: HomeView; onMark: ((to: HomeView["mark"]) => void) | null }) {
   const facts = [
     h.beds !== null && `${h.beds} bed`,
     h.baths !== null && `${h.baths} bath`,
-    h.sqft && `${h.sqft.toLocaleString("en-US")} sq ft`,
+    h.sqft !== null && h.sqft > 0 && `${h.sqft.toLocaleString("en-US")} sq ft`,
     `${h.km.toFixed(1)} km away`,
   ].filter(Boolean);
   return (
@@ -170,14 +177,18 @@ function Home({ home: h, onMark }: { home: HomeView; onMark: (to: HomeView["mark
             {h.links.filter(o => o.source === l.source).length > 1 && ` ${h.links.slice(0, i + 1).filter(o => o.source === l.source).length}`}
           </Out>
         ))}
-        <span className="hm-marks">
-          <button type="button" className="chip" aria-pressed={h.mark === "saved"} onClick={() => onMark(h.mark === "saved" ? null : "saved")}>
-            {h.mark === "saved" ? "saved" : "save"}
-          </button>
-          <button type="button" className="chip" aria-pressed={h.mark === "hidden"} onClick={() => onMark(h.mark === "hidden" ? null : "hidden")}>
-            {h.mark === "hidden" ? "hidden" : "hide"}
-          </button>
-        </span>
+        {onMark ? (
+          <span className="hm-marks">
+            <button type="button" className="chip" aria-pressed={h.mark === "saved"} onClick={() => onMark(h.mark === "saved" ? null : "saved")}>
+              {h.mark === "saved" ? "saved" : "save"}
+            </button>
+            <button type="button" className="chip" aria-pressed={h.mark === "hidden"} onClick={() => onMark(h.mark === "hidden" ? null : "hidden")}>
+              {h.mark === "hidden" ? "hidden" : "hide"}
+            </button>
+          </span>
+        ) : (
+          h.mark === "saved" && <span className="hm-marks meta">saved</span>
+        )}
       </div>
     </li>
   );

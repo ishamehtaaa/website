@@ -206,7 +206,7 @@ export function Money({ initial }: { initial: MoneyState }) {
 
   return (
     <>
-      <TopBar title="money">
+      <TopBar title="money" friends={false}>
         {documents.length > 0 && (
           <button type="button" className="btn" onClick={() => setOpen({ kind: "docs" })}>
             statements
