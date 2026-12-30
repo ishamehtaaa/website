@@ -24,11 +24,15 @@ function easter(year: number): string {
   return isoOf(Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1));
 }
 
-// B.C.'s statutory holidays, on their real dates. One that lands on a weekend
-// isn't moved to the Monday: B.C. doesn't, and workplaces differ.
-function holidaysIn(year: number): Map<string, string> {
+/** A day work gives me off, so it never costs pto. */
+export type Holiday = { date: string; name: string };
+
+// B.C.'s statutory holidays, on their real dates: a year's list until I change
+// it in settings. One that lands on a weekend isn't moved to the Monday, since
+// workplaces differ.
+function bcHolidays(year: number): Holiday[] {
   const may24 = Date.UTC(year, 4, 24);
-  return new Map([
+  const days = [
     [`${year}-01-01`, "New Year's Day"],
     [nthMonday(year, 1, 3), "Family Day"],
     [addDays(easter(year), -2), "Good Friday"],
@@ -40,42 +44,68 @@ function holidaysIn(year: number): Map<string, string> {
     [nthMonday(year, 9, 2), "Thanksgiving"],
     [`${year}-11-11`, "Remembrance Day"],
     [`${year}-12-25`, "Christmas"],
-  ]);
+  ];
+  return days.map(([date, name]) => ({ date, name }));
 }
 
-const holidayOn = (iso: string) => holidaysIn(Number(iso.slice(0, 4))).get(iso) ?? null;
+/** One year: how much pto I get, what I've used on other things, and the days
+ *  work gives me (null until I've changed them from B.C.'s). */
+export type PtoYear = { year: number; allowance: number | null; other: number; holidays: Holiday[] | null };
 
-const isWeekend = (iso: string) => [0, 6].includes(new Date(ms(iso)).getUTCDay());
+export const yearOf = (iso: string) => Number(iso.slice(0, 4));
+
+export const yearIn = (years: PtoYear[], year: number): PtoYear =>
+  years.find(y => y.year === year) ?? { year, allowance: null, other: 0, holidays: null };
+
+export const holidaysIn = (years: PtoYear[], year: number) => yearIn(years, year).holidays ?? bcHolidays(year);
+
+export const holidayOn = (years: PtoYear[], iso: string) =>
+  holidaysIn(years, yearOf(iso)).find(h => h.date === iso)?.name ?? null;
+
+export const isWeekend = (iso: string) => [0, 6].includes(new Date(ms(iso)).getUTCDay());
 
 const useOf = (m: Marks, iso: string): DayUse => (m.pto.includes(iso) ? "pto" : m.wfh.includes(iso) ? "wfh" : "off");
 
 /** A trip's weekdays, and what each one costs. A weekend day only shows if it
  *  was marked (the old day strip allowed it), so it can be unmarked. */
-export function weekdaysOf(trip: Marks & { depart: string; return_on: string }) {
+export function weekdaysOf(trip: Marks & { depart: string; return_on: string }, years: PtoYear[]) {
   const out: { date: string; use: DayUse; holiday: string | null }[] = [];
   for (let d = trip.depart; d <= trip.return_on; d = addDays(d, 1)) {
     const use = useOf(trip, d);
-    if (!isWeekend(d) || use !== "off") out.push({ date: d, use, holiday: holidayOn(d) });
+    if (!isWeekend(d) || use !== "off") out.push({ date: d, use, holiday: holidayOn(years, d) });
   }
   return out;
 }
 
 /** The marks for new dates: days already on the trip keep theirs, days new to
  *  it start as pto unless they're a weekend or a holiday. */
-export function marksFor(depart: string, return_on: string, old?: Marks & { depart: string; return_on: string }): Marks {
+export function marksFor(years: PtoYear[], depart: string, return_on: string, old?: Marks & { depart: string; return_on: string }): Marks {
   const pto: string[] = [];
   const wfh: string[] = [];
   for (let d = depart; d <= return_on; d = addDays(d, 1)) {
     const kept = old && d >= old.depart && d <= old.return_on;
-    const use = kept ? useOf(old, d) : isWeekend(d) || holidayOn(d) ? "off" : "pto";
+    const use = kept ? useOf(old, d) : isWeekend(d) || holidayOn(years, d) ? "off" : "pto";
     if (use === "pto") pto.push(d);
     else if (use === "wfh") wfh.push(d);
   }
   return { pto, wfh };
 }
 
-/** One year's pto: how much I get, and what I've used on other things. */
-export type PtoYear = { year: number; allowance: number | null; other: number };
+/** Trips after my holidays change: a day that became one stops costing pto, and
+ *  a day that no longer is one costs pto again. */
+export function withHolidays<T extends Marks & { depart: string; return_on: string }>(trips: T[], before: PtoYear[], after: PtoYear[]): T[] {
+  return trips.map(trip => {
+    let pto = trip.pto;
+    for (let d = trip.depart; d <= trip.return_on; d = addDays(d, 1)) {
+      const was = holidayOn(before, d) !== null;
+      const is = holidayOn(after, d) !== null;
+      if (was === is) continue;
+      if (is) pto = pto.filter(x => x !== d);
+      else if (!isWeekend(d) && useOf(trip, d) === "off") pto = [...pto, d].sort();
+    }
+    return pto === trip.pto ? trip : { ...trip, pto };
+  });
+}
 
 export const ptoLeft = (n: number) => (n < 0 ? `${-n} over` : `${n} left`);
 

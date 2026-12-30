@@ -288,4 +288,5 @@ export const ptoYears = sqliteTable("pto_years", {
   year: integer("year").primaryKey(),
   allowance: real("allowance"), // days I get; null = not said yet
   other: real("other").notNull().default(0), // days used on things that aren't trips
+  holidays: text("holidays", { mode: "json" }).$type<{ date: string; name: string }[]>(), // days work gives me; null = B.C.'s holidays
 });

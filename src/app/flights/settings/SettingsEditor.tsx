@@ -5,8 +5,8 @@ import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { api } from "@/lib/api";
 import type { SettingsPayload } from "@/server/flights";
-import { putSettings } from "../saveSettings";
-import type { PtoYear } from "../timeoff";
+import { loadSettings, putSettings } from "../saveSettings";
+import { withHolidays, type PtoYear } from "../timeoff";
 import { Rules, Stays } from "./Booking";
 import type { HaulOf } from "./hauls";
 import { HiddenPlaces } from "./HiddenPlaces";
@@ -35,7 +35,12 @@ export function SettingsEditor({ initial, initialPto, today }: { initial: Settin
     flash(done);
   };
 
+  // a holiday that lands on a trip changes what the trip costs. Trips go first:
+  // if either save fails, saving again picks up what's left.
   async function savePto(years: PtoYear[]) {
+    const { settings } = await loadSettings();
+    const trips = withHolidays(settings.travel_windows, pto, years);
+    if (trips.some((t, i) => t !== settings.travel_windows[i])) setSaved(await putSettings({ travel_windows: trips }));
     setPto(await api<PtoYear[]>("/api/flights/pto", { method: "PUT", body: { years } }));
     flash("saved");
   }

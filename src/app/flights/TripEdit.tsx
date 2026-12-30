@@ -12,7 +12,7 @@ import { addDays, daysBetween, fmt, isoOf, md, wd, wmd } from "./days";
 import { addTrip, changeTrip, loadSettings, removeTrip } from "./saveSettings";
 import { placeName, shortName } from "./settings/hauls";
 import { PlacePicker } from "./settings/PlacePicker";
-import { marksFor, ptoIn, ptoLeft, weekdaysOf, type DayUse, type PtoYear } from "./timeoff";
+import { marksFor, ptoIn, ptoLeft, weekdaysOf, yearOf, type DayUse, type PtoYear } from "./timeoff";
 
 // "edit" on a trip, and "+ trip" in the top bar: the same small panel, over
 // the page, and the only place trips are changed. An open trip's places change
@@ -60,18 +60,18 @@ export function NewTrip() {
 
 // a new trip starts two weeks after the last one comes home, or a couple of
 // months from now
-function blankTrip(trips: TravelWindow[]): TravelWindow {
+function blankTrip(trips: TravelWindow[], years: PtoYear[]): TravelWindow {
   const last = trips.map(w => w.return_on).sort().at(-1);
   const today = isoOf(Date.now());
   const depart = last && last > today ? addDays(last, 14) : addDays(today, 60);
   const return_on = addDays(depart, 5);
-  return { name: "", depart, return_on, destinations: [], max_stops: 1, flex_days: 2, ...marksFor(depart, return_on) };
+  return { name: "", depart, return_on, destinations: [], max_stops: 1, flex_days: 2, ...marksFor(years, depart, return_on) };
 }
 
 function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow; onClose: () => void }) {
   const router = useRouter();
   const others = mine.settings.travel_windows.filter(t => t !== old);
-  const [initial] = useState(() => old ?? blankTrip(others));
+  const [initial] = useState(() => old ?? blankTrip(others, years));
   const [w, setW] = useState(initial);
   // the trip as of its last good dates, for carrying the day marks over
   const [marked, setMarked] = useState(initial);
@@ -90,7 +90,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
     if (depart !== w.depart && ok) return_on = addDays(depart, nights);
     const length = daysBetween(depart, return_on);
     if (length < 1 || length > 60) return setW({ ...w, depart, return_on });
-    const next = { ...w, depart, return_on, ...marksFor(depart, return_on, marked) };
+    const next = { ...w, depart, return_on, ...marksFor(years, depart, return_on, marked) };
     setMarked(next);
     setW(next);
   }
@@ -104,7 +104,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
   }
 
   // what it costs, and what that leaves for the year
-  const left = [...new Set(w.pto.map(d => Number(d.slice(0, 4))))].flatMap(year => {
+  const left = [...new Set(w.pto.map(yearOf))].flatMap(year => {
     const y = years.find(p => p.year === year);
     return y?.allowance == null ? [] : `${ptoLeft(y.allowance - y.other - ptoIn([...others, w], year))} for ${year}`;
   });
@@ -194,7 +194,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
         <div className="field">
           <span>tap a day to change it. {[`${w.pto.length} pto`, ...left].join(", ")}</span>
           <div className="tdays">
-            {weekdaysOf(w).map(d => (
+            {weekdaysOf(w, years).map(d => (
               <button
                 key={d.date}
                 type="button"

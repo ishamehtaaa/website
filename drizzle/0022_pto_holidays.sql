@@ -1,0 +1,1 @@
+ALTER TABLE `pto_years` ADD `holidays` text;
