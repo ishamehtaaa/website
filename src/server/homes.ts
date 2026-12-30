@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { fits, groupSame, hasMusts } from "@/homes/match";
-import { findPlace, kmBetween } from "@/homes/places";
+import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/homes/read";
 import { DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
 import { HttpError, numberIn, optionalText, requiredText } from "./http";
@@ -86,8 +86,14 @@ export type HomeView = {
   beds: number | null;
   baths: number | null;
   sqft: number | null;
-  km: number;
-  area: string;
+  lat: number;
+  lon: number;
+  rough: boolean; // the site only gives it to within a kilometre or so
+  // from the middle of the search. null when that's kept from who's looking
+  km: number | null;
+  way: string | null; // "southwest"
+  hood: string; // "Kerrisdale"
+  address: string | null; // whatever else the posting says
   availableOn: string | null;
   features: Feature[];
   photos: string[]; // best first
@@ -137,6 +143,7 @@ export function homesState(): HomesState {
   all.sort((a, b) => (b.photoScore ?? -1) - (a.photoScore ?? -1) || b.photos.length - a.photos.length || a.id - b.id);
   const homes = groupSame(all).map((group): HomeView => {
     const [l] = group;
+    const hood = neighbourhood(l);
     const best = (l.photoBest ?? []).filter(i => i < l.photos.length);
     const marks = group.map(g => g.mark);
     return {
@@ -147,8 +154,13 @@ export function homesState(): HomesState {
       beds: l.beds,
       baths: l.baths,
       sqft: l.sqft,
+      lat: l.lat,
+      lon: l.lon,
+      rough: [l.lat, l.lon].every(n => Number(n.toFixed(2)) === n),
       km: kmBetween(l, s),
-      area: l.area,
+      way: wayFrom(s, l),
+      hood,
+      address: addressIn(l.area, hood),
       availableOn: l.availableOn,
       features: l.features,
       photos: [...best.map(i => l.photos[i]), ...l.photos.filter((_, i) => !best.includes(i))],

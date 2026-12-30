@@ -40,7 +40,7 @@ export const DEFAULTS: HomeSettings = {
   lat: 49.2715,
   lon: -123.119,
   radiusKm: 5,
-  minRent: 0,
+  minRent: 1500, // under that it's likely a scam
   maxRent: 6000,
   minBeds: 3,
   minBaths: 3,

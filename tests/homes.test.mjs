@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { fits, groupSame } from "../src/homes/match.ts";
-import { findPlace, kmBetween } from "../src/homes/places.ts";
+import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "../src/homes/places.ts";
 import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
 import { DEFAULTS } from "../src/homes/types.ts";
 import { startSite } from "./server.mjs";
@@ -15,6 +15,8 @@ describe("what fits", () => {
     assert.ok(ok({}));
     assert.ok(ok({ price: 6000 }));
     assert.ok(!ok({ price: 6001 }));
+    assert.ok(ok({ price: 1500 }));
+    assert.ok(!ok({ price: 1499 }));
     assert.ok(!ok({ price: null }));
     assert.ok(!ok({ beds: 2 }));
     assert.ok(!ok({ baths: 2.5 }));
@@ -42,6 +44,25 @@ describe("places", () => {
     assert.deepEqual(findPlace("https://www.google.com/maps/place/X/@49.1,-123.2,15z/data=!3d49.25!4d-123.1"), { lat: 49.25, lon: -123.1 });
     assert.equal(findPlace("somewhere nice"), null);
     assert.ok(Math.abs(kmBetween({ lat: 49, lon: -123 }, { lat: 50, lon: -123 }) - 111.2) < 0.5);
+  });
+});
+
+describe("where a home is", () => {
+  test("its neighbourhood comes from the point, not the posting", () => {
+    assert.equal(neighbourhood({ lat: 49.2684, lon: -123.1683 }), "Kitsilano");
+    assert.equal(neighbourhood({ lat: 49.2354, lon: -123.1141 }), "Riley Park");
+    assert.equal(neighbourhood({ lat: 49.2258, lon: -122.9995 }), "near Metrotown");
+  });
+  test("an address is kept, and a repeat of the area isn't", () => {
+    assert.equal(addressIn("Vancouver", "Oakridge"), null);
+    assert.equal(addressIn("Kitsilano", "Kitsilano"), null);
+    assert.equal(addressIn("433 39th Ave W, Riley Park - Little Mountain", "Riley Park"), "433 39th Ave W");
+    assert.equal(addressIn("49XX MACDONALD STREET, Vancouver, BC, V6N4J8", "Arbutus Ridge"), "49XX MACDONALD STREET");
+  });
+  test("which way it is", () => {
+    assert.equal(wayFrom(DEFAULTS, { lat: 49.2337, lon: -123.119 }), "south");
+    assert.equal(wayFrom(DEFAULTS, { lat: 49.2415, lon: -123.165 }), "southwest");
+    assert.equal(wayFrom(DEFAULTS, { lat: 49.2715, lon: -123.2 }), "west");
   });
 });
 

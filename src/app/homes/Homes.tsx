@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { attempt } from "@/components/Flash";
 import { LocalDate } from "@/components/LocalDate";
 import { Out } from "@/components/Out";
@@ -10,8 +10,11 @@ import { FEATURE_NAMES } from "@/homes/types";
 import { api } from "@/lib/api";
 import type { HomeSettings } from "@/homes/types";
 import type { HomesState, HomeView } from "@/server/homes";
+import { HomesMap } from "./HomesMap";
 
-type Ask = Pick<HomeSettings, "place" | "minBeds" | "minBaths" | "maxRent" | "radiusKm" | "moveIn" | "everyMinutes" | "paused">;
+type Ask = Pick<HomeSettings, "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "everyMinutes" | "paused"> & {
+  middle: { lat: number; lon: number } | null; // null: friends don't get to know
+};
 
 const VIEWS = ["all", "new", "saved", "hidden"] as const;
 type View = (typeof VIEWS)[number];
@@ -26,7 +29,7 @@ const SORTS = {
   "best photos": (a, b) => (b.photoScore ?? -1) - (a.photoScore ?? -1),
   newest: (a, b) => b.firstSeen.localeCompare(a.firstSeen),
   cheapest: (a, b) => a.price - b.price,
-  closest: (a, b) => a.km - b.km,
+  closest: (a, b) => (a.km ?? 0) - (b.km ?? 0),
 } satisfies Record<string, (a: HomeView, b: HomeView) => number>;
 type Sort = keyof typeof SORTS;
 
@@ -41,6 +44,8 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
   const router = useRouter();
   const [view, setView] = useState<View>("all");
   const [sort, setSort] = useState<Sort>("best photos");
+  const [picked, setPicked] = useState<number[]>([]);
+  const map = useRef<HTMLDivElement>(null);
   const { homes, settings: s, checking } = state;
 
   // keep up by itself: often while a check is running, every minute otherwise
@@ -50,6 +55,12 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
   }, [checking, router]);
 
   const shown = homes.filter(SHOWS[view]).sort(SORTS[sort]);
+
+  const cardOf = (id: number) => document.getElementById(`home-${id}`);
+  function showOnMap(h: HomeView) {
+    setPicked([h.id]);
+    map.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   async function check() {
     await attempt("couldn't start a check", () => api("/api/homes/check", { method: "POST" }));
@@ -76,7 +87,7 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
       </TopBar>
       <main>
         <p className="meta hm-ask">
-          {s.minBeds}+ bed, {s.minBaths}+ bath, up to {dollars(s.maxRent)}, within {s.radiusKm} km of {s.place}
+          {s.minBeds}+ bed, {s.minBaths}+ bath, {s.minRent ? `${dollars(s.minRent)} to` : "up to"} {dollars(s.maxRent)}, within {s.radiusKm} km of {s.place}
           {s.moveIn && <>, free by {dayName(s.moveIn)}</>}
         </p>
         <p className="hint">
@@ -115,17 +126,37 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
           <label className="form hm-sort">
             <span className="hint">sort</span>
             <select value={sort} onChange={e => setSort(e.target.value as Sort)}>
-              {Object.keys(SORTS).map(k => (
+              {Object.keys(SORTS).filter(k => k !== "closest" || s.middle).map(k => (
                 <option key={k}>{k}</option>
               ))}
             </select>
           </label>
         </div>
 
+        {shown.length > 0 && (
+          <div className="hm-where" ref={map}>
+            <HomesMap homes={shown} middle={s.middle} radiusKm={s.radiusKm} picked={picked} onPick={setPicked} />
+            {shown
+              .filter(h => picked.includes(h.id))
+              .map(h => (
+                <button key={h.id} type="button" className="hm-picked" onClick={() => cardOf(h.id)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+                  <img src={h.photos[0]} alt="" referrerPolicy="no-referrer" />
+                  <span>
+                    <b>{dollars(h.price)}</b> {h.hood}
+                    <span className="meta">
+                      {h.beds} bed, {h.baths ?? "?"} bath{h.address && `, ${h.address}`}
+                    </span>
+                  </span>
+                  <span className="hint">see it</span>
+                </button>
+              ))}
+          </div>
+        )}
+
         {shown.length ? (
           <ul className="hm-list">
             {shown.map(h => (
-              <Home key={h.id} home={h} onMark={owner ? to => mark(h, to) : null} />
+              <Home key={h.id} home={h} place={s.place} onMap={() => showOnMap(h)} onMark={owner ? to => mark(h, to) : null} />
             ))}
           </ul>
         ) : (
@@ -136,15 +167,27 @@ export function Homes({ state, owner }: { state: Omit<HomesState, "settings"> & 
   );
 }
 
-function Home({ home: h, onMark }: { home: HomeView; onMark: ((to: HomeView["mark"]) => void) | null }) {
+const googleMap = (h: HomeView) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.rough && h.address ? `${h.address}, Vancouver BC` : `${h.lat},${h.lon}`)}`;
+
+function Home({
+  home: h,
+  place,
+  onMap,
+  onMark,
+}: {
+  home: HomeView;
+  place: string;
+  onMap: () => void;
+  onMark: ((to: HomeView["mark"]) => void) | null;
+}) {
   const facts = [
     h.beds !== null && `${h.beds} bed`,
     h.baths !== null && `${h.baths} bath`,
     h.sqft !== null && h.sqft > 0 && `${h.sqft.toLocaleString("en-US")} sq ft`,
-    `${h.km.toFixed(1)} km away`,
   ].filter(Boolean);
   return (
-    <li className="hm-home">
+    <li className="hm-home" id={`home-${h.id}`}>
       <div className="hm-photos" tabIndex={0} role="group" aria-label={`photos of ${h.title}`}>
         {h.photos.slice(0, 12).map((src, i) => (
           <img key={src} src={src} alt={`photo ${i + 1}`} loading="lazy" referrerPolicy="no-referrer" />
@@ -159,13 +202,26 @@ function Home({ home: h, onMark }: { home: HomeView; onMark: ((to: HomeView["mar
           {h.photoScore === null ? "photos not rated" : `photos ${h.photoScore}/10`}
         </span>
       </div>
+      <p className="hm-hood">
+        <b>{h.hood}</b>
+        {h.km !== null && (h.km < 0.3 ? `, right by ${place}` : `, ${h.km.toFixed(1)} km ${h.way} of ${place}`)}
+      </p>
+      <p className="meta">
+        {h.address && `${h.address} · `}
+        <button type="button" className="textlink" onClick={onMap}>
+          on the map
+        </button>
+        {" · "}
+        <Out className="textlink" href={googleMap(h)}>
+          google maps
+        </Out>
+        {h.rough && " · rough spot"}
+      </p>
       <Out className="hm-title" href={h.links[0].url}>
         {h.title}
       </Out>
       <p className="meta">{facts.join(" · ")}</p>
       <p className="meta">
-        {h.area}
-        {h.area && ", "}
         {h.availableOn ? `free ${dayName(h.availableOn)}` : "doesn't say when it's free"}
       </p>
       {h.features.length > 0 && <p className="hint">{h.features.map(f => FEATURE_NAMES[f]).join(", ")}</p>}

@@ -14,6 +14,53 @@
   }
   .hm-sort { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
+  /* ---- the map ---- */
+  .hm-where { margin-bottom: var(--space-6); }
+  .hm-map {
+    height: 300px;
+    @media (min-width: 641px) { height: 380px; }
+    isolation: isolate;  /* Leaflet's layers stay under the menu */
+    border-radius: var(--radius-lg);
+    background: var(--hover);
+    font-family: inherit;
+  }
+  .hm-circle { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 5; fill: var(--accent); fill-opacity: 0.06; }
+  /* pins sit on the map's own pale tiles, so they look the same in both themes */
+  .hm-pin span {
+    position: absolute;
+    translate: -50% -50%;
+    padding: 3px 8px;
+    border: 1.5px solid #fff;
+    border-radius: 99px;
+    background: #1f6f94;
+    color: #fff;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+  .hm-pin.saved span { background: #b3412e; }
+  .hm-pin.picked span { background: #111; }
+  .hm-map.dots .hm-pin:not(.picked) span { width: 16px; height: 16px; padding: 0; font-size: 0; }
+  .hm-pin:focus-visible { outline: none; span { outline: 2px solid #111; outline-offset: 2px; } }
+  .hm-picked {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-2) 0;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    img { flex: none; width: 64px; height: 48px; object-fit: cover; border-radius: var(--radius-sm); }
+    > span:not(.hint) { flex: 1; min-width: 0; }
+    .meta { display: block; }
+  }
+
   .hm-list {
     display: grid;
     gap: var(--space-8) var(--space-6);
@@ -36,6 +83,7 @@
   .hm-line { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--text-lg); }
   .hm-line .tag { color: var(--accent); }
   .hm-score { margin-left: auto; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+  .hm-hood { color: var(--strong); b { font-weight: 600; } }
   .hm-title { color: var(--strong); text-decoration: none; overflow-wrap: anywhere; }
   @media (hover: hover) { .hm-title:hover { text-decoration: underline; text-underline-offset: 3px; } }
   .hm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: auto; padding-top: var(--space-2); font-size: var(--text-sm); }

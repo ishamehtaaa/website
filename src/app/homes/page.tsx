@@ -12,13 +12,19 @@ export const metadata: Metadata = { title: { absolute: "homes" }, robots: { inde
 export default async function HomesPage() {
   const owner = (await requireViewer("friend", "/homes")) === "owner";
   const { homes, settings, ...rest } = homesState();
-  const { minBeds, minBaths, maxRent, radiusKm, moveIn, everyMinutes, paused } = settings;
+  const { minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, everyMinutes, paused } = settings;
   // a map link or a point could be someone's address, so only a neighbourhood is named
   const place = Object.keys(PLACES).find(p => p.toLowerCase() === settings.place.toLowerCase()) ?? "my pin";
-  const ask = { place, minBeds, minBaths, maxRent, radiusKm, moveIn, everyMinutes, paused };
+  // and neither is how far each home is from it, since that gives it away
+  const known = owner || place !== "my pin";
+  const seen = homes
+    .filter(h => owner || h.mark !== "hidden")
+    .map(h => (known ? h : { ...h, km: null, way: null }));
+  const middle = known ? { lat: settings.lat, lon: settings.lon } : null;
+  const ask = { place, middle, minBeds, minBaths, minRent, maxRent, radiusKm, moveIn, everyMinutes, paused };
   return (
     <div className="homes-page shell">
-      <Homes state={{ ...rest, homes: owner ? homes : homes.filter(h => h.mark !== "hidden"), settings: ask }} owner={owner} />
+      <Homes state={{ ...rest, homes: seen, settings: ask }} owner={owner} />
     </div>
   );
 }

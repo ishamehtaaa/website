@@ -169,6 +169,13 @@
       "when": 1798665326593,
       "tag": "0023_homes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798667404724,
+      "tag": "0024_homes_min_rent",
+      "breakpoints": true
     }
   ]
 }
