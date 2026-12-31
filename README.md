@@ -47,7 +47,7 @@ Set `FRIEND_KEY` and hand out `https://ishamehta.ca/friend/<FRIEND_KEY>`. It sig
 
 **friend link** at the top of a page shares the link to that page: the share sheet on a phone, copied on a computer. Only you see it, and it isn't on money, reports, drafts, archived recipes or private boards, which friends can't open. Anyone with a link from it can open everything friends can.
 
-They can't change anything. To cut everyone off, change `FRIEND_KEY` and redeploy.
+The only thing they can change is **been there** on a home. To cut everyone off, change `FRIEND_KEY` and redeploy.
 
 ## Scrapbook boards
 
@@ -179,7 +179,8 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 The server checks Craigslist, Zumper and Kijiji by itself (`src/features/homes/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds 10 homes. Each gets a tick for rent a tenth or more under the usual for its bedrooms, for being in the closest third, for being in the biggest third, and for two or more of laundry, parking and ac (`comparer` in `src/features/homes/lib/match.ts`). Most ticks come first, then the cheapest. The page draws them (`facts.tsx`): what earned a tick is filled in, an arrow is how far the rent is from the usual, and the calendar is the move-in date. With filters on, it's the best 10 of what matches.
 
 - **move in** picks homes by when they're free: now, a month (as many as you like), or no date given. **no later than** leaves out later ones altogether.
-- **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
+- **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see. **been there** stamps a home someone's been to see and lists it under **been**. It's one shared stamp: you and friends can all put it on or take it off, and it keeps the home on the page like **save** does.
+- **share** on an open home hands out a link straight to it. Yours is the friend link, so it lets them in. A friend's is the plain address, for people who are already in.
 - Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/features/homes/lib/areas.json`), since postings often only say "Vancouver". A phone switches between the list and the map, and wider screens show both. Its tiles come from OpenStreetMap.
 - Pressing a home opens it over the list: every photo, what the posting says, and links to it. The tab, sort, filters and open home are in the address (`src/features/homes/lib/view.ts`), so back and refresh keep your place.
 - The bar at the top changes the search (bedrooms, bathrooms, rent, distance, place, latest move-in) for whoever is looking, friends too. It lives in the address and on that device, so your settings don't change unless you press **make this the usual one**. A search wider than yours is added to the checks for 3 days after someone last had it open.

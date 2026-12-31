@@ -330,7 +330,7 @@ export const homeListings = sqliteTable(
     complete: integer("complete", { mode: "boolean" }).notNull(), // its own page has been read, or didn't need to be
     openTries: integer("open_tries").notNull().default(0),
     mark: text("mark", { enum: ["saved", "hidden"] }),
-    been: integer("been", { mode: "boolean" }).notNull().default(false), // I went to see it
+    been: integer("been", { mode: "boolean" }).notNull().default(false), // one of us went to see it
     firstSeen: text("first_seen").notNull(),
     lastSeen: text("last_seen").notNull(),
     prints: text("prints", { mode: "json" }).$type<string[]>(), // of its photos (features/homes/server/home-photos.ts)

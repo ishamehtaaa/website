@@ -254,7 +254,7 @@
     line-height: 1;
     text-align: center;
   }
-  /* stamped on the photo once I've been to see it */
+  /* stamped on the photo once one of us has been to see it */
   .hm-been {
     position: absolute;
     right: 6px;
@@ -268,7 +268,7 @@
     line-height: 1.1;
     rotate: 6deg;
   }
-  .hm-marks { position: relative; display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; @media (max-width: 640px) { padding-inline: 9px; } } }
+  .hm-marks { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; @media (max-width: 640px) { padding-inline: 9px; } } }
 
   /* ---- the map ---- */
   .hm-where {

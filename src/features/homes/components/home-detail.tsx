@@ -20,7 +20,9 @@ export function HomeDetail({
   onStep,
   onClose,
   onMap,
+  owner,
   onMark,
+  onShare,
 }: {
   home: HomeView;
   place: string;
@@ -31,7 +33,9 @@ export function HomeDetail({
   onStep: ((by: 1 | -1) => void) | null;
   onClose: () => void;
   onMap: () => void;
-  onMark: ((to: Change) => void) | null;
+  owner: boolean;
+  onMark: (to: Change) => void;
+  onShare: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -124,7 +128,7 @@ export function HomeDetail({
               </div>
               <MoveIn home={h} today={today} />
             </div>
-            {onMark && <Marks home={h} onMark={onMark} />}
+            <Marks home={h} owner={owner} onMark={onMark} />
 
             <div className="hm-links">
               {h.links.map((l, i) => {
@@ -137,6 +141,9 @@ export function HomeDetail({
                   </Out>
                 );
               })}
+              <button type="button" className="btn" onClick={onShare}>
+                share
+              </button>
             </div>
 
             <section>

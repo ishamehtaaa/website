@@ -9,15 +9,13 @@ export function FriendLinkProvider({ link, children }: { link: string | null; ch
   return <LinkContext value={link}>{children}</LinkContext>;
 }
 
-// Hands out the friend link to this page: the share sheet on a phone or
-// tablet, copied anywhere else.
-export function FriendLinkButton({ path }: { path?: string }) {
+// Hands out a link to a path on this site: the share sheet on a phone or
+// tablet, copied anywhere else. Mine is the friend link, so it lets them in.
+// Anyone else's is the plain address.
+export function useShare() {
   const link = useContext(LinkContext);
-  if (!link) return null;
-
-  async function share() {
-    const { origin, pathname } = window.location;
-    const url = `${origin}${link}?next=${encodeURIComponent(path ?? pathname)}`;
+  return async (path: string) => {
+    const url = window.location.origin + (link ? `${link}?next=${encodeURIComponent(path)}` : path);
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
         return await navigator.share({ url });
@@ -25,11 +23,18 @@ export function FriendLinkButton({ path }: { path?: string }) {
         if (err instanceof DOMException && err.name === "AbortError") return; // closed the sheet
       }
     }
-    flash((await copyText(url)) ? "friend link copied" : "couldn't copy the friend link");
-  }
+    const what = link ? "friend link" : "link";
+    flash((await copyText(url)) ? `${what} copied` : `couldn't copy the ${what}`);
+  };
+}
+
+// The friend link to this page, for me to hand out.
+export function FriendLinkButton({ path }: { path?: string }) {
+  const share = useShare();
+  if (!useContext(LinkContext)) return null;
 
   return (
-    <button type="button" className="btn" onClick={share} title="share this page with a friend">
+    <button type="button" className="btn" onClick={() => share(path ?? window.location.pathname)} title="share this page with a friend">
       friend link
     </button>
   );

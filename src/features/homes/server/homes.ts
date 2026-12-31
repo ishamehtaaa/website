@@ -131,10 +131,10 @@ export type HomeView = Compared & {
   photos: string[];
   about: string; // the posting's own words
   mark: "saved" | "hidden" | null;
-  been: boolean; // I went to see it
+  been: boolean; // one of us went to see it
   firstSeen: string;
   isNew: boolean; // first seen in the last day
-  gone: boolean; // no longer listed (only saved ones and ones I've been to stay on the page)
+  gone: boolean; // no longer listed (only saved ones and ones we've been to stay on the page)
   links: { source: Source; url: string; price: number | null }[];
 };
 

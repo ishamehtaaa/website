@@ -8,7 +8,7 @@ import { Homes } from "@/features/homes/components/homes";
 import "@/features/homes/homes.css";
 
 // Homes to rent that fit my settings, the best picks first.
-// Friends can look, minus the ones I hid. Anyone can change the search for
+// Friends can look, minus the ones I hid, and say which ones they've been to. Anyone can change the search for
 // themselves (it stays in the address).
 export const metadata: Metadata = { title: { absolute: "homes" }, robots: { index: false, follow: false } };
 

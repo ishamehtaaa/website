@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 import { attempt, flash } from "@/components/flash";
 import { Chip } from "@/components/chips";
 import { DateInput } from "@/components/date-input";
+import { useShare } from "@/components/friend-link";
 import { LocalDate } from "@/components/local-date";
 import { Tabs } from "@/components/tabs";
 import { TopBar } from "@/components/top-bar";
@@ -31,6 +32,7 @@ const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).re
 
 export function Homes({ state, today, owner, places }: { state: Omit<HomesState, "settings" | "usual"> & { settings: Ask; usual: Ask }; today: string; owner: boolean; places: string[] }) {
   const router = useRouter();
+  const share = useShare();
   const view = readView(useSearchParams());
   const [picked, setPicked] = useState<number[]>([]); // on the map
   const [hot, setHot] = useState<number | null>(null); // the card under the pointer
@@ -105,7 +107,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
 
   const now = { today, picks: s.picks };
   const shown = homesIn(homes, view, now);
-  const open = homes.find(h => h.id === view.home);
+  const open = homes.find(h => view.home !== null && h.ids.includes(view.home)) // any posting of it, so shared links last;
   useEffect(() => {
     if (!open) openedHere.current = false;
   }, [open]);
@@ -155,7 +157,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const ranks = new Map(view.tab === "best" ? homesIn(homes, { ...view, sort: SORTS[0] }, now).map((h, i) => [h.id, i + 1]) : []);
   const at = open ? shown.findIndex(h => h.id === open.id) : -1;
   const card = (h: HomeView) => (
-    <Card key={h.id} home={h} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} onMark={owner ? to => mark(h, to) : null} />
+    <Card key={h.id} home={h} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} />
   );
 
   return (
@@ -288,7 +290,9 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           hasNext={at >= 0 && at < shown.length - 1}
           onClose={closeHome}
           onMap={() => showOnMap(open)}
-          onMark={owner ? to => (to.mark === "hidden" && closeHome(), mark(open, to)) : null}
+          owner={owner}
+          onMark={to => (to.mark === "hidden" && closeHome(), mark(open, to))}
+          onShare={() => share(`/homes${viewQuery({ ...readView(new URLSearchParams()), search: view.search, home: open.id })}`)}
         />
       )}
     </>
@@ -379,6 +383,7 @@ function Card({
   lit,
   onOpen,
   onHover,
+  owner,
   onMark,
 }: {
   home: HomeView;
@@ -387,7 +392,8 @@ function Card({
   lit: boolean;
   onOpen: () => void;
   onHover: (on: boolean) => void;
-  onMark: ((to: Change) => void) | null;
+  owner: boolean;
+  onMark: (to: Change) => void;
 }) {
   return (
     <li className={cx("hm-home", lit && "lit")} onPointerEnter={e => e.pointerType === "mouse" && onHover(true)} onPointerLeave={() => onHover(false)}>
@@ -416,22 +422,33 @@ function Card({
         <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
         <p>{h.hood}</p>
         <Facts home={h} />
-        {onMark ? <Marks home={h} onMark={onMark} /> : h.mark === "saved" && <p className="meta">saved</p>}
+        <Marks home={h} owner={owner} onMark={onMark} />
       </div>
       <MoveIn home={h} today={today} />
     </li>
   );
 }
 
-export function Marks({ home: h, onMark }: { home: HomeView; onMark: (to: Change) => void }) {
+// Friends can say they've been there. Saving and hiding are mine.
+export function Marks({ home: h, owner, onMark }: { home: HomeView; owner: boolean; onMark: (to: Change) => void }) {
+  const been = (
+    <Chip on={h.been} onClick={() => onMark({ been: !h.been })}>
+      been there
+    </Chip>
+  );
+  if (!owner)
+    return (
+      <div className="hm-marks">
+        {been}
+        {h.mark === "saved" && <span className="meta">saved</span>}
+      </div>
+    );
   return (
     <div className="hm-marks">
       <Chip on={h.mark === "saved"} onClick={() => onMark({ mark: h.mark === "saved" ? null : "saved" })}>
         {h.mark === "saved" ? "saved" : "save"}
       </Chip>
-      <Chip on={h.been} onClick={() => onMark({ been: !h.been })}>
-        been there
-      </Chip>
+      {been}
       <Chip on={h.mark === "hidden"} onClick={() => onMark({ mark: h.mark === "hidden" ? null : "hidden" })}>
         {h.mark === "hidden" ? "unhide" : "hide"}
       </Chip>
