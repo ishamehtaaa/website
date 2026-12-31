@@ -40,8 +40,9 @@
     a:first-child:nth-last-child(odd) { grid-column: 1 / -1; img { aspect-ratio: 2; } }
   }
   .post-body {
-    margin-top: var(--space-4);
+    margin-top: var(--space-6);
     font-size: var(--text-lg);
+    text-wrap: pretty;
     line-height: 1.7;
     overflow-wrap: anywhere;
 
@@ -163,8 +164,8 @@
     gap: var(--space-3);
   }
 
-  /* ---- drafts look unfinished: faded, a dashed edge, the note in italics ---- */
-  .post-unpublished { font-style: italic; }
+  /* ---- drafts look unfinished: faded, a dashed edge, a heavier label ---- */
+  .post-unpublished { font-weight: 550; }
   .rows .entry.draft .row {
     border-left: 2px dashed var(--edge);
     padding-left: var(--space-4);

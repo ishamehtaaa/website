@@ -306,3 +306,53 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     pointer-events: none; /* the drop itself lands on the window */
   }
 }
+
+/* The crab crosses the gap above photo and link. The octopus ducks
+   behind one print as soon as someone starts handling it. */
+@media (prefers-reduced-motion: no-preference) {
+  .scrapbook-page {
+    .add-controls {
+      @media (min-width: 641px) { position: relative; }
+      &::after {
+        content: "";
+        position: absolute;
+        bottom: calc(100% - 4px);
+        left: 12%;
+        width: 21px;
+        height: 16px;
+        background: var(--crab) center / contain no-repeat;
+        pointer-events: none;
+        opacity: 0;
+        animation: beach-walk 38s 4s infinite;
+      }
+    }
+
+    .item:nth-child(1 of .image):not(.dragging, .selected, :focus-within)::before {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      left: 28%;
+      width: 15px;
+      height: 19px;
+      background: var(--critter-octopus) center / contain no-repeat;
+      pointer-events: none;
+      clip-path: inset(100% 0 0);
+      animation: photo-peek 29s 2s infinite;
+    }
+    @media (hover: hover) {
+      .item.image:hover::before { visibility: hidden; }
+    }
+  }
+}
+@keyframes beach-walk {
+  0% { opacity: 0; translate: 0 3px; }
+  2%, 5% { opacity: 1; translate: 0 0; }
+  8% { translate: 24px 0; }
+  9% { translate: 22px 0; }
+  13%, 17% { opacity: 1; translate: 62px 0; }
+  19%, 100% { opacity: 0; translate: 70px 3px; }
+}
+@keyframes photo-peek {
+  0%, 18%, 100% { clip-path: inset(100% 0 0); }
+  3%, 15% { clip-path: inset(0); }
+}

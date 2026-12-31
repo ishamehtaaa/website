@@ -25,7 +25,13 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
   const listRef = useRef<HTMLUListElement>(null);
 
   // remember who you are from last time
-  useEffect(() => setName(localStorage.getItem(NAME_KEY) || ""), []);
+  useEffect(() => {
+    try {
+      setName(localStorage.getItem(NAME_KEY) || "");
+    } catch {
+      // Storage is optional, including when the browser blocks it.
+    }
+  }, []);
 
   async function sign(e?: FormEvent) {
     e?.preventDefault();
@@ -34,7 +40,11 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
     setStatus(null);
     try {
       const note = await api<GuestbookNote>("/api/guestbook", { body: { name, message } });
-      localStorage.setItem(NAME_KEY, name.trim());
+      try {
+        localStorage.setItem(NAME_KEY, name.trim());
+      } catch {
+        // The note has already been saved.
+      }
       setNotes(list => [note, ...list]);
       setFresh(note.id);
       setMessage("");

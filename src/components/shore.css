@@ -66,3 +66,90 @@
 @media (prefers-reduced-motion: reduce) {
   .shore * { animation-play-state: paused !important; }
 }
+
+/* Only the boats at sea light up. The same drawings also appear in flights. */
+.shore[data-sky="night"] {
+  .h-cabin { fill: #36566c; stroke: #7893a4; }
+  .h-window { stroke: #ffdc88; }
+  .h-jib { fill: #ffc764; }
+  .h-sail { fill: #c6d8e3; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shore {
+    /* Swap passengers while the rowboat is off screen. */
+    .boat.short::before {
+      content: "";
+      position: absolute;
+      width: 15px;
+      height: 11px;
+      left: 7px;
+      top: 6px;
+      background: center bottom / contain no-repeat;
+      animation: passengers calc(3 * var(--trip)) steps(1) var(--from) infinite,
+                 bob 2.8s ease-in-out infinite alternate;
+    }
+    .shooting-star {
+      position: absolute;
+      left: 34%;
+      top: 5px;
+      width: 64px;
+      height: 2px;
+      background: linear-gradient(to right, transparent, light-dark(#718da8, #fff3cc));
+      rotate: 22deg;
+      animation: shooting-star 151s 37s infinite;
+      opacity: 0;
+    }
+    /* A passing sprinkle. Each drop lands on the same stretch of water. */
+    .shower {
+      position: absolute;
+      left: 26%;
+      bottom: calc(24px + var(--safe-bottom));
+      color: var(--foam);
+      opacity: 0;
+      animation: passing-shower 113s 22s infinite;
+      &::before, &::after {
+        content: "";
+        position: absolute;
+        box-shadow: 22px 8px, 54px -6px, 73px 4px, 114px -10px;
+      }
+      &::before {
+        width: 1px;
+        height: 7px;
+        transform: skewX(-12deg);
+        animation: raindrop .85s linear infinite;
+      }
+      &::after {
+        width: 9px;
+        height: 2px;
+        left: -4px;
+        top: 6px;
+        border-radius: 50%;
+        animation: raindrop-ring .85s infinite;
+      }
+    }
+  }
+}
+@keyframes passengers {
+  0% { background-image: var(--crab); }
+  33.333% { background-image: var(--critter-gull); }
+  66.667% { background-image: none; }
+}
+@keyframes shooting-star {
+  0% { translate: 0 0; opacity: 0; }
+  .12% { opacity: 1; }
+  .6%, 100% { translate: 120px 49px; opacity: 0; }
+}
+@keyframes passing-shower {
+  0%, 6%, 100% { opacity: 0; }
+  1%, 5% { opacity: .75; }
+}
+@keyframes raindrop {
+  0% { translate: 12px -54px; opacity: 0; }
+  18%, 59% { opacity: 1; }
+  60%, 100% { translate: 0 0; opacity: 0; }
+}
+@keyframes raindrop-ring {
+  0%, 59%, 100% { opacity: 0; }
+  62% { opacity: .85; }
+}

@@ -10,8 +10,13 @@ export function VisitCount({ initial }: { initial: number }) {
   const [count, setCount] = useState(initial);
 
   useEffect(() => {
-    if (localStorage.getItem(COUNTED)) return;
-    localStorage.setItem(COUNTED, "1");
+    try {
+      if (localStorage.getItem(COUNTED)) return;
+      localStorage.setItem(COUNTED, "1");
+    } catch {
+      // Without a marker every reload would count as a new visitor.
+      return;
+    }
     api<{ visits: number }>("/api/visits", { method: "POST" })
       .then(d => setCount(d.visits))
       .catch(() => localStorage.removeItem(COUNTED));

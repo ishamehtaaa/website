@@ -1,5 +1,5 @@
 "use client";
-import { useHydrated } from "@/lib/hooks";
+import { useEffect, useState } from "react";
 import type { Haul } from "@/server/flights";
 import { HaulIcon } from "./HaulIcon";
 import { Sun, type SunAt } from "./Sun";
@@ -7,15 +7,25 @@ import { Sun, type SunAt } from "./Sun";
 // The sea along the bottom of the page: boats going by under a sun that keeps
 // the visitor's own hours. Just for looking at, so screen readers skip it.
 export function Shore({ boats }: { boats: Haul[] }) {
-  // the server doesn't know what time it is where you are
-  const hour = useHydrated() ? new Date().getHours() : null;
+  const [sky, setSky] = useState<SunAt | null>(null);
+  useEffect(() => {
+    const update = () => setSky(skyAt(new Date().getHours()));
+    update();
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
   return (
-    <div className="shore" aria-hidden="true">
-      {hour !== null && (
-        <span className={`sky ${skyAt(hour)}`}>
-          <Sun at={skyAt(hour)} />
+    <div className="shore" data-sky={sky} aria-hidden="true">
+      {sky && (
+        <span className={`sky ${sky}`}>
+          <Sun at={sky} />
         </span>
       )}
+      {sky === "night" && <i className="shooting-star" />}
       <i className="sea far" />
       {boats.map(b => (
         <span key={b} className={`boat ${b}`}>
@@ -30,6 +40,7 @@ export function Shore({ boats }: { boats: Haul[] }) {
         <path d="M5 4H12V8H5Z" fill="#fff8e6" stroke="#cbb98f" strokeWidth=".5" />
       </svg>
       <i className="sea near" />
+      <i className="shower" />
     </div>
   );
 }

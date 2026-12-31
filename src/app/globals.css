@@ -46,7 +46,7 @@
   --fg:       light-dark(#1a1d1f, #e4e7e9);  /* primary */
   --strong:   light-dark(#000000, #ffffff);  /* emphasised / hovered */
   --muted:    light-dark(#62696e, #90989d);  /* secondary, labels */
-  --faint:    light-dark(#8b9398, #6d757a);  /* hints */
+  --faint:    light-dark(#697279, #899399);  /* hints */
 
   /* lines */
   --line:     light-dark(#e5eaed, #20252a);  /* hairline dividers */
@@ -163,7 +163,7 @@
 
 body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   font-size: var(--text-touch);
   line-height: 1.45;

@@ -10,29 +10,39 @@
     /* phone: under a full screen on purpose, so the notepad's coloured strip
        peeks above the fold and tells visitors it's there */
     min-height: 44svh;
-    gap: var(--space-2);
-    @media (min-width: 641px) { min-height: 70svh; }
+    gap: var(--space-3);
+    @media (min-width: 900px) and (min-height: 600px) { min-height: 70svh; }
   }
+  .title { font-weight: 550; text-wrap: balance; }
+  .sub { margin: 0; text-wrap: balance; }
   .count { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-2); }
 
   /* phone: the sea runs between the welcome and the notepad, edge to edge.
      desktop: along the bottom of the window. */
-  .shore { @media (max-width: 640px) { position: relative; margin: 0 calc(-1 * var(--space-4)); } }
+  @media (width < 900px), (height < 600px) {
+    .shore {
+      position: relative;
+      margin-inline: calc(-1 * var(--space-4));
+      @media (min-width: 641px) { margin-inline: calc(-1 * var(--space-6)); }
+    }
+    @media (min-width: 641px) { .guestbook { max-width: 440px; margin-inline: auto; } }
+  }
   /* sign the guestbook and a message in a bottle goes over the side */
-  &:has(.fresh) .bottle { animation: toss 16s ease-in-out both; }
+  &:has(.fresh) .shore .bottle { animation: toss 16s ease-in-out both; }
 
   /* ---- guestbook notepad (paper, the same in both themes) ----
      phone: flows under the page. desktop: pinned to the corner, tilted,
      and straightens up while you're using it (tilted text reads blurry). */
   .guestbook {
-    margin: var(--space-4);
+    margin-block: var(--space-4);
+    @media (max-width: 640px) { margin-inline: var(--space-4); }
     background: var(--paper);
     color: var(--paper-ink);
     border-radius: var(--radius-sm);
     box-shadow: 0 6px 20px var(--shadow);
     font-size: var(--text-touch);
-    overflow: hidden;
-    @media (min-width: 641px) {
+    position: relative;
+    @media (min-width: 900px) and (min-height: 600px) {
       position: fixed;
       bottom: calc(var(--space-6) + var(--safe-bottom));
       right: calc(var(--space-6) + var(--safe-right));
@@ -59,8 +69,9 @@
     font-size: var(--text-touch);
     font-weight: 600;
     background: var(--paper-head);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
     color: var(--paper-ink);
-    @media (min-width: 641px) {
+    @media (min-width: 900px) and (min-height: 600px) {
       padding: var(--space-2) var(--space-3);
       font-size: var(--text-sm);
     }
@@ -69,7 +80,7 @@
     font-size: var(--text-sm);
     font-weight: 400;
     color: var(--paper-muted);
-    @media (min-width: 641px) { font-size: var(--text-2xs); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-xs); }
   }
 
   .gb-form {
@@ -77,7 +88,7 @@
     flex-direction: column;
     gap: 10px;
     padding: 14px;
-    @media (min-width: 641px) {
+    @media (min-width: 900px) and (min-height: 600px) {
       gap: 6px;
       padding: 10px var(--space-3);
     }
@@ -95,7 +106,7 @@
     padding: var(--space-2) var(--space-1);
     resize: none;
     transition: border-color 0.15s ease;
-    @media (min-width: 641px) {
+    @media (min-width: 900px) and (min-height: 600px) {
       font-size: inherit;
       padding: var(--space-1) 2px;
     }
@@ -111,7 +122,7 @@
     line-height: 1.4;
     min-height: 56px;
     max-height: 200px;
-    @media (min-width: 641px) { min-height: 44px; max-height: 140px; }
+    @media (min-width: 900px) and (min-height: 600px) { min-height: 44px; max-height: 140px; }
   }
 
   .gb-actions {
@@ -125,7 +136,7 @@
     min-width: 0;
     font-size: var(--text-base);
     color: var(--paper-muted);
-    @media (min-width: 641px) { font-size: var(--text-2xs); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-xs); }
     &[data-tone="error"] { color: var(--paper-danger); }
   }
   .gb-left { color: var(--paper-muted); }
@@ -135,7 +146,7 @@
     padding: 6px 14px 14px;
     /* phone: natural height (a scroll box inside the page is fiddly under a
        thumb). desktop pins the notepad, so it scrolls inside. */
-    @media (min-width: 641px) {
+    @media (min-width: 900px) and (min-height: 600px) {
       padding: var(--space-1) var(--space-3) var(--space-3);
       max-height: min(40svh, 360px);
       overflow-y: auto;
@@ -148,7 +159,7 @@
   .gb-entries li {
     padding: var(--space-2) 0;
     border-top: 1px dashed var(--paper-line);
-    @media (min-width: 641px) { padding: 6px 0; }
+    @media (min-width: 900px) and (min-height: 600px) { padding: 6px 0; }
   }
   .gb-entries li.fresh {
     animation: gb-fresh 1.6s ease-out;
@@ -156,7 +167,6 @@
   }
   .gb-entries .gb-empty {
     color: var(--paper-muted);
-    font-style: italic;
     text-align: center;
     padding: var(--space-3) 0;
   }
@@ -173,13 +183,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--text-md);
-    @media (min-width: 641px) { font-size: var(--text-sm); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-sm); }
   }
   .gb-meta time {
     flex: none;
     color: var(--paper-muted);
     font-size: var(--text-sm);
-    @media (min-width: 641px) { font-size: var(--text-2xs); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-xs); }
   }
   /* owner-only spam removal; a second tap confirms */
   .gb-meta .gb-del {
@@ -194,7 +204,7 @@
     border: none;
     border-radius: var(--radius-sm);
     padding: var(--space-1) 6px;
-    @media (min-width: 641px) { font-size: var(--text-xs); padding: 2px var(--space-1); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-xs); padding: 2px var(--space-1); }
     @media (hover: hover) { &:hover { color: var(--paper-danger); } }
     &:focus-visible { outline: 2px solid var(--paper-focus); outline-offset: 1px; }
   }
@@ -206,7 +216,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: var(--text-md);
-    @media (min-width: 641px) { font-size: var(--text-sm); }
+    @media (min-width: 900px) and (min-height: 600px) { font-size: var(--text-sm); }
   }
 }
 
@@ -214,4 +224,27 @@
 @keyframes gb-fresh {
   from { background: var(--paper-head); }
   to   { background: transparent; }
+}
+
+/* A visitor perches on the page, takes a few steps and leaves. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-page .guestbook::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    right: 18%;
+    width: 32px;
+    height: 20px;
+    background: var(--critter-gull) center / contain no-repeat;
+    pointer-events: none;
+    opacity: 0;
+    animation: perch 54s 6s infinite;
+  }
+}
+@keyframes perch {
+  0% { opacity: 0; translate: 32px -34px; }
+  2%, 9% { opacity: 1; translate: 0 0; }
+  10% { translate: -7px -3px; }
+  11%, 17% { opacity: 1; translate: -14px 0; }
+  19%, 100% { opacity: 0; translate: -65px -36px; }
 }
