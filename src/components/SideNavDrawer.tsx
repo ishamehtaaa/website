@@ -1,4 +1,5 @@
 "use client";
+import { loginPath } from "@/lib/site";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
@@ -78,7 +79,7 @@ function ThemePicker() {
 export function LoginLink({ className }: { className: string }) {
   const here = usePathname() || "/";
   return (
-    <a className={className} href={`/login?next=${encodeURIComponent(here)}`}>
+    <a className={className} href={loginPath(here)}>
       log in
     </a>
   );

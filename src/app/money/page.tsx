@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { moneyState } from "@/server/money";
 import { Money } from "./Money";
 import "./money.css";
@@ -8,7 +8,7 @@ import "./money.css";
 export const metadata: Metadata = { title: { absolute: "money" }, robots: { index: false, follow: false } };
 
 export default async function MoneyPage() {
-  await requireViewer("owner", "/money");
+  await requireApp("money");
   return (
     <div className="money-page shell">
       <Money initial={moneyState()} />

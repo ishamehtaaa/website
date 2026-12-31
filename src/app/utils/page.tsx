@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { utilsBase } from "@/server/hosts";
 import "./utils.css";
 
@@ -13,7 +13,7 @@ const TOOLS = [{ path: "/speed", name: "speed", about: "speed a video up and sav
 
 export default async function UtilsPage() {
   const base = await utilsBase();
-  await requireViewer("friend", base || "/");
+  await requireApp("utils", base || "/");
   return (
     <div className="utils-page shell">
       <TopBar title="utils" />

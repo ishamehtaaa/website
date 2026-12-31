@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { loginPath } from "@/lib/site";
 import { redirect } from "next/navigation";
 import type { BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
@@ -39,7 +40,7 @@ export default async function BookshelfPage({ searchParams }: { searchParams: Pr
   // sharing to the app while logged out: log in, then land back on the same add
   if (draft && !owner) {
     const back = new URLSearchParams({ add: "", ...(draft as Record<string, string>) });
-    redirect(`/login?next=${encodeURIComponent(`/bookshelf?${back}`)}`);
+    redirect(loginPath(`/bookshelf?${back}`));
   }
 
   return (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { plural } from "@/lib/text";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { listRecipes, type RecipeWorkFilter } from "@/server/recipes";
 import { RecipeSearch } from "./RecipeSearch";
 import "./recipes.css";
@@ -22,7 +22,7 @@ const quickFilters = [
 ] as const satisfies readonly { value: "" | RecipeWorkFilter; label: string }[];
 
 export default async function RecipesPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const who = await requireViewer("friend", "/recipes");
+  const who = await requireApp("recipes");
   const owner = who === "owner";
   const filters = await searchParams;
   const query = filterValue(filters.q);
@@ -42,7 +42,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="recipes-page shell">
-      <TopBar title={archived ? "archive" : "recipes"} parent={archived ? { href: "/recipes", label: "recipes" } : undefined}>
+      <TopBar friends={!archived} title={archived ? "archive" : "recipes"} parent={archived ? { href: "/recipes", label: "recipes" } : undefined}>
         {owner && <Link className="btn primary towel" href="/recipes/paste">paste recipe</Link>}
       </TopBar>
       <main>

@@ -13,7 +13,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
 
   return (
     <div className="recipes-page shell">
-      <TopBar title="edit" parent={{ href: `/recipes/${id}`, label: "recipe" }} />
+      <TopBar friends={recipe.archivedAt === null && "parent"} title="edit" parent={{ href: `/recipes/${id}`, label: "recipe" }} />
       <main className="column">
         <RecipeEditor key={recipe.revision} recipe={recipe} ingredientNames={listIngredientNames()} />
       </main>

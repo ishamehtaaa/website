@@ -1,5 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
+import { cache } from "react";
+import { apps, canAccess, loginPath, type App, type Role } from "@/lib/site";
+import { requestHost } from "./hosts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { HttpError, route, YEAR, type Handler } from "./http";
@@ -72,23 +75,29 @@ const friendValid = (token: string | undefined) => friendKey() !== "" && tokenVa
 
 // Who's asking: the owner, a friend (came in through the friend link), or a
 // stranger. Usable in pages and routes.
-export type Viewer = "owner" | "friend" | null;
+export type Viewer = Role | null;
 
-export async function viewer(): Promise<Viewer> {
+// Share verification across layout, menu and page within one render.
+export const viewer = cache(async (): Promise<Viewer> => {
   const jar = await cookies();
   if (sessionValid(jar.get(SESSION_COOKIE)?.value)) return "owner";
   if (friendValid(jar.get(FRIEND_COOKIE)?.value)) return "friend";
   return null;
-}
+});
 
 export const isOwner = async () => (await viewer()) === "owner";
 
 // For pages only I (or I and friends) can see: who's asking, or off to log in
 // and back to `here` afterwards.
-export async function requireViewer(need: "owner" | "friend", here: string): Promise<Exclude<Viewer, null>> {
+export async function requireViewer(need: Role, here: string): Promise<Role> {
   const who = await viewer();
-  if (!who || (need === "owner" && who !== "owner")) redirect(`/login?next=${encodeURIComponent(here)}`);
+  if (!who || !canAccess(who, need)) redirect(loginPath(here));
   return who;
+}
+
+export async function requireApp(key: App, here?: string) {
+  const { need, path, host } = apps[key];
+  return requireViewer(need, here ?? (host && (await requestHost()) === host ? "/" : path));
 }
 
 // A random URL-safe secret, used for board share links.

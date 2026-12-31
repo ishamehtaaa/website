@@ -27,7 +27,7 @@ export default async function FlightSettingsPage() {
         <SettingsEditor initial={loaded} initialPto={loadPto()} today={isoOf(Date.now())} />
       ) : (
         <>
-          <TopBar title="settings" parent={{ href: "/flights", label: "flights" }} />
+          <TopBar friends="parent" title="settings" parent={{ href: "/flights", label: "flights" }} />
           <p className="note">{error}</p>
         </>
       )}

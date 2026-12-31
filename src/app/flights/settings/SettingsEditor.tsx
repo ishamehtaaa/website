@@ -47,7 +47,7 @@ export function SettingsEditor({ initial, initialPto, today }: { initial: Settin
 
   return (
     <>
-      <TopBar title="settings" parent={{ href: "/flights", label: "flights" }} />
+      <TopBar friends="parent" title="settings" parent={{ href: "/flights", label: "flights" }} />
       <Tabs label="settings" options={TABS} value={tab} onPick={setTab} />
 
       {/* every tab stays mounted, so switching keeps what you've typed */}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TopBar } from "@/components/TopBar";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { utilsBase } from "@/server/hosts";
 import { SpeedTool } from "./SpeedTool";
 import "../utils.css";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: { absolute: "speed" }, robots: { inde
 
 export default async function SpeedPage() {
   const base = await utilsBase();
-  await requireViewer("friend", `${base}/speed`);
+  await requireApp("utils", `${base}/speed`);
   return (
     <div className="utils-page shell">
       <TopBar title="speed" parent={{ href: base || "/", label: "utils" }} />

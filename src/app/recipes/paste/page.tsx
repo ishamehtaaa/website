@@ -14,7 +14,7 @@ export default async function PasteRecipePage() {
   await requireViewer("owner", "/recipes/paste");
   return (
     <div className="recipes-page shell">
-      <TopBar title="paste recipe" parent={{ href: "/recipes", label: "recipes" }} />
+      <TopBar friends="parent" title="paste recipe" parent={{ href: "/recipes", label: "recipes" }} />
       <main className="column">
         <PasteRecipe ingredientNames={listIngredientNames()} />
       </main>

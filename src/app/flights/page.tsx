@@ -4,7 +4,7 @@ import { Out } from "@/components/Out";
 import { Status } from "@/components/Sun";
 import { TopBar } from "@/components/TopBar";
 import { cx, plural } from "@/lib/text";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
 import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, mdRange, ms, wd, wmd } from "./days";
@@ -27,7 +27,7 @@ const OTHER_SHOWN = 5; // other fares listed before "N more"
 const NOW: Partial<Record<Level, string>> = { soon: LEVEL_LABEL.soon, book: "good price" };
 
 export default async function FlightsPage() {
-  const who = await requireViewer("friend", "/flights");
+  const who = await requireApp("deals");
   const loaded = await loadFlights();
   const mine = who === "owner";
   const settingsLink = mine && (

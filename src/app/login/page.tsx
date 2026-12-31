@@ -13,7 +13,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const owner = await isOwner();
   return (
     <div className="login-page shell">
-      <TopBar title={owner ? "you're logged in" : "log in"} />
+      <TopBar friends={false} title={owner ? "you're logged in" : "log in"} />
       <main>
         {owner ? (
           <div className="form-actions">

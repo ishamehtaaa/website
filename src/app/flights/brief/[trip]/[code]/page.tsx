@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Out } from "@/components/Out";
 import { TopBar } from "@/components/TopBar";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type Events, type Guide, type GuideItem, type Itinerary, type Source } from "@/server/briefs";
 import { loadFlights } from "@/server/flights";
 import { fmt, md, mdRange, wd } from "../../../days";
@@ -21,7 +21,7 @@ const CATEGORY_LABEL: Record<Category, string> = { food: "food & drink", outdoor
 
 export default async function BriefPage({ params }: { params: Promise<{ trip: string; code: string }> }) {
   const { trip: tripId, code } = await params;
-  const who = await requireViewer("friend", `/flights/brief/${tripId}/${code}`);
+  const who = await requireApp("deals", `/flights/brief/${tripId}/${code}`);
   const loaded = await loadFlights();
   if ("error" in loaded) {
     return (

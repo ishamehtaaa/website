@@ -8,7 +8,7 @@ export default async function IngredientsPage() {
   await requireViewer("owner", "/recipes/ingredients");
   return (
     <div className="recipes-page shell">
-      <TopBar title="ingredients" parent={{ href: "/recipes", label: "recipes" }} />
+      <TopBar friends="parent" title="ingredients" parent={{ href: "/recipes", label: "recipes" }} />
       <main className="column">
         <IngredientManager names={listIngredientNames()} />
       </main>

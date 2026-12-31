@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { PLACES } from "@/homes/places";
 import type { HomeSettings } from "@/homes/types";
 import { readSearch } from "@/homes/view";
@@ -20,7 +20,7 @@ function askOf({ bestBy, picks, minBeds, minBaths, minRent, maxRent, radiusKm, m
 }
 
 export default async function HomesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const owner = (await requireViewer("friend", "/homes")) === "owner";
+  const owner = (await requireApp("homes")) === "owner";
   const params = await searchParams;
   const search = readSearch({ get: key => [params[key]].flat()[0] ?? null });
   const { homes, settings, usual, ...rest } = homesState(search);

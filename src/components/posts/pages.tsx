@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,6 +24,11 @@ type SlugProps = { params: Promise<{ slug: string }> };
 const pageClass = (kind: PostKind, draft = false) =>
   cx("posts-page shell", kind === "project" && "quiet", draft && "draft");
 
+function PostExcerpt({ body }: { body: string }) {
+  const text = excerpt(body);
+  return text && <p className="r-excerpt">{text}</p>;
+}
+
 export async function PostList({ kind }: { kind: PostKind }) {
   const owner = await isOwner();
   const posts = listPosts(kind, owner);
@@ -46,7 +52,7 @@ export async function PostList({ kind }: { kind: PostKind }) {
                   <div className="post-words">
                     <h2 className="r-title">{post.title}</h2>
                     <PostMeta post={post} className="r-meta" />
-                    {excerpt(post.body) && <p className="r-excerpt">{excerpt(post.body)}</p>}
+                    <PostExcerpt body={post.body} />
                   </div>
                   {post.pictures.length > 0 && <img className="post-thumb" src={pictureUrl(post.pictures[0])} alt="" loading="lazy" />}
                 </Link>
@@ -67,16 +73,17 @@ export async function PostList({ kind }: { kind: PostKind }) {
 }
 
 // a draft is a 404 to everyone but me
-async function visiblePost(kind: PostKind, params: SlugProps["params"]) {
-  const post = getPost(kind, (await params).slug);
+// Metadata and page content share one lookup per render.
+const visiblePost = cache(async (kind: PostKind, slug: string) => {
+  const post = getPost(kind, slug);
   if (!post || (post.publishedAt === null && !(await isOwner()))) return null;
   return post;
-}
+});
 
 export const postMetadata =
   (kind: PostKind) =>
   async ({ params }: SlugProps): Promise<Metadata> => {
-    const post = await visiblePost(kind, params);
+    const post = await visiblePost(kind, (await params).slug);
     if (!post) return { title: "not found" };
     return {
       title: post.title,
@@ -87,7 +94,7 @@ export const postMetadata =
 
 export const PostPage = (kind: PostKind) =>
   async function PostPage({ params }: SlugProps) {
-    const post = await visiblePost(kind, params);
+    const post = await visiblePost(kind, (await params).slug);
     if (!post) notFound();
     const owner = await isOwner();
     const { path, plural } = POST_PLACES[kind];
@@ -126,7 +133,7 @@ export const NewPostPage = (kind: PostKind) =>
     await requireViewer("owner", `${path}/new`);
     return (
       <div className={pageClass(kind)}>
-        <TopBar title="new" parent={{ href: path, label: plural }} />
+        <TopBar friends="parent" title="new" parent={{ href: path, label: plural }} />
         <main>
           <PostEditor kind={kind} />
         </main>
@@ -144,7 +151,7 @@ export const EditPostPage = (kind: PostKind) =>
 
     return (
       <div className={pageClass(kind)}>
-        <TopBar title="edit" parent={{ href: `${path}/${post.slug}`, label: kind }} />
+        <TopBar friends={post.publishedAt !== null && "parent"} title="edit" parent={{ href: `${path}/${post.slug}`, label: kind }} />
         <main>
           <PostEditor key={post.updatedAt} kind={kind} post={post} />
         </main>

@@ -9,19 +9,15 @@ export function FriendLinkProvider({ link, children }: { link: string | null; ch
   return <LinkContext value={link}>{children}</LinkContext>;
 }
 
-// Friends can't open the pages for changing things, so from one of those the
-// link goes to the page it belongs to.
-const forFriends = (path: string) => (path === "/login" ? "/" : path.replace(/\/(settings|edit|new|paste|ingredients)$/, "") || "/");
-
 // Hands out the friend link to this page: the share sheet on a phone or
 // tablet, copied anywhere else.
-export function FriendLinkButton() {
+export function FriendLinkButton({ path }: { path?: string }) {
   const link = useContext(LinkContext);
   if (!link) return null;
 
   async function share() {
     const { origin, pathname } = window.location;
-    const url = `${origin}${link}?next=${encodeURIComponent(forFriends(pathname))}`;
+    const url = `${origin}${link}?next=${encodeURIComponent(path ?? pathname)}`;
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       try {
         return await navigator.share({ url });

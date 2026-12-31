@@ -13,7 +13,8 @@ export function TopBar({
 }: {
   title?: string;
   parent?: { href: string; label: string };
-  friends?: boolean;
+  // Editors can share the readable parent instead of their own URL.
+  friends?: boolean | "parent";
   children?: ReactNode;
 }) {
   return (
@@ -34,7 +35,7 @@ export function TopBar({
       )}
       <div className="topbar-end">
         {children}
-        {friends && <FriendLinkButton />}
+        {friends && <FriendLinkButton path={friends === "parent" ? parent?.href : undefined} />}
       </div>
     </header>
   );

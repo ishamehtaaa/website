@@ -11,7 +11,7 @@ export default async function HomeSettingsPage() {
   await requireViewer("owner", "/homes/settings");
   return (
     <div className="homes-page shell">
-      <TopBar title="settings" parent={{ href: "/homes", label: "homes" }} />
+      <TopBar friends="parent" title="settings" parent={{ href: "/homes", label: "homes" }} />
       <main className="column">
         <HomeSettingsForm initial={loadHomeSettings()} />
       </main>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
 import { recipeSourceUrl, recipeTimeFields } from "@/lib/recipe-draft";
-import { requireViewer } from "@/server/auth";
+import { requireApp } from "@/server/auth";
 import { getRecipe } from "@/server/recipes";
 import { ArchiveRecipe } from "./ArchiveRecipe";
 import { RecipeBody } from "./RecipeBody";
@@ -11,7 +11,7 @@ import "../recipes.css";
 
 export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const who = await requireViewer("friend", `/recipes/${encodeURIComponent(id)}`);
+  const who = await requireApp("recipes", `/recipes/${encodeURIComponent(id)}`);
   const owner = who === "owner";
   const recipe = getRecipe(id);
   if (!recipe || (recipe.archivedAt !== null && !owner)) notFound();

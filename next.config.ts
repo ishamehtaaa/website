@@ -1,3 +1,4 @@
+import { apps } from "./src/lib/site.ts";
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
@@ -22,18 +23,15 @@ const config: NextConfig = {
     ];
   },
 
-  // deals.ishamehta.ca is the flights page's own address: its root shows
-  // /flights (the page still needs a login or the friend link). utils.ishamehta.ca
-  // serves /utils and its tools at its root: / and /speed. wiki.ishamehta.ca's
-  // root is /wiki (owner only).
+  // Each app with its own host also lives at that host's root.
   async rewrites() {
-    const utils = [{ type: "host" as const, value: "utils.ishamehta.ca" }];
+    const onHost = (value: string) => [{ type: "host" as const, value }];
     return {
       beforeFiles: [
-        { source: "/", has: [{ type: "host", value: "deals.ishamehta.ca" }], destination: "/flights" },
-        { source: "/", has: [{ type: "host", value: "wiki.ishamehta.ca" }], destination: "/wiki" },
-        { source: "/", has: utils, destination: "/utils" },
-        { source: "/:tool(speed)", has: utils, destination: "/utils/:tool" },
+        ...Object.values(apps).flatMap(({ host, path }) =>
+          host ? [{ source: "/", has: onHost(host), destination: path }] : [],
+        ),
+        { source: "/:tool(speed)", has: onHost(apps.utils.host), destination: `${apps.utils.path}/:tool` },
       ],
     };
   },
