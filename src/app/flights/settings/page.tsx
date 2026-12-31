@@ -3,7 +3,7 @@ import { TopBar } from "@/components/TopBar";
 import { requireViewer } from "@/server/auth";
 import { loadPto } from "@/server/pto";
 import { loadSettings, type SettingsPayload } from "@/server/flights";
-import { isoOf } from "../days";
+import { isoOf } from "@/lib/dates";
 import { SettingsEditor } from "./SettingsEditor";
 import "../flights.css";
 import "./settings.css";

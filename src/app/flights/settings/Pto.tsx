@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Field } from "@/components/Modal";
 import type { TravelWindow } from "@/server/flights";
 import { DateInput } from "@/components/DateInput";
-import { addDays, daysBetween, mdRange, wmd } from "../days";
+import { addDays, daysBetween } from "@/lib/dates";
+import { mdRange, wmd } from "../days";
 import { holidaysIn, isWeekend, ptoIn, ptoLeft, withHolidays, yearIn, yearOf, type Holiday, type PtoYear } from "../timeoff";
 import { Num, SectionSave, useSection } from "./section";
 

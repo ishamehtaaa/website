@@ -1,4 +1,4 @@
-import { addDays, isoOf, ms } from "./days";
+import { DAY, addDays, isoOf, dayMs } from "@/lib/dates";
 
 // What each weekday of a trip costs: a pto day, a wfh day (working from
 // there), or nothing ("off": a holiday, or a day I don't work anyway).
@@ -36,7 +36,7 @@ function bcHolidays(year: number): Holiday[] {
     [`${year}-01-01`, "New Year's Day"],
     [nthMonday(year, 1, 3), "Family Day"],
     [addDays(easter(year), -2), "Good Friday"],
-    [isoOf(may24 - ((new Date(may24).getUTCDay() + 6) % 7) * 86_400_000), "Victoria Day"],
+    [isoOf(may24 - ((new Date(may24).getUTCDay() + 6) % 7) * DAY), "Victoria Day"],
     [`${year}-07-01`, "Canada Day"],
     [nthMonday(year, 7, 1), "B.C. Day"],
     [nthMonday(year, 8, 1), "Labour Day"],
@@ -62,7 +62,7 @@ export const holidaysIn = (years: PtoYear[], year: number) => yearIn(years, year
 export const holidayOn = (years: PtoYear[], iso: string) =>
   holidaysIn(years, yearOf(iso)).find(h => h.date === iso)?.name ?? null;
 
-export const isWeekend = (iso: string) => [0, 6].includes(new Date(ms(iso)).getUTCDay());
+export const isWeekend = (iso: string) => [0, 6].includes(new Date(dayMs(iso)).getUTCDay());
 
 const useOf = (m: Marks, iso: string): DayUse => (m.pto.includes(iso) ? "pto" : m.wfh.includes(iso) ? "wfh" : "off");
 

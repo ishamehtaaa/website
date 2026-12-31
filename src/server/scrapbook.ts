@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { ScrapItem } from "@/db/schema";
 import { MAX_SCALE, MIN_SCALE, type Item, type ItemType, type TrashedItem } from "@/lib/types";
@@ -8,8 +8,16 @@ import { HttpError, notFound, numberIn, optionalText, requiredText } from "./htt
 import { cropKey, readCrop, renderCrop } from "./photo-crop";
 import { imageDataUrl } from "./images";
 
-// Photos are stored as data URLs but sent to the page as their own cacheable URL.
-function toItem({ boardId, createdAt, deletedAt, original, ...item }: ScrapItem): Item {
+// Keep image data in SQLite until a photo is actually requested or cropped.
+// Use the same projection for lists, trash and mutation results.
+const { original: _original, content, ...columns } = getTableColumns(t.scrapbook);
+const listed = {
+  ...columns,
+  content: sql<string>`case when ${columns.type} = 'image' then '' else ${content} end`,
+};
+type Listed = Omit<ScrapItem, "original">;
+
+function toItem({ boardId, createdAt, deletedAt, ...item }: Listed): Item {
   if (item.type !== "image") return item;
   const version = item.crop ? `?crop=${cropKey(item.crop)}` : "";
   return { ...item, content: `/api/items/${item.id}/image${version}` };
@@ -17,7 +25,7 @@ function toItem({ boardId, createdAt, deletedAt, original, ...item }: ScrapItem)
 
 export function listItems(boardId: number): Item[] {
   return getDb()
-    .select()
+    .select(listed)
     .from(t.scrapbook)
     .where(and(eq(t.scrapbook.boardId, boardId), isNull(t.scrapbook.deletedAt)))
     .orderBy(asc(t.scrapbook.z), asc(t.scrapbook.id))
@@ -26,12 +34,18 @@ export function listItems(boardId: number): Item[] {
 }
 
 // An item on a board, or with `trashed`, one that may be in the trash.
-export function findItem(id: number, { trashed = false } = {}): ScrapItem | undefined {
+export function findItem(id: number, { trashed = false } = {}): Listed | undefined {
   return getDb()
-    .select()
+    .select(listed)
     .from(t.scrapbook)
     .where(and(eq(t.scrapbook.id, id), trashed ? undefined : isNull(t.scrapbook.deletedAt)))
     .get();
+}
+
+export function photoData(id: number, original: boolean) {
+  const image = original ? sql<string>`coalesce(${t.scrapbook.original}, ${content})` : content;
+  return getDb().select({ image }).from(t.scrapbook)
+    .where(and(eq(t.scrapbook.id, id), eq(t.scrapbook.type, "image"))).get()?.image ?? null;
 }
 
 // How much visitors can fill the scrapbook up to: every board and the trash
@@ -57,13 +71,9 @@ const has = (body: Record<string, unknown>, k: string) => body[k] != null;
 // `capped`: only if there's room (see checkRoom).
 export function createItem(boardId: number, body: Record<string, unknown>, { capped }: { capped: boolean }): Item {
   const type: ItemType = body.type === "image" || body.type === "link" ? body.type : "note";
-  let content: string;
-  if (type === "image") {
-    content = imageDataUrl(body.content, "photos must be png, jpeg, gif, webp or avif");
-  } else {
-    content = requiredText(body.content, 2000, "content");
-    if (type === "link" && !isHttpUrl(content)) throw new HttpError(400, "links must start with http:// or https://");
-  }
+  const content = type === "image"
+    ? imageDataUrl(body.content, "photos must be png, jpeg, gif, webp or avif")
+    : itemText(type, body.content);
   if (capped) checkRoom(content);
 
   const db = getDb();
@@ -80,49 +90,24 @@ export function createItem(boardId: number, body: Record<string, unknown>, { cap
       type,
       content,
       caption: optionalText(body.caption, 200),
-      x: has(body, "x") ? coord(body.x) : 40,
-      y: has(body, "y") ? coord(body.y) : 40,
-      rotation: has(body, "rotation") ? rotation(body.rotation) : 0,
-      scale: has(body, "scale") ? scale(body.scale) : 1,
+      ...placement(body),
       z: top,
-      mx: has(body, "mx") ? coord(body.mx) : null,
-      my: has(body, "my") ? coord(body.my) : null,
-      mscale: has(body, "mscale") ? scale(body.mscale) : null,
     })
-    .returning()
+    .returning(listed)
     .get();
   return toItem(row);
 }
 
-// What it says: a note's words, a link's address, a photo's or link's caption.
-export async function editItem(item: ScrapItem, body: Record<string, unknown>) {
-  const changes: Partial<ScrapItem> = {};
-  if (body.content !== undefined) {
-    if (item.type === "image") throw new HttpError(400, "a photo can't be swapped");
-    changes.content = requiredText(body.content, 2000, "content");
-    if (item.type === "link" && !isHttpUrl(changes.content)) throw new HttpError(400, "links must start with http:// or https://");
-  }
-  if (body.caption !== undefined) changes.caption = optionalText(body.caption, 200);
-  if (body.crop !== undefined) {
-    if (item.type !== "image") throw new HttpError(400, "only photos can be cropped");
-    const crop = readCrop(body.crop);
-    if (cropKey(crop) !== cropKey(item.crop)) {
-      const original = item.original ?? item.content;
-      changes.crop = crop;
-      changes.original = crop ? original : null;
-      changes.content = crop ? await renderCrop(original, crop) : original;
-    }
-  }
-  if (!Object.keys(changes).length) return toItem(item);
-  const saved = getDb().update(t.scrapbook).set(changes)
-    .where(and(eq(t.scrapbook.id, item.id), isNull(t.scrapbook.deletedAt))).returning().get();
-  if (!saved) throw notFound();
-  return toItem(saved);
+function itemText(type: ItemType, value: unknown) {
+  if (type === "image") throw new HttpError(400, "a photo can't be swapped");
+  const text = requiredText(value, 2000, "content");
+  if (type === "link" && !isHttpUrl(text)) throw new HttpError(400, "links must start with http:// or https://");
+  return text;
 }
 
 // Move/resize/restack. Desktop sends x/y/scale, phones send mx/my/mscale, so
 // each layout leaves the other alone.
-export function updateItem(id: number, body: Record<string, unknown>) {
+function placement(body: Record<string, unknown>) {
   const changes: Partial<ScrapItem> = {};
   if (has(body, "x")) changes.x = coord(body.x);
   if (has(body, "y")) changes.y = coord(body.y);
@@ -131,10 +116,39 @@ export function updateItem(id: number, body: Record<string, unknown>) {
   if (has(body, "my")) changes.my = coord(body.my);
   if (has(body, "mscale")) changes.mscale = scale(body.mscale);
   if (has(body, "rotation")) changes.rotation = rotation(body.rotation);
+  return changes;
+}
+
+// Validate the entire patch before writing any part of it. Visitors can
+// rearrange a public board, but only its owner can change the contents.
+export async function updateItem(item: Listed, body: Record<string, unknown>, owner: boolean) {
+  const changes = placement(body);
   if (has(body, "z")) changes.z = Math.round(numberIn(body.z, 0, 1_000_000, "z"));
-  if (Object.keys(changes).length) {
-    getDb().update(t.scrapbook).set(changes).where(eq(t.scrapbook.id, id)).run();
+  const editing = body.content !== undefined || body.caption !== undefined || body.crop !== undefined;
+  if (editing && !owner) throw new HttpError(401, "log in first");
+  if (body.content !== undefined) changes.content = itemText(item.type, body.content);
+  if (body.caption !== undefined) changes.caption = optionalText(body.caption, 200);
+  if (body.crop !== undefined) {
+    if (item.type !== "image") throw new HttpError(400, "only photos can be cropped");
+    const crop = readCrop(body.crop);
+    if (cropKey(crop) !== cropKey(item.crop)) {
+      const original = photoData(item.id, true);
+      if (!original) throw notFound();
+      changes.crop = crop;
+      changes.original = crop ? original : null;
+      changes.content = crop ? await renderCrop(original, crop) : original;
+    }
   }
+  if (!Object.keys(changes).length) return editing ? toItem(item) : null;
+  const query = getDb().update(t.scrapbook).set(changes)
+    .where(and(eq(t.scrapbook.id, item.id), isNull(t.scrapbook.deletedAt)));
+  if (!editing) {
+    query.run();
+    return null;
+  }
+  const saved = query.returning(listed).get();
+  if (!saved) throw notFound();
+  return toItem(saved);
 }
 
 // ---- the trash: what's been removed, kept until I put it back or empty it ----
@@ -147,7 +161,7 @@ const inTrash = (boardId: number) => and(eq(t.scrapbook.boardId, boardId), isNot
 
 export function listTrash(boardId: number): TrashedItem[] {
   return getDb()
-    .select()
+    .select(listed)
     .from(t.scrapbook)
     .where(inTrash(boardId))
     .orderBy(desc(t.scrapbook.deletedAt), desc(t.scrapbook.id))
@@ -161,7 +175,7 @@ export function putBack(boardId: number, id?: number): Item[] {
     .update(t.scrapbook)
     .set({ deletedAt: null })
     .where(and(inTrash(boardId), id === undefined ? undefined : eq(t.scrapbook.id, id)))
-    .returning()
+    .returning(listed)
     .all();
   if (id !== undefined && !rows.length) throw notFound();
   return rows.map(toItem);
@@ -169,11 +183,4 @@ export function putBack(boardId: number, id?: number): Item[] {
 
 export function emptyTrash(boardId: number) {
   getDb().delete(t.scrapbook).where(inTrash(boardId)).run();
-}
-
-export function deleteBoardAndItems(boardId: number) {
-  getDb().transaction(tx => {
-    tx.delete(t.scrapbook).where(eq(t.scrapbook.boardId, boardId)).run();
-    tx.delete(t.boards).where(and(eq(t.boards.id, boardId), eq(t.boards.isDefault, false))).run();
-  });
 }

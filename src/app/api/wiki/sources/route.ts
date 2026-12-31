@@ -9,7 +9,5 @@ import { askedFor, sourcesStream } from "@/server/wikicheck";
 export const POST = ownerRoute(async req => {
   const body = await readJson(req, 5_000_000);
   const skip = new Set(Array.isArray(body.skip) ? body.skip.map(String) : []);
-  return new Response(sourcesStream(await askedFor(body, req.signal), skip, req.signal), {
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
-  });
+  return sourcesStream(await askedFor(body, req.signal), skip, req.signal);
 });

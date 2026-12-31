@@ -1,5 +1,6 @@
 import "server-only";
 import type { Holiday, PtoYear } from "@/app/flights/timeoff";
+import { dayMs, isoOf } from "@/lib/dates";
 import { getDb, t } from "@/db";
 import { HttpError, numberIn, requiredText } from "./http";
 
@@ -14,8 +15,8 @@ function holidayList(input: unknown, year: number): Holiday[] | null {
   const byDay = new Map<string, Holiday>();
   for (const h of input as (Partial<Holiday> | null)[]) {
     const date = String(h?.date);
-    const at = Date.parse(`${date}T00:00:00Z`);
-    if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== date || !date.startsWith(`${year}-`)) {
+    const at = dayMs(date);
+    if (Number.isNaN(at) || isoOf(at) !== date || !date.startsWith(`${year}-`)) {
       throw new HttpError(400, `a holiday needs a day in ${year}`);
     }
     byDay.set(date, { date, name: requiredText(h?.name, 60, "the holiday's name") });

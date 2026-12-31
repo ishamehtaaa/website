@@ -11,6 +11,7 @@ import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SO
 import { dayText } from "@/lib/dates";
 import { api } from "@/lib/api";
 import { cx, plural } from "@/lib/text";
+import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/server/homes";
 import { Facts, MoveIn, RentGap } from "./Facts";
 import { HomeDetail } from "./HomeDetail";
@@ -44,7 +45,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   // coming back to the plain address picks up the last search, tab and sort
   useEffect(() => {
     if (window.location.search) return;
-    const last = readView(new URLSearchParams(localStorage.getItem(LAST) ?? ""));
+    const last = readView(new URLSearchParams(stored(LAST) ?? ""));
     const query = viewQuery({ ...readView(new URLSearchParams()), search: last.search, tab: last.tab, sort: last.sort });
     if (query) router.replace(query, { scroll: false });
   }, [router]);
@@ -55,7 +56,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   function go(part: Partial<View>, how: "push" | "replace" = "replace") {
     const next = { ...readView(new URLSearchParams(window.location.search)), ...part };
     if (part.map && !view.map) listY.current = window.scrollY;
-    if (part.tab || part.sort) localStorage.setItem(LAST, viewQuery(next));
+    if (part.tab || part.sort) store(LAST, viewQuery(next));
     window.history[how === "push" ? "pushState" : "replaceState"](null, "", viewQuery(next) || window.location.pathname);
   }
   // the search is the server's to answer. What's the same as usual stays out of the address
@@ -65,7 +66,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     startOver({ ...now, search });
   }
   function startOver(next: View) {
-    localStorage.setItem(LAST, viewQuery({ ...next, ...NO_FILTERS, map: false }));
+    store(LAST, viewQuery({ ...next, ...NO_FILTERS, map: false }));
     setPicked([]);
     load(() => router.push(viewQuery(next) || window.location.pathname, { scroll: false }));
   }

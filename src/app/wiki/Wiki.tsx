@@ -7,6 +7,7 @@ import { Tabs } from "@/components/Tabs";
 import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter } from "@/lib/hooks";
 import { cx, plural } from "@/lib/text";
+import { storedJson, storeJson } from "@/lib/storage";
 import type { Reading, RewriteEvent, Score, Shown } from "@/server/wiki";
 import type { Cut } from "@/wiki/markup";
 import { events } from "./events";
@@ -26,20 +27,6 @@ const SAVED = "wiki";
 type Rewrite = { text: string; reading: Reading; cut: Cut };
 type Saved = { source: string; before: Reading; rewrite?: Rewrite };
 
-function recall(): Saved | null {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED) ?? "null");
-  } catch {
-    return null;
-  }
-}
-function remember(saved: Saved) {
-  try {
-    localStorage.setItem(SAVED, JSON.stringify(saved));
-  } catch {
-    // full or blocked: it just won't be here after a refresh
-  }
-}
 
 const outOf100 = (s: Score) => Math.round(s.pAI * 100);
 
@@ -138,7 +125,7 @@ export function Wiki() {
   }
 
   useEffect(() => {
-    const saved = recall();
+    const saved = storedJson<Saved>(SAVED);
     if (saved) {
       setInput(saved.source);
       setSource(saved.source);
@@ -162,7 +149,7 @@ export function Wiki() {
       const reading = await api<Reading>("/api/wiki/check", { body: { text } });
       if (signal.aborted) return;
       setBefore(reading);
-      remember({ source: text, before: reading });
+      storeJson(SAVED, { source: text, before: reading });
     } catch (err) {
       if (!signal.aborted) setError(errorMessage(err, "couldn’t read that"));
     }
@@ -186,7 +173,7 @@ export function Wiki() {
           if (event.type === "done") result = { text: event.final, reading: event.reading, cut: event.cut };
           else if (result) result = { ...result, reading: event.reading };
           setRewrite(result);
-          if (result) remember({ source, before, rewrite: result });
+          if (result) storeJson(SAVED, { source, before, rewrite: result });
         }
       }
       if (signal.aborted) return;

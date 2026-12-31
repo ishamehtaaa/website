@@ -6,6 +6,7 @@ import { submitOnModEnter } from "@/lib/hooks";
 import { useUnsaved } from "@/lib/unsaved";
 import { BOOK_CATEGORIES, BOOK_MEDIA, type Book, type BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
+import { storedJson, storeJson, store } from "@/lib/storage";
 import type { BookMatch, LinkPreview } from "@/server/link-preview";
 
 // The add/edit form. The essentials sit up top (few taps on a phone); the rest
@@ -49,24 +50,11 @@ function toValues(b: Initial): Values {
 // apps to copy something.
 const DRAFT_KEY = "bookshelf:draft";
 
-export function loadDraft(): BookDraft | null {
-  try {
-    return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-  } catch {
-    return null;
-  }
-}
-
-export function clearDraft() {
-  try {
-    localStorage.removeItem(DRAFT_KEY);
-  } catch {}
-}
+export const loadDraft = () => storedJson<BookDraft>(DRAFT_KEY);
+export const clearDraft = () => store(DRAFT_KEY, null);
 
 function saveDraft(v: Values) {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...v, readingTime: Number(v.readingTime) || null }));
-  } catch {}
+  storeJson(DRAFT_KEY, { ...v, readingTime: Number(v.readingTime) || null });
 }
 
 export function BookForm({

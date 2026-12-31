@@ -1,17 +1,10 @@
-import { dayText } from "@/lib/dates";
+import { dayMs, dayText } from "@/lib/dates";
 import type { SunAt } from "@/components/Sun";
 import type { Level } from "@/server/flights";
 
-// Shared by the flights page and its settings. Everything is a calendar day
-// ("2026-03-14"), kept in UTC so nothing shifts with the viewer's time zone.
-export const DAY = 86_400_000;
-export const ms = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-export const isoOf = (t: number) => new Date(t).toISOString().slice(0, 10);
-export const addDays = (iso: string, n: number) => isoOf(ms(iso) + n * DAY);
-export const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
 // anything that isn't a day (a plan Claude dated "Mar 5") shows as it is
 export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
-  Number.isNaN(ms(iso)) ? iso : new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(ms(iso));
+  Number.isNaN(dayMs(iso)) ? iso : new Intl.DateTimeFormat("en", { timeZone: "UTC", ...o }).format(dayMs(iso));
 export const md = dayText; // Mar 14, 2026
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); // Sat, Mar 14, 2026

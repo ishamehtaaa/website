@@ -25,7 +25,7 @@ export const boards = sqliteTable("boards", {
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
   visibility: text("visibility", { enum: VISIBILITIES }).notNull().default("public"),
-  // the original scrapbook: always public, can't be deleted
+  // the current main board: always public, can't be deleted
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
   // secret for a non-public board's view-only share link; null = not shared
   shareToken: text("share_token").unique(),

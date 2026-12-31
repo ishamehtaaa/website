@@ -4,7 +4,7 @@ import { getDb, t } from "@/db";
 import { fits, groupSame, hasMusts, comparer, type Compared } from "@/homes/match";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/homes/read";
-import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type BestBy, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
+import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
 import { covers, FARTHEST, VANCOUVER, withSearch } from "@/homes/search";
 import { readSearch, searchQuery, type Search } from "@/homes/view";
 import { freeFrom, shortTerm } from "@/homes/words";

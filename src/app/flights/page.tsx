@@ -7,7 +7,8 @@ import { cx, plural } from "@/lib/text";
 import { requireApp } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/server/flights";
-import { DAY, isoOf, LEVEL_AT, LEVEL_LABEL, md, mdRange, ms, wd, wmd } from "./days";
+import { DAY, isoOf, dayMs } from "@/lib/dates";
+import { LEVEL_AT, LEVEL_LABEL, md, mdRange, wd, wmd } from "./days";
 import { DayPrices, type DayPoint } from "./DayPrices";
 import { EditTrip, NewTrip } from "./TripEdit";
 import { HideFare } from "./HideFare";
@@ -131,15 +132,15 @@ type DayMark = { trip: Trip; start: boolean; end: boolean; pto: boolean; wfh: bo
 function Calendar({ data }: { data: FlightsData }) {
   const { meta, windows, other } = data;
   const today = meta.today;
-  const first = new Date(ms(today));
+  const first = new Date(dayMs(today));
   first.setUTCDate(1);
   // through the last priced day or the last trip, whichever is later
-  const last = new Date(ms([meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!));
+  const last = new Date(dayMs([meta.priced_until, ...windows.map(w => w.return)].sort().at(-1)!));
   const count = (last.getUTCFullYear() - first.getUTCFullYear()) * 12 + last.getUTCMonth() - first.getUTCMonth() + 1;
 
   const marks = new Map<string, DayMark>();
   for (const w of windows) {
-    for (let t = ms(w.depart); t <= ms(w.return); t += DAY) {
+    for (let t = dayMs(w.depart); t <= dayMs(w.return); t += DAY) {
       const iso = isoOf(t);
       marks.set(iso, {
         trip: w,

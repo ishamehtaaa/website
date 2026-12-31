@@ -2,7 +2,7 @@ import { boardById, visibleBoard } from "@/server/boards";
 import { idParam, notFound, route } from "@/server/http";
 import { imageBytes, imageResponse } from "@/server/images";
 import { cropKey } from "@/server/photo-crop";
-import { findItem } from "@/server/scrapbook";
+import { findItem, photoData } from "@/server/scrapbook";
 
 // A saved crop has its own cache key. Only the owner can load the original.
 // One in the trash is only there for me.
@@ -13,7 +13,7 @@ export const GET = route<{ id: string }>(async (req, { id }) => {
   if (item.deletedAt && !access.owner) throw notFound();
   const original = req.nextUrl.searchParams.has("original");
   if (original && !access.owner) throw notFound();
-  const image = item.type === "image" ? imageBytes(original ? item.original ?? item.content : item.content) : null;
+  const image = imageBytes(photoData(item.id, original));
   if (!image) throw notFound();
   const version = cropKey(item.crop);
   const res = imageResponse(req, image, board.visibility === "public" && !item.deletedAt && !original,

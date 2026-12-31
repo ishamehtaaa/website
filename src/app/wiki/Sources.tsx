@@ -8,6 +8,7 @@ import { copyText } from "@/components/ShareLink";
 import { submitOnModEnter } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import { isHttpUrl } from "@/lib/url";
+import { storedJson, storeJson } from "@/lib/storage";
 import type { CheckEvent } from "@/server/wikicheck";
 import type { Finding, Verdict } from "@/wikicheck/types";
 import { events } from "./events";
@@ -30,21 +31,6 @@ type Run = {
 
 // The last check, on this device, so a refresh doesn't lose what I paid for.
 const SAVED = "wiki-sources";
-function recall(): Run | null {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED) ?? "null");
-  } catch {
-    return null;
-  }
-}
-function remember(run: Run | null) {
-  try {
-    if (run) localStorage.setItem(SAVED, JSON.stringify(run));
-    else localStorage.removeItem(SAVED);
-  } catch {
-    // full or blocked: it just won't be here after a refresh
-  }
-}
 
 const PROBLEMS: [Verdict, string][] = [
   ["contradicted", "contradicted"],
@@ -196,13 +182,13 @@ export function Sources() {
   const work = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setRun(recall());
+    setRun(storedJson<Run>(SAVED));
     return () => work.current?.abort();
   }, []);
 
   function keep(next: Run | null) {
     setRun(next);
-    remember(next);
+    storeJson(SAVED, next);
   }
 
   // Reads the next claims of `from`, or the first of a new one.

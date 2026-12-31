@@ -1,12 +1,13 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropic } from "./claude";
+import { wikiStream } from "./wiki-stream";
 import { isHttpUrl } from "@/lib/url";
 import { claudeAsk } from "@/wikicheck/ask";
 import { checkAll } from "@/wikicheck/check";
 import { openSource } from "@/wikicheck/open";
 import { readPdf } from "@/wikicheck/pdf";
 import { readApart } from "@/wikicheck/read";
-import type { Finding, Reading } from "@/wikicheck/types";
+import type { Finding, Reading, Source } from "@/wikicheck/types";
 import { HttpError } from "./http";
 
 // The citation checker's server half. Only an owner route calls it. The browser
@@ -113,47 +114,19 @@ export async function fileText(req: Request): Promise<string> {
   return text;
 }
 
-let client: Anthropic | undefined;
-function anthropic() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new HttpError(503, "the checker isn't set up (ANTHROPIC_API_KEY is empty)");
-  return (client ??= new Anthropic());
-}
-
 // Checks the next claims not in `skip` (the ids already paid for), streaming
 // each finding as newline-delimited JSON. Stops, and stops paying, as soon as
 // `signal` fires or anything fails.
-export function sourcesStream({ link, ...reading }: Asked, skip: Set<string>, signal: AbortSignal): ReadableStream<Uint8Array> {
-  const over = new AbortController();
-  const stop = AbortSignal.any([signal, over.signal]);
-  const ask = claudeAsk(anthropic(), stop);
+export function sourcesStream({ link, ...reading }: Asked, skip: Set<string>, signal: AbortSignal) {
+  const client = anthropic("checker");
   const claims = reading.claims.filter(c => !skip.has(c.id)).slice(0, RUN);
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    async start(controller) {
-      const send = (event: CheckEvent) => {
-        stop.throwIfAborted();
-        controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-      };
-      try {
-        send({ type: "reading", title: reading.title, link, claims: reading.claims.length, uncited: reading.uncited, most: RUN });
-        for await (const finding of checkAll({ ...reading, claims }, { open: source => openSource(source, { signal: stop }), ask, signal: stop })) send({ type: "finding", finding });
-        send({ type: "done" });
-      } catch (err) {
-        if (!stop.aborted) {
-          console.error("wiki sources failed:", err);
-          const message = err instanceof Anthropic.APIError ? `Claude said no (${err.status})` : err instanceof Error ? err.message : "the check failed";
-          send({ type: "error", message });
-        }
-      } finally {
-        // the claims read alongside the one that failed
-        over.abort();
-        try {
-          controller.close();
-        } catch {
-          // the visitor already went
-        }
-      }
-    },
-    cancel: () => over.abort(),
+  return wikiStream<CheckEvent>("check", signal, async (send, stop) => {
+    const ask = claudeAsk(client, stop);
+    send({ type: "reading", title: reading.title, link, claims: reading.claims.length, uncited: reading.uncited, most: RUN });
+    const open = (source: Source) => openSource(source, { signal: stop });
+    for await (const finding of checkAll({ ...reading, claims }, { open, ask, signal: stop })) {
+      send({ type: "finding", finding });
+    }
+    send({ type: "done" });
   });
 }

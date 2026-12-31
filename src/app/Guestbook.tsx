@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api";
 import { submitOnModEnter, useArmed } from "@/lib/hooks";
 import { plural } from "@/lib/text";
 import type { GuestbookNote } from "@/lib/types";
+import { store, stored } from "@/lib/storage";
 
 const NAME_KEY = "guestbook:name";
 const MAX_NOTE = 500;
@@ -26,11 +27,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
 
   // remember who you are from last time
   useEffect(() => {
-    try {
-      setName(localStorage.getItem(NAME_KEY) || "");
-    } catch {
-      // Storage is optional, including when the browser blocks it.
-    }
+    setName(stored(NAME_KEY) ?? "");
   }, []);
 
   async function sign(e?: FormEvent) {
@@ -40,11 +37,7 @@ export function Guestbook({ initial, owner }: { initial: GuestbookNote[]; owner:
     setStatus(null);
     try {
       const note = await api<GuestbookNote>("/api/guestbook", { body: { name, message } });
-      try {
-        localStorage.setItem(NAME_KEY, name.trim());
-      } catch {
-        // The note has already been saved.
-      }
+      store(NAME_KEY, name.trim());
       setNotes(list => [note, ...list]);
       setFresh(note.id);
       setMessage("");

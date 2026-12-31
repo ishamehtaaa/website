@@ -8,6 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
 import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
+import { firstVisit } from "@/lib/storage";
 import { BoardControls } from "./BoardControls";
 import { ItemView, type Pos } from "./ItemView";
 import { PhotoEditor } from "./PhotoEditor";
@@ -402,12 +403,7 @@ export function Scrapbook({
   useEffect(() => {
     if (!access.edit || !some || !window.matchMedia("(hover: none)").matches) return;
     const timer = setTimeout(() => {
-      try {
-        if (localStorage.getItem(HINTED)) return;
-        localStorage.setItem(HINTED, "1");
-      } catch {
-        return;
-      }
+      if (!firstVisit(HINTED)) return;
       flash("hold something to move it, tap it to turn, resize or remove", { ms: 7000 });
     }, 600);
     return () => clearTimeout(timer);

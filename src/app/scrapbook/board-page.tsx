@@ -16,6 +16,7 @@ export async function BoardPage({ board }: { board: Board | undefined }) {
   return (
     <div className="scrapbook-page">
       <Scrapbook
+        key={board.id}
         board={summary(board)}
         initialItems={listItems(board.id)}
         boards={(await viewer()) ? (await listBoards()).map(summary) : []}

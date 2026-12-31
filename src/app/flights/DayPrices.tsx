@@ -4,7 +4,8 @@ import { HaulIcon } from "@/components/HaulIcon";
 import { Out } from "@/components/Out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/server/flights";
-import { addDays, fmt, offBy, versusUsual, wd, wmd } from "./days";
+import { addDays } from "@/lib/dates";
+import { fmt, offBy, versusUsual, wd, wmd } from "./days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
 export type DayPoint = FlexPoint & { from?: string };

@@ -1,7 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { and, eq } from "drizzle-orm";
+import { addDays, dayMs, daysBetween } from "@/lib/dates";
+import { anthropic, claudeError } from "./claude";
 import { getDb, t } from "@/db";
 import { loadFlights, type Trip } from "./flights";
 import { HttpError } from "./http";
@@ -92,9 +94,6 @@ const AT_ONCE = 3; // jobs under way together
 type Status = "pending" | "working" | "ready" | "failed";
 const now = () => new Date().toISOString();
 const hoursSince = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 3_600_000 : Infinity);
-const DAY_MS = 86_400_000;
-const dayMs = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-const daysUntil = (from: string, to: string) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);
 const weekday = (iso: string) => new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long" }).format(dayMs(iso));
 
 export const briefsEnabled = () => !!process.env.ANTHROPIC_API_KEY;
@@ -134,7 +133,7 @@ const interestsKey = (list: Interest[]) => [...list].sort().join(",");
 // The trip's days, each with what kind of day it is.
 export function tripDays(trip: Trip): { date: string; weekday: string; kind: DayKind }[] {
   const out = [];
-  for (let d = trip.depart; d <= trip.return; d = new Date(dayMs(d) + DAY_MS).toISOString().slice(0, 10)) {
+  for (let d = trip.depart; d <= trip.return; d = addDays(d, 1)) {
     const kind: DayKind = d === trip.depart ? "arrive" : d === trip.return ? "leave" : trip.wfh.includes(d) ? "wfh" : "off";
     out.push({ date: d, weekday: weekday(d), kind });
   }
@@ -281,7 +280,7 @@ function whatChanged(before: string | null, after: Inputs): string {
 // Events are looked at again as the trip nears: when the brief is made, then
 // about 30, 7 and 3 days out (the last one with the forecast).
 const stage = (day: string, depart: string) => {
-  const d = daysUntil(day, depart);
+  const d = daysBetween(day, depart);
   return d > 30 ? 0 : d > 7 ? 1 : d > 3 ? 2 : 3;
 };
 
@@ -440,7 +439,7 @@ async function makeGuide(code: string, name: string) {
     db.update(t.travelGuides).set({ status: "ready", body: JSON.stringify(body), error: null, madeAt: now() }).where(where).run();
   } catch (err) {
     console.error(`brief: guide for ${code} failed:`, err);
-    db.update(t.travelGuides).set({ status: "failed", error: errorText(err) }).where(where).run();
+    db.update(t.travelGuides).set({ status: "failed", error: claudeError(err) }).where(where).run();
   }
 }
 
@@ -479,21 +478,13 @@ async function makeTripBrief(
   } catch (err) {
     console.error(`brief: ${trip.id}/${code} failed:`, err);
     db.update(t.travelTripBriefs)
-      .set({ status: "failed", error: errorText(err) })
+      .set({ status: "failed", error: claudeError(err) })
       .where(where)
       .run();
   }
 }
 
-function errorText(err: unknown): string {
-  if (err instanceof Anthropic.APIError) return `Claude said no (${err.status})`;
-  return err instanceof Error ? err.message : "something went wrong";
-}
-
 // ---- talking to Claude ----
-
-let client: Anthropic | undefined;
-const anthropic = () => (client ??= new Anthropic());
 
 // Every call streams and waits for the finished message: the SDK refuses a
 // plain request that could run past 10 minutes (about 21,000 max_tokens).
@@ -534,7 +525,7 @@ async function research(step: string, system: string, prompt: string, maxSearche
   const urls = new Set<string>();
   let container: string | undefined;
   for (let turn = 0; turn < 6; turn++) {
-    const res = await anthropic().beta.messages.stream({
+    const res = await anthropic("brief writer").beta.messages.stream({
       ...COMMON,
       max_tokens: 16000,
       output_config: { effort: "medium" },
@@ -576,7 +567,7 @@ async function shape<T>(
   schema: Record<string, unknown>,
   { maxTokens = 16000, effort = "low" as "low" | "medium" } = {},
 ): Promise<T> {
-  const res = await anthropic().beta.messages.stream({
+  const res = await anthropic("brief writer").beta.messages.stream({
     ...COMMON,
     max_tokens: maxTokens,
     output_config: { effort, format: { type: "json_schema", schema } },
@@ -635,7 +626,7 @@ ${notes}`,
 // Only what depends on the trip's dates: the guide covers the rest.
 async function researchEvents(name: string, trip: Trip, guide: Guide): Promise<Events> {
   const today = now().slice(0, 10);
-  const forecast = daysUntil(today, trip.depart) <= FORECAST_DAYS;
+  const forecast = daysBetween(today, trip.depart) <= FORECAST_DAYS;
   const outdoors = guide.items.filter(i => i.category === "outdoors").map(i => i.title);
   const { notes, urls } = await research(
     `${trip.id} ${name} events search`,

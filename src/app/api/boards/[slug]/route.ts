@@ -1,9 +1,8 @@
 import type { Board } from "@/db/schema";
 import { isVisibility } from "@/lib/types";
 import { ownerRoute } from "@/server/auth";
-import { findBoard, makeMain, ownedBoard, summary, updateBoard } from "@/server/boards";
+import { deleteBoard, findBoard, makeMain, ownedBoard, summary, updateBoard } from "@/server/boards";
 import { HttpError, notFound, readJson, requiredText, route } from "@/server/http";
-import { deleteBoardAndItems } from "@/server/scrapbook";
 
 type Params = { slug: string };
 
@@ -25,8 +24,6 @@ export const PATCH = ownerRoute<Params>(async (req, { slug }) => {
 });
 
 export const DELETE = route<Params>(async (_req, { slug }) => {
-  const board = await ownedBoard(slug);
-  if (board.isDefault) throw new HttpError(400, "the main scrapbook can't be deleted");
-  deleteBoardAndItems(board.id);
+  deleteBoard(await ownedBoard(slug));
   return Response.json({ ok: true });
 });

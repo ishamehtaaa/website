@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { storedJson, storeJson } from "@/lib/storage";
 import type { Finding } from "@/wikicheck/types";
 
 // What I made of each problem the checker showed: agree, or not a problem.
@@ -21,11 +22,7 @@ export function useJudged(article: string) {
   const [judged, setJudged] = useState<All>({});
 
   useEffect(() => {
-    try {
-      setJudged(JSON.parse(localStorage.getItem(SAVED) ?? "{}"));
-    } catch {
-      // blocked or garbled: start afresh
-    }
+    setJudged(storedJson<All>(SAVED) ?? {});
   }, []);
 
   // Marks it, or takes the mark back when it's the one already there.
@@ -35,11 +32,7 @@ export function useJudged(article: string) {
     const urls = sources.flatMap(s => s.url ?? []);
     const next = was?.agree === agree ? rest : { ...rest, [keyOf(f)]: { agree, article, claim: claim.text, verdict, problem, quote, quoteUrl, reason, urls } };
     setJudged(next);
-    try {
-      localStorage.setItem(SAVED, JSON.stringify(next));
-    } catch {
-      // full or blocked: the mark lasts until a refresh
-    }
+    storeJson(SAVED, next);
   }
 
   return { judged, mark };

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { firstVisit, store } from "@/lib/storage";
 
 const COUNTED = "counted";
 
@@ -10,16 +11,10 @@ export function VisitCount({ initial }: { initial: number }) {
   const [count, setCount] = useState(initial);
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(COUNTED)) return;
-      localStorage.setItem(COUNTED, "1");
-    } catch {
-      // Without a marker every reload would count as a new visitor.
-      return;
-    }
+    if (!firstVisit(COUNTED)) return;
     api<{ visits: number }>("/api/visits", { method: "POST" })
       .then(d => setCount(d.visits))
-      .catch(() => localStorage.removeItem(COUNTED));
+      .catch(() => store(COUNTED, null));
   }, []);
 
   return (

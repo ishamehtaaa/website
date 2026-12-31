@@ -6,7 +6,5 @@ import { articleText, rewriteStream } from "@/server/wiki";
 // newline-delimited JSON events (see RewriteEvent in server/wiki.ts).
 export const POST = ownerRoute(async req => {
   const text = articleText((await readJson(req, 800_000)).text);
-  return new Response(rewriteStream(text, req.signal), {
-    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
-  });
+  return rewriteStream(text, req.signal);
 });

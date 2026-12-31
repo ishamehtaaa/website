@@ -1,5 +1,6 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropic } from "./claude";
+import { wikiStream } from "./wiki-stream";
 import { claudeCaller } from "@/wiki/claude";
 import { compare, countWords, plainText, proseOf, read, type Cut, type Para } from "@/wiki/markup";
 import { rewriteArticle } from "@/wiki/pipeline";
@@ -24,12 +25,6 @@ export function articleText(value: unknown): string {
   const prose = plainText(text).length;
   if (prose > MAX_TEXT) throw tooLong(prose, MAX_TEXT);
   return text;
-}
-
-let client: Anthropic | undefined;
-function anthropic() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new HttpError(503, "the rewriter isn't set up (ANTHROPIC_API_KEY is empty)");
-  return (client ??= new Anthropic());
 }
 
 // What wikidetect's /detect answers (wikidetect/src/wikidetect/detect.py).
@@ -98,18 +93,18 @@ const reading = (paras: Para[], isAI?: Judge): Reading => ({
 
 // The score for some prose, and which of its paragraphs are AI. One too short to
 // score by itself goes by the whole text.
-async function judge(prose: string): Promise<{ score: Score; isAI: Judge }> {
-  const { paragraphs, ...score } = await detect(prose);
+async function judge(prose: string, signal: AbortSignal): Promise<{ score: Score; isAI: Judge }> {
+  const { paragraphs, ...score } = await detect(prose, signal);
   const all = score.pAI >= AI_PARAGRAPH;
   const each = paragraphs.map(p => ({ start: squash(p.preview.replace(/\.\.\.$/, "")), ai: p.unreliable ? all : p.pAI >= AI_PARAGRAPH }));
   return { score, isAI: text => each.find(p => p.start && squash(text).startsWith(p.start))?.ai ?? all };
 }
 
-async function scored(paras: Para[]): Promise<Reading> {
+async function scored(paras: Para[], signal: AbortSignal): Promise<Reading> {
   const prose = proseOf(paras);
   if (!prose) return { ...reading(paras), why: "there’s no prose in that to score" };
   try {
-    const { score, isAI } = await judge(prose);
+    const { score, isAI } = await judge(prose, signal);
     return { ...reading(paras, isAI), score };
   } catch (err) {
     return { ...reading(paras), why: err instanceof HttpError ? err.message : "the AI detector didn’t answer" };
@@ -117,7 +112,7 @@ async function scored(paras: Para[]): Promise<Reading> {
 }
 
 // The article as you'd read it, with its flagged phrases and AI score.
-export const readArticle = (article: string) => scored(read(article));
+export const readArticle = (article: string, signal: AbortSignal) => scored(read(article), signal);
 
 // What the rewrite stream sends, one JSON object per line.
 export type RewriteEvent =
@@ -131,54 +126,33 @@ const SEND_EVERY = 120; // ms between updates of the article so far
 
 // Rewrites the article, streaming progress as newline-delimited JSON. Stops
 // (and stops paying) as soon as `signal` fires or any section fails.
-export function rewriteStream(article: string, signal: AbortSignal): ReadableStream<Uint8Array> {
-  const failed = new AbortController();
-  const callClaude = claudeCaller(anthropic(), AbortSignal.any([signal, failed.signal]));
-  const encoder = new TextEncoder();
-  return new ReadableStream({
-    async start(controller) {
-      const send = (event: RewriteEvent) => {
-        if (signal.aborted) throw signal.reason;
-        controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-      };
-      let sent = 0;
-      try {
-        // with no detector nothing counts as AI, so nothing is cut
-        const isAI = await judge(plainText(article)).then(j => j.isAI, () => nobody);
-        const { final } = await rewriteArticle(article, callClaude, {
-          isAI,
-          onText: text => {
-            if (failed.signal.aborted || Date.now() - sent < SEND_EVERY) return;
-            sent = Date.now();
-            send({ type: "text", paras: read(text).map(p => shown(p)) });
-          },
-          onRun: (done, total) => {
-            if (!failed.signal.aborted) send({ type: "run", done, total });
-          },
-        });
-        const paras = read(final);
-        send({ type: "done", final, reading: reading(paras), cut: compare(article, final) });
-        send({ type: "scored", reading: await scored(paras) });
-      } catch (err) {
-        failed.abort();
-        if (!signal.aborted) {
-          console.error("wiki rewrite failed:", err);
-          const message = err instanceof Anthropic.APIError ? `Claude said no (${err.status})` : err instanceof Error ? err.message : "the rewrite failed";
-          send({ type: "error", message });
-        }
-      } finally {
-        try {
-          controller.close();
-        } catch {
-          // the visitor already went
-        }
-      }
-    },
+export function rewriteStream(article: string, signal: AbortSignal) {
+  const client = anthropic("rewriter");
+  return wikiStream<RewriteEvent>("rewrite", signal, async (send, stop) => {
+    const callClaude = claudeCaller(client, stop);
+    let sent = 0;
+    // with no detector nothing counts as AI, so nothing is cut
+    const isAI = await judge(plainText(article), stop).then(j => j.isAI, () => nobody);
+    stop.throwIfAborted();
+    const { final } = await rewriteArticle(article, callClaude, {
+      isAI,
+      onText: text => {
+        if (stop.aborted || Date.now() - sent < SEND_EVERY) return;
+        sent = Date.now();
+        send({ type: "text", paras: read(text).map(p => shown(p)) });
+      },
+      onRun: (done, total) => {
+        if (!stop.aborted) send({ type: "run", done, total });
+      },
+    });
+    const paras = read(final);
+    send({ type: "done", final, reading: reading(paras), cut: compare(article, final) });
+    send({ type: "scored", reading: await scored(paras, stop) });
   });
 }
 
 // The detector's verdict on plain `text`.
-async function detect(text: string): Promise<Detection> {
+async function detect(text: string, signal: AbortSignal): Promise<Detection> {
   const url = process.env.WIKIDETECT_URL || "http://127.0.0.1:8756";
   let res: Response;
   try {
@@ -186,7 +160,7 @@ async function detect(text: string): Promise<Detection> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     });
   } catch {
     throw new HttpError(503, "the AI detector isn't running");

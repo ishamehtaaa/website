@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { Board } from "@/db/schema";
+import { slugify } from "@/lib/slug";
 import type { Access, BoardSummary, Visibility } from "@/lib/types";
 import { requireOwner, safeEqual, viewer } from "./auth";
 import { HttpError, notFound } from "./http";
@@ -81,11 +82,7 @@ export async function listBoards(): Promise<Board[]> {
 
 // A url-safe slug from a title, unique among boards. "main" stays reserved.
 function makeSlug(title: string): string {
-  let base = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
+  let base = slugify(title, 40);
   if (!base || base === "main") base = "board";
   let slug = base;
   for (let n = 2; findBoard(slug); n++) slug = `${base}-${n}`;
@@ -110,4 +107,12 @@ export function updateBoard(id: number, changes: Partial<Pick<Board, "title" | "
 export function boardByShareToken(token: string): Board | undefined {
   if (!token) return undefined;
   return getDb().select().from(t.boards).where(eq(t.boards.shareToken, token)).get();
+}
+
+export function deleteBoard(board: Board) {
+  if (board.isDefault) throw new HttpError(400, "the main scrapbook can't be deleted");
+  getDb().transaction(tx => {
+    tx.delete(t.scrapbook).where(eq(t.scrapbook.boardId, board.id)).run();
+    tx.delete(t.boards).where(eq(t.boards.id, board.id)).run();
+  });
 }
