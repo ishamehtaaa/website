@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { getRecipe } from "@/server/recipes";
-import { formatIngredient, inferServings } from "../../../../scripts/recipe-measurements.mjs";
+import { formatIngredient, inferServings } from "@/lib/recipe-measurements.mjs";
 
 type Line = NonNullable<ReturnType<typeof getRecipe>>["lines"][number];
 

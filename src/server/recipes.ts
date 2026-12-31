@@ -5,7 +5,7 @@ import { getDb, t, type DB } from "@/db";
 import type { RecipeLine } from "@/db/schema";
 import { recipeSourceUrl, recipeTimeFields, type RecipeDetails } from "@/lib/recipe-draft";
 import { HttpError, notFound, optionalText, requiredText } from "@/server/http";
-import { formatIngredient, ingredientKey, ingredientName, parseAmount, recipeUnits } from "../../scripts/recipe-measurements.mjs";
+import { formatIngredient, ingredientKey, ingredientName, parseAmount, recipeUnits } from "@/lib/recipe-measurements.mjs";
 
 function findIngredient(db: Pick<DB, "select">, name: string) {
   return db.select({ id: t.ingredientAliases.ingredientId }).from(t.ingredientAliases)

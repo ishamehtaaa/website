@@ -68,6 +68,7 @@ Moving things:
 - **phone**: hold, then drag. Pinch or drag the corner dot to resize. Twist with two fingers to turn it.
 - **rotation**: drag ↻ to tilt an item or press it to straighten. With the button focused, use the left and right arrows for one-degree changes.
 - **removing**: hover (or tap) for the ×. **undo** shows for a few seconds. After that it's in the trash.
+- **undo and redo**: the buttons by **photo**, or `⌘Z` and `⇧⌘Z`, for anything moved, resized, turned or removed since the page opened.
 - **editing** (only me): hover or tap for **edit**, or double-click. It changes a note's words, a link or a caption.
 - **keyboard**: tab to something, then arrows move it, `Enter` edits and `Delete` removes.
 - **adding**: paste or drop a photo, link or text anywhere on the board. Keyboard shortcuts: `n` note, `p` photo, `l` link.

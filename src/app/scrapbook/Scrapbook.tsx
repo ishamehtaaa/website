@@ -5,7 +5,7 @@ import { FriendLinkButton } from "@/components/FriendLink";
 import { Field, Modal, useDialogs } from "@/components/Modal";
 import { MenuButton } from "@/components/SideNavDrawer";
 import { api, errorMessage } from "@/lib/api";
-import { typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
+import { PHONE, typingIn, useLatest, useMediaQuery } from "@/lib/hooks";
 import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { firstVisit } from "@/lib/storage";
@@ -15,11 +15,6 @@ import { useHistory, useMoves, type Step } from "./moves";
 import { PhotoEditor } from "./PhotoEditor";
 
 type Point = { x: number; y: number };
-
-// Phones get their own layout: items carry a separate mx/my/mscale, so a phone
-// and a desktop can arrange the same board without undoing each other. Same
-// line as the CSS breakpoint.
-const PHONE = "(max-width: 640px)";
 
 const UNDO_MS = 6000;
 const HINTED = "scrapbook:hinted";
@@ -81,6 +76,8 @@ export function Scrapbook({
     setFlow(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [phone, items, imagesLoaded]);
 
+  // Phones get their own layout: items carry a separate mx/my/mscale, so a phone
+  // and a desktop can arrange the same board without undoing each other.
   const posOf = (it: Item): Pos => {
     const rotation = it.rotation;
     if (!phone) return { x: it.x, y: it.y, scale: it.scale, rotation };

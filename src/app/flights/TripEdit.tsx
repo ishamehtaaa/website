@@ -5,6 +5,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { attempt } from "@/components/Flash";
 import { Field, Modal } from "@/components/Modal";
 import { api, errorMessage } from "@/lib/api";
+import { flip } from "@/lib/lists";
 import { plural } from "@/lib/text";
 import { useUnsaved } from "@/lib/unsaved";
 import type { Destination, SettingsPayload, TravelWindow } from "@/server/flights";
@@ -157,7 +158,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
               places={places}
               chosen={w.destinations}
               haulOf={p => p.haul ?? mine.hauls[p.code] ?? "medium"}
-              onPick={code => setPlaces(w.destinations.includes(code) ? w.destinations.filter(c => c !== code) : [...w.destinations, code])}
+              onPick={code => setPlaces(flip(w.destinations, code))}
               onNew={a => {
                 setAdded([...added, { code: a.iata, name: placeName(a) }]);
                 setPlaces([...w.destinations, a.iata]);

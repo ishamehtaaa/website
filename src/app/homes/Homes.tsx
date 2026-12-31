@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { attempt, flash } from "@/components/Flash";
+import { Chip } from "@/components/Chips";
 import { DateInput } from "@/components/DateInput";
 import { LocalDate } from "@/components/LocalDate";
 import { Tabs } from "@/components/Tabs";
@@ -10,6 +11,8 @@ import { FEATURE_NAMES, FEATURES, type Feature, type HomeSettings } from "@/home
 import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SORTS, TABS, viewQuery, type Search, type Sort, type View } from "@/homes/view";
 import { dayText } from "@/lib/dates";
 import { api } from "@/lib/api";
+import { PHONE } from "@/lib/hooks";
+import { flip } from "@/lib/lists";
 import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/server/homes";
@@ -21,7 +24,6 @@ import { dollars, freeName, rooms } from "./say";
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
 const LAST = "homes:view"; // the last search, tab and sort, on this device
-const PHONE = "(max-width: 640px)";
 
 const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).replace("T", " ")} options={{ timeStyle: "short" }} />;
 
@@ -144,7 +146,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     counts.set(when, (counts.get(when) ?? 0) + 1);
   }
   const frees = [...new Set([...inTab.map(h => freeWhen(h, today)), ...view.free])].sort(byFree);
-  const flipFree = (f: string) => change({ free: view.free.includes(f) ? view.free.filter(x => x !== f) : [...view.free, f].sort(byFree) });
+  const flipFree = (f: string) => change({ free: flip(view.free, f).sort(byFree) });
   const withPicked = <T,>(list: T[], v: T | null) => (v === null || list.includes(v) ? list : [...list, v]);
 
   // a best pick keeps its number however the list is sorted
@@ -192,13 +194,13 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
           <div className="hm-free" role="group" aria-label="move-in date">
             <span className="hm-free-label">available</span>
-            <button type="button" className="chip" aria-pressed={!view.free.length} onClick={() => change({ free: [] })}>
+            <Chip on={!view.free.length} onClick={() => change({ free: [] })}>
               any time
-            </button>
+            </Chip>
             {frees.map(f => (
-              <button key={f} type="button" className="chip" aria-pressed={view.free.includes(f)} onClick={() => flipFree(f)}>
+              <Chip key={f} on={view.free.includes(f)} onClick={() => flipFree(f)}>
                 {freeName(f)} <span className="hint">{counts.get(f) ?? 0}</span>
-              </button>
+              </Chip>
             ))}
             {state.trouble.length > 0 && (
               <details className="hm-trouble">
@@ -234,9 +236,9 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               <Choice label="area" value={view.area} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
               <Choice label="has" value={view.has} onPick={v => change({ has: (v || null) as Feature | null })} options={[["", "any extras"], ...withPicked(has, view.has).map(f => [f, FEATURE_NAMES[f]] as const)]} />
               <div className="hm-actions">
-                <button type="button" className="chip" aria-pressed={view.fresh} onClick={() => change({ fresh: !view.fresh })}>
+                <Chip on={view.fresh} onClick={() => change({ fresh: !view.fresh })}>
                   new today
-                </button>
+                </Chip>
                 {filtered(view) && (
                   <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
                     clear
@@ -421,12 +423,12 @@ function Card({
 export function Marks({ home: h, onMark }: { home: HomeView; onMark: (to: HomeView["mark"]) => void }) {
   return (
     <div className="hm-marks">
-      <button type="button" className="chip" aria-pressed={h.mark === "saved"} onClick={() => onMark(h.mark === "saved" ? null : "saved")}>
+      <Chip on={h.mark === "saved"} onClick={() => onMark(h.mark === "saved" ? null : "saved")}>
         {h.mark === "saved" ? "saved" : "save"}
-      </button>
-      <button type="button" className="chip" aria-pressed={h.mark === "hidden"} onClick={() => onMark(h.mark === "hidden" ? null : "hidden")}>
+      </Chip>
+      <Chip on={h.mark === "hidden"} onClick={() => onMark(h.mark === "hidden" ? null : "hidden")}>
         {h.mark === "hidden" ? "unhide" : "hide"}
-      </button>
+      </Chip>
     </div>
   );
 }

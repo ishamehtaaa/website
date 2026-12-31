@@ -1,9 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Chips } from "@/components/Chips";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { flash } from "@/components/Flash";
 import { api, errorMessage } from "@/lib/api";
+import { flip } from "@/lib/lists";
 import type { Interest } from "@/server/briefs";
 
 const ALL: Interest[] = ["food", "outdoors", "neighbourhoods", "slow"];
@@ -54,7 +56,7 @@ export function BriefControls({
   }, [ask, trip, code, router]);
 
   async function toggle(i: Interest) {
-    const next = on.includes(i) ? on.filter(x => x !== i) : [...on, i];
+    const next = flip(on, i);
     setOn(next);
     setBusy(true);
     try {
@@ -86,13 +88,7 @@ export function BriefControls({
   return (
     <details className="fold b-controls">
       <summary>{leaning}</summary>
-      <div className="chips" role="group" aria-label="what this brief leans towards">
-        {ALL.map(i => (
-          <button key={i} type="button" className="chip" aria-pressed={on.includes(i)} disabled={busy} onClick={() => toggle(i)}>
-            {LABEL[i]}
-          </button>
-        ))}
-      </div>
+      <Chips label="what this brief leans towards" options={ALL} on={on} onFlip={toggle} show={i => LABEL[i]} disabled={busy} />
       <p className="hint">changing these re-plans the days</p>
       <ConfirmButton label="start over" ask="start over? uses new searches" disabled={busy || making} onConfirm={redo} />
     </details>

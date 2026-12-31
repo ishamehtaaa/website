@@ -1,4 +1,4 @@
-import { formatAmount, inferServings, ingredientName, parseIngredientLine } from "../../scripts/recipe-measurements.mjs";
+import { formatAmount, inferServings, ingredientName, parseIngredientLine } from "./recipe-measurements.mjs";
 import { recipeSourceUrl, type RecipeDraft, type RecipeDraftRow } from "./recipe-draft";
 
 export const maxRecipePaste = 40_000;

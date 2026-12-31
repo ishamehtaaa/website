@@ -11,7 +11,7 @@ import { recipeTimeFields, type RecipeDraft } from "@/lib/recipe-draft";
 import { cx } from "@/lib/text";
 import { okToLeave, useUnsaved } from "@/lib/unsaved";
 import type { getRecipe } from "@/server/recipes";
-import { formatAmount, inferServings } from "../../../scripts/recipe-measurements.mjs";
+import { formatAmount, inferServings } from "@/lib/recipe-measurements.mjs";
 import { EditorRow, rowProblem, type Row } from "./EditorRow";
 import { useReorder } from "./useReorder";
 

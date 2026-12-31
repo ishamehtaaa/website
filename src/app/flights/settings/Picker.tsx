@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { liftAboveKeyboard, usePopover } from "@/lib/hooks";
+import { liftAboveKeyboard, PHONE, usePopover } from "@/lib/hooks";
 import type { Airport } from "@/server/flights";
 import "./picker.css";
 
@@ -87,7 +87,7 @@ export function Picker({
           unlift.current = null;
           if (e.newState === "open") {
             onOpen?.();
-            if (window.matchMedia("(max-width: 640px)").matches) unlift.current = liftAboveKeyboard(e.currentTarget);
+            if (window.matchMedia(PHONE).matches) unlift.current = liftAboveKeyboard(e.currentTarget);
           } else {
             setQ("");
             onClose?.();

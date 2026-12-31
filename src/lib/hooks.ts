@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
 import { errorMessage } from "./api";
 
+// Phones, for useMediaQuery and matchMedia: the same line as the CSS breakpoint.
+export const PHONE = "(max-width: 640px)";
+
 // True when the media query matches. False on the server and during hydration,
 // then the real value.
 export function useMediaQuery(query: string): boolean {

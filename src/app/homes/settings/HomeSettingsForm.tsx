@@ -1,4 +1,5 @@
 "use client";
+import { Chips } from "@/components/Chips";
 import { DateInput } from "@/components/DateInput";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -6,10 +7,9 @@ import { PLACES } from "@/homes/places";
 import { BEST_BY, BEST_BY_NAMES, FEATURE_NAMES, FEATURES, SOURCES, type HomeSettings } from "@/homes/types";
 import { api } from "@/lib/api";
 import { submitOnModEnter, useSave } from "@/lib/hooks";
+import { flip } from "@/lib/lists";
 
 type NumberKey = { [K in keyof HomeSettings]: HomeSettings[K] extends number ? K : never }[keyof HomeSettings];
-
-const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter(x => x !== item) : [...list, item]);
 
 export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
   const router = useRouter();
@@ -41,16 +41,10 @@ export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
       />
     </label>
   );
-  const chips = <T extends string>(label: string, all: readonly T[], on: T[], pick: (next: T[]) => void, show: (o: T) => ReactNode = o => o) => (
+  const chips = <T extends string>(label: string, all: readonly T[], on: T[], pick: (next: T[]) => void, show?: (o: T) => ReactNode) => (
     <div>
       <span className="label">{label}</span>
-      <div className="chips" role="group" aria-label={label}>
-        {all.map(o => (
-          <button key={o} type="button" className="chip" aria-pressed={on.includes(o)} onClick={() => pick(flip(on, o))}>
-            {show(o)}
-          </button>
-        ))}
-      </div>
+      <Chips label={label} options={all} on={on} onFlip={o => pick(flip(on, o))} show={show} />
     </div>
   );
 

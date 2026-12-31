@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Modal } from "@/components/Modal";
 import { dayText } from "@/lib/dates";
+import { flip } from "@/lib/lists";
 import { amountText, formatMoney, parseAmount } from "@/lib/statements";
 import { plural } from "@/lib/text";
 import type { MoneyFriend, MoneySplit, MoneyTransaction, ShareInput } from "@/lib/types";
@@ -80,7 +81,7 @@ export function ShareDialog({
 
   function toggle(id: number) {
     setError("");
-    setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+    setPicked(p => flip(p, id));
   }
 
   function switchMode(next: Mode) {

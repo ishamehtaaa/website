@@ -3,7 +3,7 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { RecipeDraftRow } from "@/lib/recipe-draft";
 import { cx } from "@/lib/text";
-import { formatIngredient, parseAmount, recipeUnits } from "../../../scripts/recipe-measurements.mjs";
+import { formatIngredient, parseAmount, recipeUnits } from "@/lib/recipe-measurements.mjs";
 
 export type Row = { id: number } & RecipeDraftRow;
 type Ingredient = Extract<Row, { kind: "ingredient" }>;
