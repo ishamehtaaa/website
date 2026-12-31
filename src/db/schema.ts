@@ -279,6 +279,12 @@ export const travelTripBriefs = sqliteTable(
   t => [uniqueIndex("idx_trip_brief").on(t.tripId, t.code)],
 );
 
+// how many guides and briefs were started each day, for the daily limit
+export const travelBriefJobs = sqliteTable("travel_brief_jobs", {
+  day: text("day").primaryKey(),
+  started: integer("started").notNull(),
+});
+
 // What I want from a place: food, outdoors, neighbourhoods, slow. A place
 // with no row gets the defaults (server/briefs.ts).
 export const travelPlacePrefs = sqliteTable("travel_place_prefs", {

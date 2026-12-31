@@ -197,6 +197,13 @@
       "when": 1798677770357,
       "tag": "0027_scrapbook_crop",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798678429587,
+      "tag": "0028_brief_jobs",
+      "breakpoints": true
     }
   ]
 }

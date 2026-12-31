@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { addDays, dayMs, daysBetween } from "@/lib/dates";
 import { anthropic, claudeError } from "./claude";
 import { getDb, t } from "@/db";
@@ -368,13 +368,16 @@ function plan(trips: Trip[], today: string) {
   }
 }
 
-// Jobs started today, against the daily limit.
-function searchedToday(): number {
-  const day = now().slice(0, 10);
-  const db = getDb();
-  const guides = db.select({ a: t.travelGuides.attemptAt }).from(t.travelGuides).all();
-  const briefs = db.select({ a: t.travelTripBriefs.attemptAt }).from(t.travelTripBriefs).all();
-  return [...guides, ...briefs].filter(r => r.a?.startsWith(day)).length;
+// Jobs started today, against the daily limit. Counted as they start, since a
+// place can be made more than once in a day.
+const today = () => now().slice(0, 10);
+const startedToday = () => getDb().select().from(t.travelBriefJobs).where(eq(t.travelBriefJobs.day, today())).get()?.started ?? 0;
+function countJob() {
+  getDb()
+    .insert(t.travelBriefJobs)
+    .values({ day: today(), started: 1 })
+    .onConflictDoUpdate({ target: t.travelBriefJobs.day, set: { started: sql`${t.travelBriefJobs.started} + 1` } })
+    .run();
 }
 
 // Brings briefs for these trips up to date, in the background. Safe to call
@@ -391,9 +394,10 @@ export function topUp(trips: Trip[], today: string) {
 // each one that ends makes room for the next. A job marks its row "working"
 // before it first waits, so nothing is picked twice.
 function fill() {
-  while ((worker.__briefJobs ?? 0) < AT_ONCE && searchedToday() < DAILY_LIMIT) {
+  while ((worker.__briefJobs ?? 0) < AT_ONCE && startedToday() < DAILY_LIMIT) {
     const job = nextJob(worker.__briefTrips ?? []);
     if (!job) return;
+    countJob();
     worker.__briefJobs = (worker.__briefJobs ?? 0) + 1;
     void job()
       .catch(err => console.error("brief: job failed:", err))
@@ -430,16 +434,20 @@ function nextJob(trips: Trip[]): (() => Promise<void>) | null {
   return null;
 }
 
+// A job saves only while its row is still the one it started on. New dates or a
+// "start over" put the row back to pending, and what the old job makes is dropped.
 async function makeGuide(code: string, name: string) {
   const db = getDb();
   const where = eq(t.travelGuides.code, code);
-  db.update(t.travelGuides).set({ status: "working", attemptAt: now() }).where(where).run();
+  const attemptAt = now();
+  db.update(t.travelGuides).set({ status: "working", attemptAt }).where(where).run();
+  const mine = and(where, eq(t.travelGuides.status, "working"), eq(t.travelGuides.attemptAt, attemptAt));
   try {
     const body = await researchGuide(name, code);
-    db.update(t.travelGuides).set({ status: "ready", body: JSON.stringify(body), error: null, madeAt: now() }).where(where).run();
+    db.update(t.travelGuides).set({ status: "ready", body: JSON.stringify(body), error: null, madeAt: now() }).where(mine).run();
   } catch (err) {
     console.error(`brief: guide for ${code} failed:`, err);
-    db.update(t.travelGuides).set({ status: "failed", error: claudeError(err) }).where(where).run();
+    db.update(t.travelGuides).set({ status: "failed", error: claudeError(err) }).where(mine).run();
   }
 }
 
@@ -454,11 +462,14 @@ async function makeTripBrief(
   const db = getDb();
   const where = and(eq(t.travelTripBriefs.tripId, trip.id), eq(t.travelTripBriefs.code, code));
   const had = parseEvents(row.events);
-  db.update(t.travelTripBriefs).set({ status: "working", attemptAt: now() }).where(where).run();
+  const attemptAt = now();
+  db.update(t.travelTripBriefs).set({ status: "working", attemptAt }).where(where).run();
+  const mine = and(where, eq(t.travelTripBriefs.status, "working"), eq(t.travelTripBriefs.attemptAt, attemptAt));
   try {
     const events = had ?? (await researchEvents(name, trip, guide));
     // kept even if the plan fails, so a retry doesn't search again
-    if (!had) db.update(t.travelTripBriefs).set({ events: JSON.stringify(events) }).where(where).run();
+    // (no row to keep them in: this job is out of date, so don't pay for its plan)
+    if (!had && !db.update(t.travelTripBriefs).set({ events: JSON.stringify(events) }).where(mine).run().changes) return;
     const inputs = inputsFor(trip, code, guideMadeAt, events);
     const madeFor = JSON.stringify(inputs);
     // a look at what's on that found nothing new keeps the plan as it is
@@ -473,13 +484,13 @@ async function makeTripBrief(
         error: null,
         ...(kept ? {} : { madeAt: now() }),
       })
-      .where(where)
+      .where(mine)
       .run();
   } catch (err) {
     console.error(`brief: ${trip.id}/${code} failed:`, err);
     db.update(t.travelTripBriefs)
       .set({ status: "failed", error: claudeError(err) })
-      .where(where)
+      .where(mine)
       .run();
   }
 }
