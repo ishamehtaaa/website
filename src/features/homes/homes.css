@@ -3,42 +3,59 @@
 
 .homes-page {
   &:has(.hm-body) { max-width: 1240px; }
-  .hm-summary {
-    display: none;
-    @media (max-width: 640px) {
-      display: flex;
-      width: 100%;
-      justify-content: space-between;
-      align-items: center;
-      gap: var(--space-2);
-      border: 0;
-      background: none;
-      color: var(--strong);
-      font: inherit;
-      font-size: var(--text-sm);
-      line-height: 1.65;
-      text-align: left;
-      padding: 4px 0;
-      &[aria-expanded="false"] + .hm-search { display: none; }
-    }
+  /* the search, as a sentence. What you can change has a wave under it */
+  .hm-ask {
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 2.1;
+    @media (min-width: 641px) { font-size: var(--text-xl); line-height: 2; }
   }
-  .hm-search {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1.2fr 1.2fr 1fr 2fr minmax(150px, 1.5fr);
-    gap: var(--space-3);
-    label { min-width: 0; }
-    .hm-choice { width: 100%; min-width: 0; max-width: none; color: var(--strong); }
-    .label { font-size: var(--text-xs); }
-    .date-text { color: var(--strong); }
-    .date-text.none { color: var(--muted); }
-    @media (min-width: 641px) { .date-text { font-size: var(--text-sm); } }
-    @media (max-width: 920px) {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      .hm-by-day { grid-column: span 2; }
+  .hm-word {
+    position: relative;
+    display: inline-block;
+    color: var(--strong);
+    white-space: nowrap;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 6px;
+      background: var(--foam);
+      mask: var(--wave-1) 0 0 / 18px 6px repeat-x;
+      pointer-events: none;
     }
-    @media (max-width: 480px) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-2);
+    &.on { color: var(--accent); .date-text { color: inherit; } }
+    &:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    @media (hover: hover) { &:hover::after { background: var(--accent); } }
+    select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      font: inherit;
+      font-size: var(--control-font);
+      cursor: pointer;
+    }
+    /* the date takes its width from the words, with the field over them */
+    .date-in { display: inline-block; }
+    .date-text { position: static; display: inline; padding: 0; color: inherit; font-size: inherit; }
+    .date-in[data-typing] .date-text { display: inline; visibility: hidden; }
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      outline: none;
+      background: none;
+      font-size: var(--control-font);
+      cursor: pointer;
+      &::-webkit-calendar-picker-indicator { display: none; }
     }
   }
   .hm-mine { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
@@ -61,9 +78,9 @@
     }
   }
 
-  /* ---- tabs, sort and filters: always in reach ---- */
+  /* ---- dates and extras, then the tabs, sort and area, which stay in reach ---- */
   .hm-body {
-    --bar: 150px;
+    --bar: 104px;
     margin-top: var(--space-2);
     @media (min-width: 641px) {
       --bar: 56px;
@@ -73,16 +90,63 @@
       gap: 0 var(--space-5);
     }
   }
-  .hm-free {
+  .hm-narrow {
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: var(--space-2) 0 var(--space-4);
-    border-bottom: 1px solid var(--line);
+    gap: var(--space-2) var(--space-8);
+    padding: var(--space-3) 0 var(--space-2);
   }
-  .hm-free-label { margin-right: var(--space-1); color: var(--strong); font-weight: 500; }
+  .hm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+  .hm-page, .hm-need {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    &[aria-pressed="true"] { color: var(--strong); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    @media (hover: hover) { &:hover { color: var(--strong); } }
+  }
+  /* the same calendar page as on a home, with its month on it */
+  .hm-page {
+    b {
+      min-width: 42px;
+      padding: 4px 7px 5px;
+      border: 1.5px solid var(--edge);
+      border-top-width: 7px;
+      border-radius: 6px;
+      color: var(--strong);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      line-height: 1.2;
+      text-align: center;
+    }
+    &.unsaid b { border-style: dashed; border-top-width: 1.5px; padding-block: 7px 8px; color: var(--muted); font-weight: 400; }
+    &[aria-pressed="true"] b { border-color: var(--accent); border-style: solid; background: var(--accent); color: var(--accent-ink); rotate: -4deg; }
+    @media (prefers-reduced-motion: no-preference) { b { transition: rotate 0.15s ease; } }
+  }
+  /* an extra: the drawing from the cards, filled in while it's a must */
+  .hm-need svg, .hm-extra {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 50%;
+  }
+  .hm-need {
+    gap: 3px;
+    svg { flex: none; margin-left: -5px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    &[aria-pressed="true"] svg { background: var(--accent); color: var(--accent-ink); }
+  }
   .hm-bar {
     position: sticky;
     top: 0;
@@ -108,53 +172,17 @@
     @media (max-width: 480px) { .tabs { flex-wrap: nowrap; gap: var(--space-2); min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
   }
   .hm-switch { min-width: 58px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
-  .hm-filters {
+  .hm-sort {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: var(--space-1) 0 var(--space-2);
-    .hm-choice { min-width: 0; }
-    @media (max-width: 640px) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      .hm-choice { width: 100%; max-width: none; }
-    }
-    @media (min-width: 641px) { margin-left: auto; padding: var(--space-1) 0; }
+    gap: var(--space-5);
+    min-height: 40px;
+    padding-bottom: var(--space-1);
+    font-size: var(--text-sm);
+    .hm-word { padding-block: 6px; &:not(.on) { color: var(--muted); } }
+    @media (min-width: 961px) { margin-left: auto; padding: 0; }
   }
-  .hm-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    @media (max-width: 400px) {
-      .chip { padding-inline: 8px; }
-      .hm-clear { padding-inline: 0; }
-    }
-  }
-  .hm-choice {
-    max-width: 180px;
-    height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--edge);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--muted);
-    font: inherit;
-    font-size: var(--control-font);
-    cursor: pointer;
-    @media (min-width: 641px) { font-size: var(--text-sm); height: 34px; }
-    &.on { color: var(--strong); background-color: var(--active); border-color: var(--accent); }
-    &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  }
-  select.hm-choice {
-    appearance: none;
-    padding-right: 28px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23798288' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 9px center;
-    &:hover { border-color: var(--muted); }
-  }
-  .hm-clear { padding: 10px var(--space-2); }
+  .hm-clear { padding: 10px 0; }
 
   /* ---- the list ---- */
   .hm-results { padding-top: var(--space-2); }
@@ -236,7 +264,21 @@
     color: var(--muted);
     font-size: var(--text-sm);
     li { position: relative; display: flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
+    li:has(.hm-extra) { margin-inline: -3px; }
     svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  }
+  .hm-extra {
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    &.good { padding: 5px; }
+    &[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    @media (hover: hover) { &:not([aria-pressed="true"]):hover { background: var(--hover); color: var(--strong); } }
+    @media (max-width: 640px) { width: 36px; height: 36px; }
   }
   /* a best pick's place, on a house number plate */
   .hm-plate {

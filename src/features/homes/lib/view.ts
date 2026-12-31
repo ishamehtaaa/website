@@ -18,7 +18,7 @@ export type View = {
   sort: Sort;
   free: string[]; // when it's free: "now", months like "2027-01", "unsaid". Any of them will do
   area: string | null;
-  has: Feature | null;
+  has: Feature[]; // it needs all of these
   fresh: boolean; // first seen in the last day
   map: boolean; // phones show the list or the map. Wider screens show both
   home: number | null; // the one that's open
@@ -76,7 +76,7 @@ export function readView(q: { get(key: string): string | null }): View {
     sort: oneOf(SORTS, q.get("sort")),
     free: [...new Set((q.get("free") ?? "").split(",").filter(f => /^(now|unsaid|\d{4}-\d\d)$/.test(f)))].sort(byFree),
     area: q.get("area") || null,
-    has: FEATURES.find(f => f === q.get("has")) ?? null,
+    has: FEATURES.filter(f => q.get("has")?.split(",").includes(f)),
     fresh: q.get("new") !== null,
     map: q.get("map") !== null,
     home: count(q.get("home")),
@@ -91,15 +91,15 @@ export function viewQuery(v: View): string {
   if (v.sort !== SORTS[0]) q.set("sort", v.sort);
   if (v.free.length) q.set("free", v.free.join(","));
   if (v.area) q.set("area", v.area);
-  if (v.has) q.set("has", v.has);
+  if (v.has.length) q.set("has", v.has.join(","));
   if (v.fresh) q.set("new", "1");
   if (v.map) q.set("map", "1");
   if (v.home) q.set("home", String(v.home));
   return q.size ? `?${q}`.replaceAll("%2C", ",") : "";
 }
 
-export const NO_FILTERS = { free: [], area: null, has: null, fresh: false } satisfies Partial<View>;
-export const filtered = (v: View) => v.free.length > 0 || v.has !== null || v.area !== null || v.fresh;
+export const NO_FILTERS = { free: [], area: null, has: [], fresh: false } satisfies Partial<View>;
+export const filtered = (v: View) => v.free.length > 0 || v.has.length > 0 || v.area !== null || v.fresh;
 
 const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
   best: h => h.mark !== "hidden" && !h.gone,
@@ -125,7 +125,7 @@ export function matching(homes: HomeView[], v: View, today: string, tab: Tab = v
     .filter(IN_TAB[tab])
     .filter(h => !v.free.length || v.free.includes(freeWhen(h, today)))
     .filter(h => v.area === null || h.hood === v.area)
-    .filter(h => v.has === null || h.features.includes(v.has))
+    .filter(h => v.has.every(f => h.features.includes(f)))
     .filter(h => !v.fresh || h.isNew);
 }
 

@@ -15,9 +15,12 @@ export function freeOn(h: HomeView, today: string) {
   return when === "now" ? "free now" : when === "unsaid" ? "move-in date not given" : `free ${dayText(h.availableOn!)}`;
 }
 
-// a move-in choice: "now", "january", "no date"
+// a move-in choice: "now", "january", "no date given"
 export const freeName = (f: string) =>
   f === "now" ? "now" : f === "unsaid" ? "no date given" : new Date(`${f}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }).toLowerCase();
+
+// the same, short enough for a calendar page
+export const freeShort = (f: string) => (f === "now" ? "now" : f === "unsaid" ? "no date" : freeName(f).slice(0, 3));
 
 export const googleMap = (h: HomeView) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.rough && h.address ? `${h.address}, Vancouver BC` : `${h.lat},${h.lon}`)}`;
