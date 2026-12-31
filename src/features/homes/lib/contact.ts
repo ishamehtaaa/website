@@ -27,19 +27,35 @@ export function phonesIn(cell = ""): Phone[] {
   });
 }
 
-type Home = { called: string; sheet: SheetNotes; url: string | null };
+// The numbers and emails in a posting's own words. A number needs gaps in it or
+// a BC area code, since posting ids are ten digits too.
+const IN_WORDS = /(?<![\d$/=.-])(?:\+1[ .-]?|1[ .-])?(?:\(?[2-9]\d\d\)?[ .-]{1,3}[2-9]\d\d[ .-]{1,3}\d{4}|\([2-9]\d\d\)[2-9]\d\d[ .-]?\d{4}|(?:604|778|236|250|672)[ .-]?[2-9]\d\d[ .-]?\d{4})(?![\d/]|[.-]\d)/g;
+export type Reach = { phones: Phone[]; emails: string[] };
+export function reachIn(text: string): Reach {
+  const words = text.replace(/https?:\/\/\S+/g, " ").replace(/[\u2010-\u2015]/g, "-").replace(/\u00a0/g, " ");
+  const phones = [...words.matchAll(IN_WORDS)].flatMap(m => {
+    // "text only" can come just before or just after
+    const near = `${words.slice(Math.max(0, m.index - 20), m.index).split("\n").at(-1)} ${words.slice(m.index + m[0].length).split("\n")[0].slice(0, 25)}`;
+    const ext = words.slice(m.index + m[0].length).match(/^,?\s*(?:ext\.?|x)\s*\d+/i)?.[0].replace(",", "") ?? "";
+    return /\bfax\b/i.test(near.slice(0, 20)) ? [] : phonesIn(`${m[0]}${ext} ${near.replace(/[\d/;]/g, " ")}`);
+  });
+  return { phones: once(phones), emails: [...new Set(emailsIn(words).map(e => e.toLowerCase()))] };
+}
+export const once = (phones: Phone[]) => phones.filter((p, i) => phones.findIndex(o => o.shown === p.shown) === i);
+
+type Home = { called: string; sheet: SheetNotes | null; url: string | null; subject?: string };
 
 // The place as you'd say it: no unit notes, no "XXXX" for a number.
 const placeOf = (called: string) => called.replace(/\([^)]*\)/g, " ").replace(/^\s*(?:near|x{2,})\s+/i, "").replace(/\s+/g, " ").trim();
 
-export function firstMessage({ called, sheet, url }: Home, moveIn: string | null, today: string) {
+export function firstMessage({ called, sheet, url, subject }: Home, moveIn: string | null, today: string) {
   const place = placeOf(called);
-  const name = firstName(sheet.contact);
+  const name = firstName(sheet?.contact);
   const when = moveIn && moveIn > today ? new Date(`${moveIn}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
   const ask = `I saw your listing for ${place} and I'm interested. Is it still available? If it is, when could we come see it?`;
   const move = when && `We're hoping to move in by ${when}.`;
   return {
-    subject: `Rental at ${place}`,
+    subject: subject ?? `Rental at ${place}`,
     body: [name ? `Hi ${name},` : "Hi,", ask, move, url, "Thanks!"].filter(Boolean).join("\n\n"),
     short: [name ? `Hi ${name}!` : "Hi!", ask, move].filter(Boolean).join(" "),
   };

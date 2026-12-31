@@ -4,7 +4,7 @@ import { Out } from "@/components/out";
 import { FEATURE_NAMES } from "@/features/homes/lib/types";
 import type { HomeView } from "@/features/homes/server/homes";
 import { Marks, type Change } from "./homes";
-import { GetInTouch } from "./contact";
+import { canReach, GetInTouch } from "./contact";
 import { Facts, MoveIn, RentGap } from "./facts";
 import { NOTES, type SheetNotes } from "@/features/homes/lib/sheet";
 import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
@@ -155,7 +155,7 @@ export function HomeDetail({
             </div>
             <Marks home={h} owner={owner} onMark={onMark} />
 
-            {h.sheet && !h.passed && <GetInTouch home={h} moveIn={moveIn} today={today} />}
+            {canReach(h) && <GetInTouch home={h} moveIn={moveIn} today={today} />}
 
             <div className="hm-links">
               {h.links.map((l, i) => {

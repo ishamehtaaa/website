@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { fits, groupSame, hasMusts, comparer, type Compared } from "@/features/homes/lib/match";
+import { reachIn, type Reach } from "@/features/homes/lib/contact";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/features/homes/lib/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/features/homes/lib/read";
 import { isRough, passedOn, readSheet, roughly, sheetCsv, streetIn, type SheetNotes } from "@/features/homes/lib/sheet";
@@ -143,6 +144,7 @@ export type HomeView = Compared & {
   inSearch: boolean; // it fits the search. The ones that don't only show in the tabs they're kept in
   gone: boolean; // no longer listed (only saved ones and ones we've been to stay on the page)
   links: { name: string; url: string; price: number | null }[];
+  reach: Reach; // the numbers and emails in its postings
   sheet: SheetNotes | null; // its row in the rental sheet
   called: string | null; // what the sheet calls it
   passed: boolean; // crossed off there
@@ -239,6 +241,7 @@ export function homesState(search: Search): HomesState {
       links: group
         .filter(g => g.url && (g.source !== "sheet" || !posts.some(p => p.url === g.url)))
         .map(g => ({ name: g.source === "sheet" ? new URL(g.url).hostname.replace(/^www\./, "") : g.source, url: g.url, price: g.price })),
+      reach: reachIn(posts.map(p => `${p.title}\n${p.body}`).join("\n")),
       sheet: row?.sheet ?? null,
       called: row?.title ?? null,
       passed: passedOn(row?.sheet ?? null),
