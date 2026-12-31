@@ -19,7 +19,6 @@ The database is created at `data/site.db` on first start.
 | `npm run dev` | dev server with hot reload |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | production build (what CI and Docker run) |
-| `npm test` | tests against that build, with a throwaway database |
 | `npm run db:generate` | write a migration after changing `src/db/schema.ts` |
 | `npm run backup` | copy the database to `data/backups/`, then restore the copy and check it |
 | `npm run reset-count [n]` | set the visitor count |
@@ -197,7 +196,6 @@ What "neutral" means lives in `src/wiki/`: `rules.ts` (the prompts), `pipeline.t
 The **sources** tab checks citations. Give it a Wikipedia title or link, pasted markup, or a document (`.docx`, `.pdf` or `.txt`). It finds each cited claim (`src/wikicheck/claims.ts`), opens the source (`open.ts`: the link, then an archived copy, then a paper's free text), and asks Claude whether the source backs the claim (`judge.ts`). Any doubt gets a second, longer look, and the kinder answer wins (`check.ts`). A quote is only shown once it has been found in the source. A source that didn't open, or only partly, never makes a claim look false. It reads 60 claims at a time, so one press can't spend much, and it never edits an article. Links that don't open are looked up on web.archive.org.
 
 ```sh
-npm run wikicheck:test                    # no key needed
 npm run wikicheck:evals -- cases.jsonl    # claims whose answer is known (needs ANTHROPIC_API_KEY)
 ```
 

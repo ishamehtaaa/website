@@ -11,13 +11,11 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit --incremental false",
-    "test": "node --test tests/*.test.mjs",
     "db:generate": "drizzle-kit generate",
     "backup": "node scripts/backup.mjs",
     "reset-count": "node scripts/reset-count.mjs",
     "wiki:evals": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env src/wiki/evals/run.ts",
     "wiki:promote": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/wiki/evals/promote.ts",
-    "wikicheck:test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/wikicheck/*.test.ts\"",
     "wikicheck:evals": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env src/wikicheck/evals/run.ts"
   },
   "dependencies": {

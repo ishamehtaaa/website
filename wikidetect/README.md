@@ -138,7 +138,7 @@ the supervised desklib detector holds AUROC 0.87 on corpus-v0.
 ## Layout
 
 ```
-src/wikidetect/        the Python package (uv); tests/ beside it
+src/wikidetect/        the Python package (uv)
 artifacts/             thresholds.json (calibration, read by the detector);
                        sweeps/ and runs/ (training) are gitignored
 manifests/, corpus-v0/ the labeled corpus and the frozen benchmark

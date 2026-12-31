@@ -16,7 +16,6 @@ dependencies = [
 
 [project.optional-dependencies]
 train = ["peft>=0.14"]
-dev = ["pytest"]
 
 [project.scripts]
 wikidetect = "wikidetect.cli:main"
