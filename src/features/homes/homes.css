@@ -4,46 +4,111 @@
 
 .homes-page {
   &:has(.hm-body) { max-width: 1240px; }
-  /* ---- the search as a sentence, beside the shore ---- */
+  /* ---- one sea: what's being looked for afloat on the left, the homes there are on the right ---- */
   .hm-top {
     display: grid;
-    @media (max-width: 640px) { margin-top: var(--space-3); }
-    gap: var(--space-3) var(--space-8);
+    gap: var(--space-4);
     margin-bottom: var(--space-3);
+    @media (max-width: 640px) { margin-top: var(--space-4); }
     /* lines up with the list and the map under it */
-    @media (min-width: 961px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; gap: 0 var(--space-5); }
+    @media (min-width: 961px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 0; }
   }
-  .hm-say {
-    max-width: 25em;
-    color: var(--muted);
-    font-size: 21px;
-    font-weight: 500;
-    letter-spacing: -0.015em;
-    line-height: 1.6;
-    text-wrap: pretty;
-    > b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; }
-    @media (min-width: 641px) { font-size: 26px; line-height: 1.6; }
-  }
-  .hm-bit { white-space: nowrap; }  /* the comma stays with its word */
-  .hm-word {
-    white-space: normal;
+  .hm-afloat {
+    --art: 38px;
     position: relative;
-    max-width: 100%;
+    display: grid;
+    grid-template-columns: 0.8fr 0.9fr 1.3fr 1.1fr 1.1fr;
+    align-items: start;
+    @media (min-width: 641px) { --art: 50px; }
+    @media (max-width: 350px) { --art: 31px; .hm-thing > b { font-size: 18px; svg { width: 18px; } } }
+    /* level with the shore's water */
+    @media (min-width: 961px) { padding-top: 47px; }
+    &::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: calc(100% - var(--art) - 5px);
+      height: 8px;
+      background: var(--foam);
+      mask: var(--wave-1) 0 0 / 24px 8px repeat-x;
+      z-index: 1;
+      pointer-events: none;
+      @media (min-width: 961px) { bottom: calc(100% - 47px - var(--art) - 5px); }
+      @media (prefers-reduced-motion: no-preference) { animation: hm-drift 6s linear infinite; }
+    }
+  }
+  .hm-thing {
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--strong);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    > b {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 32px;
+      margin-top: 12px;
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      @media (min-width: 641px) { height: 36px; font-size: 28px; svg { width: 26px; height: 26px; } }
+    }
+    &.on { > b, .hm-thing-note { color: var(--accent); } }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-md); }
+    @media (hover: hover) { &:hover > b { color: var(--accent); } }
+  }
+  .hm-thing-note { max-width: 100%; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; @media (min-width: 641px) { font-size: var(--text-sm); } }
+  .hm-art {
+    display: grid;
+    align-items: end;
+    justify-items: center;
+    height: var(--art);
+    svg { width: auto; height: var(--art); }
+    .hm-turtle { width: calc(var(--art) * 1.15); height: calc(var(--art) * 0.73); }
+    transform-origin: bottom;
+    @media (prefers-reduced-motion: no-preference) {
+      .hm-thing:is(:hover, :focus-visible) & { animation: hm-bob 1.4s ease-in-out infinite; }
+    }
+  }
+  .hm-mine {
+    display: flex;
+    gap: var(--space-5);
+    margin-left: auto;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    /* a line of its own under the tabs */
+    @media (max-width: 640px) { order: 1; width: 100%; padding-bottom: var(--space-1); .textlink { padding-block: 8px; } }
+  }
+  .hm-sortby {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    margin-left: auto;
     padding: 0;
     border: 0;
     background: none;
     color: var(--strong);
     font: inherit;
-    letter-spacing: inherit;
-    text-align: left;
+    font-size: var(--text-sm);
     cursor: pointer;
-    &::after { content: ""; position: absolute; inset: auto 0 0; height: 8px; background: var(--foam); mask: var(--wave-1) 0 0 / 24px 8px repeat-x; }
-    &.on { color: var(--accent); }
+    .hm-mine + & { margin-left: var(--space-5); }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    &.on { color: var(--accent); font-weight: 600; }
     &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-    @media (hover: hover) { &:hover { color: var(--accent); } &:hover::after { animation: hm-drift 1.2s linear infinite; } }
-    @media (prefers-reduced-motion: reduce) { &::after { animation: none !important; } }
+    @media (hover: hover) { &:hover { color: var(--accent); } }
+    @media (max-width: 640px) { width: 44px; min-height: 44px; justify-content: center; margin-left: 0; span { display: none; } svg { width: 22px; height: 22px; } }
   }
-  .hm-mine { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-2); font-size: var(--text-sm); }
 
   /* a house for each home, by rent, with a boat at each end of the range */
   .hm-shore {
@@ -55,7 +120,13 @@
       /* the sea, brighter between the boats */
       &::before, &::after { bottom: 34px; height: 8px; border-radius: 0; mask: var(--wave-1) 0 0 / 24px 8px repeat-x; }
       &::before { inset-inline: 0; background: var(--edge); }
-      &::after { background: var(--foam); }
+      /* the same water, showing from boat to boat */
+      &::after {
+        left: 0;
+        width: 100%;
+        background: var(--foam);
+        clip-path: inset(0 calc(100% - var(--in) - var(--to) * (100% - 2 * var(--in))) 0 calc(var(--in) + var(--from) * (100% - 2 * var(--in))));
+      }
       input { inset: auto 0 0; height: 66px; &::-webkit-slider-thumb { height: 66px; } &::-moz-range-thumb { height: 66px; } }
       @media (prefers-reduced-motion: no-preference) { &::before, &::after { animation: hm-drift 6s linear infinite; } }
     }
@@ -297,6 +368,7 @@
   }
   .hm-tabs {
     display: flex;
+    @media (min-width: 961px) { flex: 1; }
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
@@ -311,7 +383,7 @@
     /* one line, so the bar keeps its height. It slides if it has to */
     @media (max-width: 480px) { .tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } }
     /* been and hidden are in the sheet, until you're in one */
-    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 5):not([aria-pressed="true"]), .tab[aria-pressed="false"] .cnt { display: none; } }
+    @media (max-width: 640px) { flex-wrap: wrap; .tabs { flex: 1 1 0; } .tab:nth-child(n + 5):not([aria-pressed="true"]), .tab[aria-pressed="false"] .cnt { display: none; } }
   }
   .hm-switch { flex: none; min-width: 58px; min-height: 44px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
   .hm-clear { padding: 10px 0; }
@@ -633,6 +705,7 @@
 }
 
 @keyframes hm-drift { to { mask-position: 24px 0; } }
+@keyframes hm-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg); } }
 @keyframes hm-hop { 50% { transform: translateY(-14px); } }
 @keyframes hm-dive { 0% { transform: translateY(18px); } 70% { transform: translateY(-3px); } }
 

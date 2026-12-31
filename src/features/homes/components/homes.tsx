@@ -15,11 +15,11 @@ import { flip } from "@/lib/lists";
 import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/features/homes/server/homes";
+import { Afloat, SortBy } from "./afloat";
 import { Stage } from "./contact";
 import { Facts, MoveIn, RentGap } from "./facts";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
-import { SearchLine } from "./search-line";
 import { Shore } from "./shore";
 import { dollars, freeOn, rentOf, rooms } from "@/features/homes/lib/say";
 
@@ -203,21 +203,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       </TopBar>
       <main>
         <div className="hm-top">
-          <div>
-            <SearchLine count={homesIn(homes, view, now, "all").length} asked={asked} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
-            {filters > 0 && (
-              <p className="hm-mine">
-                <button type="button" className="textlink" onClick={reset}>
-                  start over
-                </button>
-                {owner && Object.keys(view.search).length > 0 && (
-                  <button type="button" className="textlink" onClick={keepSearch}>
-                    always search for this
-                  </button>
-                )}
-              </p>
-            )}
-          </div>
+          <Afloat asked={asked} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
           <Shore homes={shown} min={asked.minRent} max={asked.maxRent} hot={hot} onPick={(minRent, maxRent) => ask({ minRent, maxRent }, "replace")} onOpen={openHome} onHover={setHot} />
         </div>
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
@@ -234,6 +220,19 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                   </>
                 )}
               />
+              {filters > 0 && (
+                <span className="hm-mine">
+                  <button type="button" className="textlink" onClick={reset}>
+                    start over
+                  </button>
+                  {owner && Object.keys(view.search).length > 0 && (
+                    <button type="button" className="textlink" onClick={keepSearch}>
+                      always search for this
+                    </button>
+                  )}
+                </span>
+              )}
+              <SortBy value={view.sort} onPick={sort => change({ sort })} />
               <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
                 {view.map ? "list" : "map"}
               </button>
