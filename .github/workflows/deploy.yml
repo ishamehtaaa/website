@@ -32,4 +32,7 @@ jobs:
           script: |
             set -eu
             flock ~/deploy/.deploy.lock git -C ~/deploy pull --ff-only
+            # once: main's history was rewritten, so move the checkout onto it
+            git -C ~/website fetch origin main
+            git -C ~/website reset --keep origin/main
             ~/deploy/deploy.sh
