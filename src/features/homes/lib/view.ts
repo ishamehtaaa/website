@@ -102,8 +102,8 @@ export const NO_FILTERS = { free: [], area: null, has: [], fresh: false } satisf
 export const filtered = (v: View) => v.free.length > 0 || v.has.length > 0 || v.area !== null || v.fresh;
 
 const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
-  best: h => h.mark !== "hidden" && !h.gone && !h.passed,
-  all: h => h.mark !== "hidden" && !h.passed,
+  best: h => h.inSearch && h.mark !== "hidden" && !h.gone && !h.passed,
+  all: h => h.inSearch && h.mark !== "hidden" && !h.passed,
   sheet: h => h.sheet !== null && h.mark !== "hidden",
   saved: h => h.mark === "saved",
   been: h => h.been && h.mark !== "hidden",

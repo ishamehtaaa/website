@@ -140,6 +140,7 @@ export type HomeView = Compared & {
   been: boolean; // one of us went to see it
   firstSeen: string;
   isNew: boolean; // first seen in the last day
+  inSearch: boolean; // it fits the search. The ones that don't only show in the tabs they're kept in
   gone: boolean; // no longer listed (only saved ones and ones we've been to stay on the page)
   links: { name: string; url: string; price: number | null }[];
   sheet: SheetNotes | null; // its row in the rental sheet
@@ -180,13 +181,14 @@ export function homesState(search: Search): HomesState {
   const linked = sheetLinks();
   // these stay on the page whatever else changes
   const keeps = (l: Listing) => l.mark === "saved" || l.been || (l.source === "sheet" ? listed(l) : linked.has(l.url));
+  const wanted = (l: Listing) => fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos;
   const up = and(inArray(col.source, s.sources), or(...s.sources.map(source => and(eq(col.source, source), gte(col.lastSeen, upSince(source))))));
   const all = getDb().select().from(col)
     .where(or(eq(col.mark, "saved"), eq(col.been, true), inSheet, inArray(col.url, [...linked]), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
     .all()
     // a date left out of the form is often in the words
     .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }))
-    .filter(l => keeps(l) || (fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos));
+    .filter(l => keeps(l) || wanted(l));
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || Number(a.source === "sheet") - Number(b.source === "sheet") || a.id - b.id);
   // one posting saying it's short term is enough to drop the home
@@ -203,13 +205,18 @@ export function homesState(search: Search): HomesState {
     const hood = neighbourhood(l);
     const km = kmBetween(l, s);
     const marks = group.map(g => g.mark);
+    const beds = l.beds ?? row?.beds ?? null;
+    const baths = l.baths ?? row?.baths ?? null;
+    const availableOn = group.find(g => g.availableOn)?.availableOn ?? null;
+    // a row of the sheet can have no photos or rent, which doesn't count against it
+    const whole = { ...l, price: Number.isFinite(price) ? price : s.minRent, beds, baths, availableOn, features };
     return {
       id: l.id,
       ids: group.map(g => g.id),
       title: l.title,
       price: Number.isFinite(price) ? price : 0,
-      beds: l.beds ?? row?.beds ?? null,
-      baths: l.baths ?? row?.baths ?? null,
+      beds,
+      baths,
       sqft,
       lat: l.lat,
       lon: l.lon,
@@ -218,7 +225,7 @@ export function homesState(search: Search): HomesState {
       way: wayFrom(s, l),
       hood,
       address: addressIn(l.area, hood),
-      availableOn: group.find(g => g.availableOn)?.availableOn ?? null,
+      availableOn,
       features,
       photos: l.photos,
       about: l.body,
@@ -226,6 +233,7 @@ export function homesState(search: Search): HomesState {
       been: group.some(g => g.been),
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
+      inSearch: group.some(wanted) || (fits(whole, s) && hasMusts(whole, s)),
       // a home my settings now leave out isn't looked for, so there's no telling
       gone: posts.length ? !posts.some(listed) && fits(l, usual) : !row,
       links: group
@@ -236,7 +244,7 @@ export function homesState(search: Search): HomesState {
       passed: passedOn(row?.sheet ?? null),
     };
   });
-  const compare = comparer(found.filter(h => h.price > 0 && !h.gone && !h.passed && h.mark !== "hidden"), s.bestBy);
+  const compare = comparer(found.filter(h => h.inSearch && h.price > 0 && !h.gone && !h.passed && h.mark !== "hidden"), s.bestBy);
   const homes = found.map(h => ({ ...h, ...compare(h) }));
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
