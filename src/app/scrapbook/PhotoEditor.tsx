@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Field, Modal } from "@/components/Modal";
 import { errorMessage } from "@/lib/api";
+import type { Item, PhotoCrop } from "@/lib/types";
 import { downscale } from "@/lib/photos";
 
 type Photo = { content: string; caption: string };
@@ -28,28 +29,31 @@ function draw(canvas: HTMLCanvasElement, image: HTMLImageElement, turns: number,
   ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
 }
 
-export function PhotoEditor({ file, title, upload, done }: {
-  file: File;
-  title: string;
-  upload: (photo: Photo) => Promise<void>;
-  done: (added: true | null) => void;
-}) {
+type EditorProps = { done: (saved: true | null) => void } & (
+  | { file: File; title: string; upload: (photo: Photo) => Promise<void> }
+  | { item: Item; save: (changes: { caption: string; crop: PhotoCrop }) => Promise<void> }
+);
+
+export function PhotoEditor(props: EditorProps) {
+  const item = "item" in props ? props.item : null;
+  const source = "file" in props ? props.file : `/api/items/${props.item.id}/image?original=1`;
+  const { done } = props;
   const pointer = useRef({ x: 0, y: 0 });
   const preview = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<HTMLImageElement>();
   const [error, setError] = useState("");
-  const [turns, setTurns] = useState(0);
-  const [crop, setCrop] = useState(full);
+  const [turns, setTurns] = useState(item?.crop?.turns ?? 0);
+  const [crop, setCrop] = useState<Crop>(item?.crop ?? full);
   const [cropping, setCropping] = useState(false);
 
   useEffect(() => {
-    const url = URL.createObjectURL(file);
+    const url = typeof source === "string" ? source : URL.createObjectURL(source);
     const img = new Image();
     img.onload = () => setImage(img);
     img.onerror = () => setError("couldn't open this photo");
     img.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (typeof source !== "string") return () => URL.revokeObjectURL(url);
+  }, [source]);
 
   const frame = cropping ? full : crop;
   useEffect(() => {
@@ -75,24 +79,29 @@ export function PhotoEditor({ file, title, upload, done }: {
   async function submit(data: FormData) {
     if (!image) return;
     try {
+      const caption = String(data.get("caption") ?? "").trim();
+      if ("save" in props) {
+        await props.save({ caption, crop: { ...crop, turns } });
+        return done(true);
+      }
       let content;
       if (!turns && crop.left === 0 && crop.top === 0 && crop.right === 1 && crop.bottom === 1) {
-        content = await downscale(file);
+        content = await downscale(props.file);
       } else {
         const canvas = document.createElement("canvas");
         draw(canvas, image, turns, crop);
         content = canvas.toDataURL("image/webp", 0.9);
       }
       if (!content || content === "data:,") throw new Error();
-      await upload({ content, caption: String(data.get("caption") ?? "").trim() });
+      await props.upload({ content, caption });
       done(true);
     } catch (err) {
-      setError(errorMessage(err, "couldn't add this photo. try again"));
+      setError(errorMessage(err, "couldn't save this photo. try again"));
     }
   }
 
   return (
-    <Modal title={title} okDisabled={!image} onCancel={() => done(null)} onSubmit={submit}>
+    <Modal title={"title" in props ? props.title : "edit photo"} okLabel={item ? "save" : "add"} okDisabled={!image} onCancel={() => done(null)} onSubmit={submit}>
       {error && <p role="alert">{error}</p>}
       <div className="photo-preview">
         <canvas ref={preview} role="img" aria-label="photo preview" />
@@ -134,7 +143,7 @@ export function PhotoEditor({ file, title, upload, done }: {
         <button type="button" className="textlink" onClick={() => { setCrop(full); setTurns(0); setCropping(false); if (image) setError(""); }}>reset</button>
       </div>
       <Field label="caption (optional)">
-        <input name="caption" placeholder="say something…" maxLength={200} />
+        <input name="caption" defaultValue={item?.caption ?? ""} placeholder="say something…" maxLength={200} />
       </Field>
     </Modal>
   );

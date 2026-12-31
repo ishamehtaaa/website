@@ -21,9 +21,11 @@ export const PATCH = route<Params>(async (req, { id }) => {
   // each arrow key press on an item is a move, so this leaves room for a lot
   if (!access.owner) rateLimit(`move:${clientKey(req)}`, 300, 10 * 60_000);
   const body = await readJson(req, 10_000);
-  if (body.content !== undefined || body.caption !== undefined) {
+  if (body.content !== undefined || body.caption !== undefined || body.crop !== undefined) {
     await requireOwner();
-    editItem(item, body);
+    const saved = await editItem(item, body);
+    updateItem(item.id, body);
+    return Response.json({ ok: true, content: saved.content, caption: saved.caption, crop: saved.crop });
   }
   updateItem(item.id, body);
   return Response.json({ ok: true });

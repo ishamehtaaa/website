@@ -190,13 +190,21 @@ export function Scrapbook({
     };
   }, []);
 
-  // Mine only: what a note says, where a link goes, a photo's caption.
+  // Only the owner can change the contents of an existing item.
   async function edit(id: number) {
     const item = items.find(it => it.id === id);
     if (!item) return;
+    async function save(body: { content?: string; caption?: string; crop?: Item["crop"] }) {
+      const saved = await api<Pick<Item, "content" | "caption" | "crop">>(`/api/items/${id}`, { method: "PATCH", body });
+      setItems(list => list.map(it => it.id === id ? { ...it, ...saved } : it));
+    }
+    if (item.type === "image") {
+      await ask<true>(done => <PhotoEditor item={item} save={save} done={done} />);
+      return;
+    }
     const change = await ask<{ content?: string; caption?: string }>(done => (
       <Modal
-        title={`edit ${item.type === "image" ? "caption" : item.type}`}
+        title={`edit ${item.type}`}
         okLabel="save"
         look="primary plank"
         onCancel={() => done(null)}
@@ -206,7 +214,6 @@ export function Scrapbook({
           done({ content: item.type === "link" && content ? withScheme(content) : content, caption: text("caption") });
         }}
       >
-        {item.type === "image" && <img className="caption-preview" src={item.content} alt={item.caption || "photo preview"} />}
         {item.type === "note" && (
           <Field label="note">
             <textarea name="content" defaultValue={item.content} maxLength={2000} required />
@@ -218,21 +225,13 @@ export function Scrapbook({
           </Field>
         )}
         {item.type !== "note" && (
-          <Field label={item.type === "link" ? "label (optional)" : "caption"}>
+          <Field label="label (optional)">
             <input name="caption" defaultValue={item.caption ?? ""} maxLength={200} />
           </Field>
         )}
       </Modal>
     ));
-    if (!change) return;
-    await attempt("couldn't save that", async () => {
-      await api(`/api/items/${id}`, { method: "PATCH", body: change });
-      setItems(list =>
-        list.map(it =>
-          it.id === id ? { ...it, content: change.content ?? it.content, caption: change.caption === undefined ? it.caption : change.caption || null } : it,
-        ),
-      );
-    });
+    if (change) await attempt("couldn't save that", () => save(change));
   }
 
   // ---- adding things ----

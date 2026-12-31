@@ -61,7 +61,7 @@ Friends and private boards both have **share link**, which makes a view-only lin
 
 To switch the board at `/scrapbook`, open another public board and choose **board ⋯ → make main**. The old board stays public at its own address. The original board's address is `/scrapbook/main`.
 
-Pick, paste or drop photos to preview them one at a time. Choose **crop** and drag a corner or use its arrow keys. **rotate** turns the photo a quarter turn. Only the finished picture is uploaded.
+Pick, paste or drop photos to preview them one at a time. Choose **crop** and drag a corner or use its arrow keys. **rotate** turns the photo a quarter turn. Only the finished picture is uploaded. To crop it later, choose **edit → crop**. **reset** restores the uploaded picture. A public photo may already be cached or saved by visitors.
 
 Moving things:
 - **mouse**: drag to move, drag the corner dot to resize.

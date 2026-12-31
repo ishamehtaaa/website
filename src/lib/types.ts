@@ -3,11 +3,12 @@
 import type { bookshelf, moneyDocuments, moneyFriends, moneySplits, moneyTransactions, scrapbook } from "@/db/schema";
 
 // Rows as the browser sees them. Type-only, so no server code ships with them.
+export type PhotoCrop = { left: number; top: number; right: number; bottom: number; turns: number };
 type ScrapRow = typeof scrapbook.$inferSelect;
 export type ItemType = ScrapRow["type"];
 // content is note text, a link URL, or (for photos) the URL the image is
 // served from; mx/my/mscale are the phone layout, null until placed on a phone
-export type Item = Omit<ScrapRow, "boardId" | "createdAt" | "deletedAt">;
+export type Item = Omit<ScrapRow, "original" | "boardId" | "createdAt" | "deletedAt">;
 // something removed from a board, and when
 export type TrashedItem = Item & { deletedAt: string };
 

@@ -366,13 +366,12 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 }
 
 .scrapbook-page {
-  .caption-preview, .photo-preview canvas {
+  .photo-preview canvas {
     display: block;
     max-width: 100%;
     max-height: min(36dvh, 320px);
     margin-inline: auto;
   }
-  .caption-preview { margin-bottom: var(--space-3); }
   .photo-preview {
     position: relative;
     width: fit-content;

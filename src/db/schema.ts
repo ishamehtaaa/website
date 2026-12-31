@@ -2,7 +2,7 @@ import type { Feature, HomeSettings, Source } from "../homes/types.ts";
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { RecipeDetails } from "../lib/recipe-draft";
-import { POST_KINDS, PROJECT_STATUSES, VISIBILITIES } from "../lib/types";
+import { type PhotoCrop, POST_KINDS, PROJECT_STATUSES, VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
 const createdAt = () =>
@@ -40,6 +40,9 @@ export const scrapbook = sqliteTable(
     // note text, image data URL, or link URL
     content: text("content").notNull(),
     caption: text("caption"),
+    // Only cropped photos need a second copy. Never sent with the board.
+    original: text("original"),
+    crop: text("crop", { mode: "json" }).$type<PhotoCrop>(),
     x: real("x").notNull().default(40),
     y: real("y").notNull().default(40),
     rotation: real("rotation").notNull().default(0),

@@ -5,11 +5,14 @@ import type { ScrapItem } from "@/db/schema";
 import { MAX_SCALE, MIN_SCALE, type Item, type ItemType, type TrashedItem } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { HttpError, notFound, numberIn, optionalText, requiredText } from "./http";
+import { cropKey, readCrop, renderCrop } from "./photo-crop";
 import { imageDataUrl } from "./images";
 
 // Photos are stored as data URLs but sent to the page as their own cacheable URL.
-function toItem({ boardId, createdAt, deletedAt, ...item }: ScrapItem): Item {
-  return { ...item, content: item.type === "image" ? `/api/items/${item.id}/image` : item.content };
+function toItem({ boardId, createdAt, deletedAt, original, ...item }: ScrapItem): Item {
+  if (item.type !== "image") return item;
+  const version = item.crop ? `?crop=${cropKey(item.crop)}` : "";
+  return { ...item, content: `/api/items/${item.id}/image${version}` };
 }
 
 export function listItems(boardId: number): Item[] {
@@ -38,7 +41,7 @@ const maxBytes = () => (Number(process.env.SCRAPBOOK_MAX_MB) || 500) * 1_000_000
 function checkRoom(content: string) {
   // octet_length answers from each row's header, without reading the photos
   const { used } = getDb()
-    .select({ used: sql<number>`coalesce(sum(octet_length(${t.scrapbook.content})), 0)` })
+    .select({ used: sql<number>`coalesce(sum(octet_length(${t.scrapbook.content}) + coalesce(octet_length(${t.scrapbook.original}), 0)), 0)` })
     .from(t.scrapbook)
     .get()!;
   if (used + Buffer.byteLength(content) > maxBytes()) throw new HttpError(507, "the scrapbook is full right now");
@@ -92,15 +95,29 @@ export function createItem(boardId: number, body: Record<string, unknown>, { cap
 }
 
 // What it says: a note's words, a link's address, a photo's or link's caption.
-export function editItem(item: ScrapItem, body: Record<string, unknown>) {
+export async function editItem(item: ScrapItem, body: Record<string, unknown>) {
   const changes: Partial<ScrapItem> = {};
   if (body.content !== undefined) {
-    if (item.type === "image") throw new HttpError(400, "a photo can't be swapped, only its caption");
+    if (item.type === "image") throw new HttpError(400, "a photo can't be swapped");
     changes.content = requiredText(body.content, 2000, "content");
     if (item.type === "link" && !isHttpUrl(changes.content)) throw new HttpError(400, "links must start with http:// or https://");
   }
   if (body.caption !== undefined) changes.caption = optionalText(body.caption, 200);
-  getDb().update(t.scrapbook).set(changes).where(eq(t.scrapbook.id, item.id)).run();
+  if (body.crop !== undefined) {
+    if (item.type !== "image") throw new HttpError(400, "only photos can be cropped");
+    const crop = readCrop(body.crop);
+    if (cropKey(crop) !== cropKey(item.crop)) {
+      const original = item.original ?? item.content;
+      changes.crop = crop;
+      changes.original = crop ? original : null;
+      changes.content = crop ? await renderCrop(original, crop) : original;
+    }
+  }
+  if (!Object.keys(changes).length) return toItem(item);
+  const saved = getDb().update(t.scrapbook).set(changes)
+    .where(and(eq(t.scrapbook.id, item.id), isNull(t.scrapbook.deletedAt))).returning().get();
+  if (!saved) throw notFound();
+  return toItem(saved);
 }
 
 // Move/resize/restack. Desktop sends x/y/scale, phones send mx/my/mscale, so
