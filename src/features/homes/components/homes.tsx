@@ -23,6 +23,8 @@ import { dollars, freeName, rooms } from "@/features/homes/lib/say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
+export type Change = Partial<Pick<HomeView, "mark" | "been">>;
+
 const LAST = "homes:view"; // the last search, tab and sort, on this device
 
 const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).replace("T", " ")} options={{ timeStyle: "short" }} />;
@@ -126,12 +128,12 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     await attempt("couldn't start a check", () => api("/api/homes/check", { method: "POST" }));
     router.refresh();
   }
-  async function mark(h: HomeView, to: HomeView["mark"]) {
+  async function mark(h: HomeView, to: Change) {
     const done = await attempt("couldn't save that", async () => {
-      await api("/api/homes/listings", { method: "PATCH", body: { ids: h.ids, mark: to } });
+      await api("/api/homes/listings", { method: "PATCH", body: { ids: h.ids, ...to } });
       return true;
     });
-    if (done && to === "hidden") flash(`hid the ${dollars(h.price)} one in ${h.hood}`, { ms: 8000, action: { label: "undo", run: () => void mark(h, h.mark) } });
+    if (done && to.mark === "hidden") flash(`hid the ${dollars(h.price)} one in ${h.hood}`, { ms: 8000, action: { label: "undo", run: () => void mark(h, { mark: h.mark }) } });
     router.refresh();
   }
 
@@ -253,7 +255,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               <ul className="hm-list">{shown.map(card)}</ul>
             ) : (
               <p className="note">
-                {filtered(view) ? "no matches" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}
+                {filtered(view) ? "no matches" : view.tab === "been" ? "nowhere yet" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}
               </p>
             )}
           </div>
@@ -286,7 +288,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           hasNext={at >= 0 && at < shown.length - 1}
           onClose={closeHome}
           onMap={() => showOnMap(open)}
-          onMark={owner ? to => (to === "hidden" && closeHome(), mark(open, to)) : null}
+          onMark={owner ? to => (to.mark === "hidden" && closeHome(), mark(open, to)) : null}
         />
       )}
     </>
@@ -369,7 +371,7 @@ function Choice({
   );
 }
 
-// The whole card opens the home. Save and hide sit on top of that.
+// The whole card opens the home. Its marks sit on top of that.
 function Card({
   home: h,
   today,
@@ -385,13 +387,14 @@ function Card({
   lit: boolean;
   onOpen: () => void;
   onHover: (on: boolean) => void;
-  onMark: ((to: HomeView["mark"]) => void) | null;
+  onMark: ((to: Change) => void) | null;
 }) {
   return (
     <li className={cx("hm-home", lit && "lit")} onPointerEnter={e => e.pointerType === "mouse" && onHover(true)} onPointerLeave={() => onHover(false)}>
       <div className="hm-thumb">
         <img src={h.photos[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
         {rank && <b className="hm-plate" aria-label={`best pick number ${rank}`}>{rank}</b>}
+        {h.been && <b className="hm-been">been there</b>}
         <span>{plural(h.photos.length, "photo")}</span>
       </div>
       <div className="hm-text">
@@ -420,13 +423,16 @@ function Card({
   );
 }
 
-export function Marks({ home: h, onMark }: { home: HomeView; onMark: (to: HomeView["mark"]) => void }) {
+export function Marks({ home: h, onMark }: { home: HomeView; onMark: (to: Change) => void }) {
   return (
     <div className="hm-marks">
-      <Chip on={h.mark === "saved"} onClick={() => onMark(h.mark === "saved" ? null : "saved")}>
+      <Chip on={h.mark === "saved"} onClick={() => onMark({ mark: h.mark === "saved" ? null : "saved" })}>
         {h.mark === "saved" ? "saved" : "save"}
       </Chip>
-      <Chip on={h.mark === "hidden"} onClick={() => onMark(h.mark === "hidden" ? null : "hidden")}>
+      <Chip on={h.been} onClick={() => onMark({ been: !h.been })}>
+        been there
+      </Chip>
+      <Chip on={h.mark === "hidden"} onClick={() => onMark({ mark: h.mark === "hidden" ? null : "hidden" })}>
         {h.mark === "hidden" ? "unhide" : "hide"}
       </Chip>
     </div>

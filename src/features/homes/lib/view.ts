@@ -3,7 +3,7 @@
 import type { HomeView } from "../server/homes.ts";
 import { FEATURES, type Feature, type HomeSettings } from "./types.ts";
 
-export const TABS = ["best", "all", "saved", "hidden"] as const;
+export const TABS = ["best", "all", "saved", "been", "hidden"] as const;
 export type Tab = (typeof TABS)[number];
 export const SORTS = ["best first", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -105,6 +105,7 @@ const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
   best: h => h.mark !== "hidden" && !h.gone,
   all: h => h.mark !== "hidden",
   saved: h => h.mark === "saved",
+  been: h => h.been && h.mark !== "hidden",
   hidden: h => h.mark === "hidden",
 };
 const ORDER: Record<Sort, (a: HomeView, b: HomeView) => number> = {

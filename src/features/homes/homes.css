@@ -104,7 +104,8 @@
       &[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px var(--accent); font-weight: 600; }
     }
     @media (min-width: 961px) { padding: 0; }
-    @media (max-width: 480px) { .tabs { gap: var(--space-2); } }
+    /* one line, so the bar keeps its height. It slides if it has to */
+    @media (max-width: 480px) { .tabs { flex-wrap: nowrap; gap: var(--space-2); min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
   }
   .hm-switch { min-width: 58px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
   .hm-filters {
@@ -253,7 +254,21 @@
     line-height: 1;
     text-align: center;
   }
-  .hm-marks { position: relative; display: flex; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; } }
+  /* stamped on the photo once I've been to see it */
+  .hm-been {
+    position: absolute;
+    right: 6px;
+    top: 10px;
+    padding: 3px 6px;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.9);
+    color: #a33a28;
+    font-size: var(--text-xs);
+    line-height: 1.1;
+    rotate: 6deg;
+  }
+  .hm-marks { position: relative; display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; @media (max-width: 640px) { padding-inline: 9px; } } }
 
   /* ---- the map ---- */
   .hm-where {
@@ -287,6 +302,7 @@
     white-space: nowrap;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
   }
+  .hm-pin.been span { background: #5d6b73; }
   .hm-pin.saved span { background: #b3412e; }
   .hm-pin.picked span { background: #111; }
   .hm-map.dots .hm-pin:not(.picked) span { width: 16px; height: 16px; padding: 0; font-size: 0; }

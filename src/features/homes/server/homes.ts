@@ -131,9 +131,10 @@ export type HomeView = Compared & {
   photos: string[];
   about: string; // the posting's own words
   mark: "saved" | "hidden" | null;
+  been: boolean; // I went to see it
   firstSeen: string;
   isNew: boolean; // first seen in the last day
-  gone: boolean; // no longer listed (only saved ones stay on the page)
+  gone: boolean; // no longer listed (only saved ones and ones I've been to stay on the page)
   links: { source: Source; url: string; price: number | null }[];
 };
 
@@ -146,6 +147,9 @@ export type HomesState = {
   checking: boolean;
   trouble: { source: Source; error: string; waitUntil: string | null }[];
 };
+
+// these stay on the page whatever else changes
+const keeps = (l: Pick<Listing, "mark" | "been">) => l.mark === "saved" || l.been;
 
 const sourceRows = () => new Map(getDb().select().from(t.homeSources).all().map(r => [r.source, r]));
 
@@ -161,19 +165,19 @@ export function homesState(search: Search): HomesState {
   };
   const listed = (l: Listing) => l.lastSeen >= upSince(l.source);
   // Old listings are never deleted, so the database leaves out what it can
-  // before the rest get their words read. Saved ones stay whatever else changes.
+  // before the rest get their words read. The ones that stay (keeps) always come along.
   const col = t.homeListings;
   const up = and(inArray(col.source, s.sources), or(...s.sources.map(source => and(eq(col.source, source), gte(col.lastSeen, upSince(source))))));
   const all = getDb().select().from(col)
-    .where(or(eq(col.mark, "saved"), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
+    .where(or(eq(col.mark, "saved"), eq(col.been, true), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
     .all()
     // a date left out of the form is often in the words
     .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }))
-    .filter(l => l.mark === "saved" || (fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos));
+    .filter(l => keeps(l) || (fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos));
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
   // one posting saying it's short term is enough to drop the home
-  const kept = groupSame(all).filter(g => g.some(l => l.mark === "saved") || !g.some(l => shortTerm(l.title, l.body, l.firstSeen.slice(0, 10))));
+  const kept = groupSame(all).filter(g => g.some(keeps) || !g.some(l => shortTerm(l.title, l.body, l.firstSeen.slice(0, 10))));
   const found = kept.map((group): Omit<HomeView, keyof Compared> => {
     const [l] = group;
     // the postings fill in each other's blanks. The rent is the lowest one still up
@@ -204,6 +208,7 @@ export function homesState(search: Search): HomesState {
       photos: l.photos,
       about: l.body,
       mark: marks.includes("saved") ? "saved" : marks.includes("hidden") ? "hidden" : null,
+      been: group.some(g => g.been),
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
       // a home my settings now leave out isn't looked for, so there's no telling
@@ -228,10 +233,12 @@ export function homesState(search: Search): HomesState {
   };
 }
 
-export function markHomes(ids: unknown, mark: unknown) {
+export function markHomes(ids: unknown, { mark, been }: { mark?: unknown; been?: unknown }) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !ids.every(Number.isSafeInteger)) throw new HttpError(400, "which home?");
-  if (mark !== null && mark !== "saved" && mark !== "hidden") throw new HttpError(400, "expected saved, hidden or nothing");
-  getDb().update(t.homeListings).set({ mark }).where(inArray(t.homeListings.id, ids)).run();
+  if (mark === undefined && been === undefined) throw new HttpError(400, "nothing to change");
+  if (mark !== undefined && mark !== null && mark !== "saved" && mark !== "hidden") throw new HttpError(400, "expected saved, hidden or nothing");
+  if (been !== undefined && typeof been !== "boolean") throw new HttpError(400, "been there or not?");
+  getDb().update(t.homeListings).set({ mark, been }).where(inArray(t.homeListings.id, ids)).run();
 }
 
 // ---- looking ----

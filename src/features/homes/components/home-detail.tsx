@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Out } from "@/components/out";
 import { FEATURE_NAMES } from "@/features/homes/lib/types";
 import type { HomeView } from "@/features/homes/server/homes";
-import { Marks } from "./homes";
+import { Marks, type Change } from "./homes";
 import { Facts, MoveIn, RentGap } from "./facts";
 import { dollars, googleMap, rooms } from "@/features/homes/lib/say";
 
@@ -31,7 +31,7 @@ export function HomeDetail({
   onStep: ((by: 1 | -1) => void) | null;
   onClose: () => void;
   onMap: () => void;
-  onMark: ((to: HomeView["mark"]) => void) | null;
+  onMark: ((to: Change) => void) | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);

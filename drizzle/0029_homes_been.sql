@@ -1,0 +1,1 @@
+ALTER TABLE `home_listings` ADD `been` integer DEFAULT false NOT NULL;

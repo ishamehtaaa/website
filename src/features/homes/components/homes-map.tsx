@@ -86,12 +86,13 @@ export function HomesMap({
       const ids = here.map(h => h.id);
       const isPicked = ids.some(id => picked.includes(id) || id === hot);
       const price = `$${(Math.min(...here.map(h => h.price)) / 1000).toFixed(1)}k`;
+      const been = here.every(h => h.been);
       L.marker([here[0].lat, here[0].lon], {
-        title: `${price}, ${here[0].hood}`,
+        title: `${price}, ${here[0].hood}${been ? ", been there" : ""}`,
         zIndexOffset: isPicked ? 1000 : 0,
         icon: L.divIcon({
-          className: cx("hm-pin", isPicked && "picked", here.some(h => h.mark === "saved") && "saved"),
-          html: `<span>${here.length > 1 ? `${here.length} from ${price}` : price}</span>`,
+          className: cx("hm-pin", isPicked && "picked", been && "been", here.some(h => h.mark === "saved") && "saved"),
+          html: `<span>${been ? "✓ " : ""}${here.length > 1 ? `${here.length} from ${price}` : price}</span>`,
           iconSize: [0, 0],
         }),
       })
