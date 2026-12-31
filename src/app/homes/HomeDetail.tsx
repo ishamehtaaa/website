@@ -4,8 +4,8 @@ import { Out } from "@/components/Out";
 import { FEATURE_NAMES } from "@/homes/types";
 import type { HomeView } from "@/server/homes";
 import { Marks } from "./Homes";
-import { Compare } from "./Compare";
-import { dollars, freeOn, googleMap, rooms } from "./say";
+import { Facts, MoveIn, RentGap } from "./Facts";
+import { dollars, googleMap, rooms } from "./say";
 
 // One home, over the list: every photo, everything the posting says, and
 // where to go from there. A native <dialog>, the whole screen on a phone. The
@@ -117,13 +117,14 @@ export function HomeDetail({
             <div className="hm-detail-top">
               <div>
                 <p className="hm-price">
-                  {dollars(h.price)} {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
+                  {dollars(h.price)} <RentGap home={h} /> {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
                 </p>
-                <p className="hm-rooms">{rooms(h)}</p>
-                <p>{freeOn(h, today)}</p>
+                <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
+                <Facts home={h} />
               </div>
-              {onMark && <Marks home={h} onMark={onMark} />}
+              <MoveIn home={h} today={today} />
             </div>
+            {onMark && <Marks home={h} onMark={onMark} />}
 
             <div className="hm-links">
               {h.links.map((l, i) => {
@@ -144,7 +145,7 @@ export function HomeDetail({
                 <b>{h.hood}</b>, {h.km < 0.3 ? `right by ${place}` : `${h.km.toFixed(1)} km ${h.way} of ${place}`}
               </p>
               {h.address && <p>{h.address}</p>}
-              {h.rough && <p className="hint">the pin is only good to about a kilometre</p>}
+              {h.rough && <p className="hint">approximate</p>}
               <div className="hm-links">
                 <button type="button" className="btn" onClick={onMap}>
                   show on the map
@@ -153,11 +154,6 @@ export function HomeDetail({
                   google maps
                 </Out>
               </div>
-            </section>
-
-            <section>
-              <h2 className="shead">next to the others</h2>
-              <Compare home={h} />
             </section>
 
             {h.features.length > 0 && (

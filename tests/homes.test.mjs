@@ -228,10 +228,10 @@ describe("the page", () => {
     const friend = site.from("192.0.2.12", link.headers.getSetCookie()[0].split(";")[0]);
     await me("PUT", "/api/homes/settings", DEFAULTS);
     const seen = (await friend("GET", "/homes?beds=1&near=Yaletown")).bytes.toString();
-    assert.match(seen, /only you see this search/);
+    assert.match(seen, /back to usual/);
     assert.match(seen, /looking for more/);
-    assert.doesNotMatch(seen, /make this the usual one/);
-    assert.doesNotMatch((await me("GET", "/homes")).bytes.toString(), /only you see this search/);
+    assert.doesNotMatch(seen, /save as usual/);
+    assert.doesNotMatch((await me("GET", "/homes")).bytes.toString(), /back to usual/);
   });
   test("settings are checked and kept", async () => {
     const put = part => me("PUT", "/api/homes/settings", { ...DEFAULTS, ...part });

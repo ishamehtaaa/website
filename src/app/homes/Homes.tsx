@@ -11,10 +11,10 @@ import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SO
 import { api } from "@/lib/api";
 import { cx, plural } from "@/lib/text";
 import type { HomesState, HomeView } from "@/server/homes";
-import { Compare, TICK_FOR } from "./Compare";
+import { Facts, MoveIn, RentGap } from "./Facts";
 import { HomeDetail } from "./HomeDetail";
 import { HomesMap } from "./HomesMap";
-import { dollars, freeName, freeOn, rooms } from "./say";
+import { dollars, freeName, rooms } from "./say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
@@ -145,7 +145,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const ranks = new Map(view.tab === "best" ? homesIn(homes, { ...view, sort: SORTS[0] }, now).map((h, i) => [h.id, i + 1]) : []);
   const at = open ? shown.findIndex(h => h.id === open.id) : -1;
   const card = (h: HomeView) => (
-    <Card key={h.id} home={h} place={s.place} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} onMark={owner ? to => mark(h, to) : null} />
+    <Card key={h.id} home={h} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} onMark={owner ? to => mark(h, to) : null} />
   );
 
   return (
@@ -161,21 +161,19 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         <SearchFields ask={s} usual={usual} places={places} onPick={ask} />
         {Object.keys(view.search).length > 0 && (
           <p className="hint hm-mine">
-            only you see this search
             <button type="button" className="textlink" onClick={backToUsual}>
-              back to the usual one
+              back to usual
             </button>
             {owner && (
               <button type="button" className="textlink" onClick={keepSearch}>
-                make this the usual one
+                save as usual
               </button>
             )}
           </p>
         )}
         <p className="hint">
           {s.paused ? "checks are paused" : checking ? "checking now" : state.checkedAt ? <>checked <Time iso={state.checkedAt} /></> : "not checked yet"}
-          {looking && ", and looking for more that fit this search in the next few minutes"}
-          {state.waiting > 0 && `, ${state.waiting} still to look at`}
+          {looking && ", looking for more"}
           {owner && !checking && (
             <>
               {" · "}
@@ -241,17 +239,11 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           </div>
 
           <div className="hm-results">
-            {view.tab === "best" && shown.length > 0 && (
-              <p className="meta hm-how">
-                the {shown.length} best of {matching(homes, view, today).length}, by ticks. A home gets one for {s.bestBy.map(b => TICK_FOR[b]).join(", ")}. On a tie, the cheaper one wins.
-                {owner && <> <a className="textlink" href="/homes/settings">change what gets a tick</a></>}
-              </p>
-            )}
             {shown.length ? (
               <ul className="hm-list">{shown.map(card)}</ul>
             ) : (
               <p className="note">
-                {filtered(view) ? "nothing here matches those filters" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "nothing yet, still looking" : "nothing fits right now"}
+                {filtered(view) ? "no matches" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}
               </p>
             )}
           </div>
@@ -349,7 +341,6 @@ function Choice({
 // The whole card opens the home. Save and hide sit on top of that.
 function Card({
   home: h,
-  place,
   today,
   rank,
   lit,
@@ -358,7 +349,6 @@ function Card({
   onMark,
 }: {
   home: HomeView;
-  place: string;
   today: string;
   rank: number | null; // among the best
   lit: boolean;
@@ -386,15 +376,15 @@ function Card({
           >
             {dollars(h.price)}
           </a>
+          <RentGap home={h} />
           {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
         </p>
-        <p className="hm-rooms">{freeOn(h, today)}</p>
-        <p title={`${h.km.toFixed(1)} km from ${place}`}>
-          {rooms({ ...h, sqft: null })} in {h.hood}
-        </p>
-        <Compare home={h} />
+        <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
+        <p>{h.hood}</p>
+        <Facts home={h} />
         {onMark ? <Marks home={h} onMark={onMark} /> : h.mark === "saved" && <p className="meta">saved</p>}
       </div>
+      <MoveIn home={h} today={today} />
     </li>
   );
 }

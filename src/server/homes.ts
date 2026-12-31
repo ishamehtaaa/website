@@ -139,7 +139,6 @@ export type HomeView = Compared & {
 
 export type HomesState = {
   homes: HomeView[];
-  waiting: number; // fit so far, not opened yet
   settings: HomeSettings; // with this search on top
   usual: HomeSettings;
   looking: boolean; // nobody has searched this wide before, so more is on its way
@@ -159,18 +158,13 @@ export function homesState(search: Search): HomesState {
     const okAt = sites.get(l.source)?.okAt;
     return !okAt || Date.parse(l.lastSeen) >= Date.parse(okAt) - KEEP[l.source];
   };
-  let waiting = 0;
   // a date left out of the form is often in the words
   const rows = getDb().select().from(t.homeListings).all()
     .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }));
   const all = rows.filter(l => {
     if (l.mark === "saved") return true; // whatever else changes
     if (!s.sources.includes(l.source) || !listed(l) || !fits(l, s)) return false;
-    if (!l.complete) {
-      if (l.openTries < MAX_TRIES) waiting++;
-      return false;
-    }
-    return hasMusts(l, s) && l.photos.length >= s.minPhotos;
+    return l.complete && hasMusts(l, s) && l.photos.length >= s.minPhotos;
   });
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
@@ -218,7 +212,6 @@ export function homesState(search: Search): HomesState {
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
     homes,
-    waiting,
     settings: s,
     usual,
     looking,
