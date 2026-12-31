@@ -8,7 +8,7 @@ import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslist
 import { isRough, passedOn, readSheet, roughly, sheetCsv, streetIn, type SheetNotes } from "@/features/homes/lib/sheet";
 import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type From, type HomeSettings, type Source } from "@/features/homes/lib/types";
 import { covers, FARTHEST, VANCOUVER, withSearch } from "@/features/homes/lib/search";
-import { readSearch, searchQuery, type Search } from "@/features/homes/lib/view";
+import { filtersOf, NAME_LENGTH, readSearch, readView, searchQuery, viewQuery, type Kept, type Search } from "@/features/homes/lib/view";
 import { freeFrom, shortTerm } from "@/features/homes/lib/words";
 import { photoPrints } from "./home-photos";
 import { HttpError, numberIn, optionalText, requiredText } from "@/server/http";
@@ -26,6 +26,7 @@ const LEAVE_ALONE = 6 * HOUR; // after a site turns us away
 const SOONEST = 2 * 60_000; // between checks, however often I press the button
 const REMEMBER = 3 * DAY; // a search nobody has open any more
 const OTHER_SEARCHES = 4; // besides mine, in one check
+const MOST_KEPT = 8; // each one is more pages to ask the sites for
 const PRINTS_PER_CHECK = 60; // homes whose photos get fingerprinted
 const ZUMPER_PAGES = 4; // per number of bedrooms
 // Kijiji's pages only hold its newest, so an older listing drops off them
@@ -92,20 +93,69 @@ export function saveHomeSettings(changes: Record<string, unknown>): HomeSettings
   return next;
 }
 
+// ---- the searches I keep ----
+
+const keptRows = () => getDb().select().from(t.homeKept).orderBy(t.homeKept.id).all();
+const keptView = (query: string) => readView(new URLSearchParams(query));
+const keptSettings = (mine: HomeSettings, query: string) => withSearch(mine, keptView(query).search);
+
+function keptName(value: unknown, id?: number): string {
+  const name = requiredText(value, NAME_LENGTH, "a name");
+  const taken = ["usual", ...keptRows().filter(r => r.id !== id).map(r => r.name.toLowerCase())];
+  if (taken.includes(name.toLowerCase())) throw new HttpError(400, `there's already one called ${name}`);
+  return name;
+}
+
+// Everything it's set to, so changing my usual search later leaves it be. A
+// pasted map link stays in my settings, so without another place it follows mine.
+function keptQuery(value: unknown): string {
+  const v = keptView(requiredText(value, 5000, "a search"));
+  const { place, radiusKm, minRent, maxRent, minBeds, minBaths, moveIn } = withSearch(loadHomeSettings(), v.search);
+  const search = { radiusKm, minRent, maxRent, minBeds, minBaths, moveIn, ...(/^https?:/i.test(place) ? {} : { place }) };
+  return viewQuery({ ...readView(new URLSearchParams()), ...filtersOf(v), search }).slice(1);
+}
+
+export function keepSearch(input: Record<string, unknown>): { id: number } {
+  const name = keptName(input.name);
+  if (keptRows().length >= MOST_KEPT) throw new HttpError(400, `${MOST_KEPT} is the most it keeps. Remove one first`);
+  const { id } = getDb().insert(t.homeKept).values({ name, query: keptQuery(input.query) }).returning({ id: t.homeKept.id }).get();
+  worker.__homesSoon = true;
+  return { id };
+}
+
+export function changeSearch(id: number, input: Record<string, unknown>): { id: number } {
+  const old = keptRows().find(r => r.id === id);
+  if (!old) throw new HttpError(404, "that search was removed");
+  const name = input.name === undefined ? old.name : keptName(input.name, id);
+  const query = input.query === undefined ? old.query : keptQuery(input.query);
+  const same = query === old.query;
+  getDb().update(t.homeKept).set({ name, query, searchedAt: same ? old.searchedAt : null }).where(eq(t.homeKept.id, id)).run();
+  if (!same) worker.__homesSoon = true;
+  return { id };
+}
+
+export const dropSearch = (id: number) => void getDb().delete(t.homeKept).where(eq(t.homeKept.id, id)).run();
+
 // ---- other people's searches ----
 
-// Mine, then the latest ones that reach past it and each other.
-function searches(): { all: HomeSettings[]; queries: string[] } {
+// Mine and the ones I keep, then the latest others that reach past them and each other.
+function searches(): { all: HomeSettings[]; queries: string[]; kept: { id: number; query: string }[] } {
   const mine = loadHomeSettings();
+  const kept = keptRows();
   getDb().delete(t.homeSearches).where(lt(t.homeSearches.usedAt, new Date(Date.now() - REMEMBER).toISOString())).run();
   const rows = getDb().select().from(t.homeSearches).orderBy(desc(t.homeSearches.usedAt)).all()
     .map(r => ({ query: r.query, s: withSearch(mine, readSearch(new URLSearchParams(r.query))) }));
   const all = [mine];
-  for (const { s } of rows) if (all.length <= OTHER_SEARCHES && !all.some(a => covers(a, s))) all.push(s);
-  return { all, queries: rows.filter(r => all.some(a => covers(a, r.s))).map(r => r.query) };
+  for (const { query } of kept) {
+    const s = keptSettings(mine, query);
+    if (!all.some(a => covers(a, s))) all.push(s);
+  }
+  const most = all.length + OTHER_SEARCHES;
+  for (const { s } of rows) if (all.length < most && !all.some(a => covers(a, s))) all.push(s);
+  return { all, queries: rows.filter(r => all.some(a => covers(a, r.s))).map(r => r.query), kept };
 }
 
-// Notes a search that reaches past mine, so the next check looks for it too.
+// Notes a search that reaches past the ones always looked for, so the next check looks for it too.
 // True until one has.
 function remember(search: Search): boolean {
   const query = searchQuery(search);
@@ -154,6 +204,7 @@ export type HomesState = {
   homes: HomeView[];
   settings: HomeSettings; // with this search on top
   usual: HomeSettings;
+  kept: Kept[];
   looking: boolean; // nobody has searched this wide before, so more is on its way
   checkedAt: string | null;
   checking: boolean;
@@ -166,7 +217,10 @@ const sourceRows = () => new Map(getDb().select().from(t.homeSources).all().map(
 export function homesState(search: Search): HomesState {
   const usual = loadHomeSettings();
   const s = withSearch(usual, search);
-  const looking = !s.paused && !covers(usual, s) && remember(search);
+  const named = keptRows();
+  // every check looks for these
+  const always = [usual, ...named.filter(k => k.searchedAt).map(k => keptSettings(usual, k.query))];
+  const looking = !s.paused && !always.some(a => covers(a, s)) && remember(search);
   const sites = sourceRows();
   // a listing the site hasn't shown since this is no longer up. "": it's never been checked
   const upSince = (source: From) => {
@@ -236,8 +290,8 @@ export function homesState(search: Search): HomesState {
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
       inSearch: group.some(wanted) || (fits(whole, s) && hasMusts(whole, s)),
-      // a home my settings now leave out isn't looked for, so there's no telling
-      gone: posts.length ? !posts.some(listed) && fits(l, usual) : !row,
+      // a home my searches now leave out isn't looked for, so there's no telling
+      gone: posts.length ? !posts.some(listed) && fitsAny(l, always) : !row,
       links: group
         .filter(g => g.url && (g.source !== "sheet" || !posts.some(p => p.url === g.url)))
         .map(g => ({ name: g.source === "sheet" ? new URL(g.url).hostname.replace(/^www\./, "") : g.source, url: g.url, price: g.price })),
@@ -254,6 +308,10 @@ export function homesState(search: Search): HomesState {
     homes,
     settings: s,
     usual,
+    kept: named.map(({ id, name, query }) => {
+      const v = keptView(query);
+      return { id, name, search: v.search, filters: filtersOf(v) };
+    }),
     looking,
     checkedAt: checks.sort().at(-1) ?? null,
     checking: !!worker.__homesRun,
@@ -496,11 +554,20 @@ function syncSheet() {
 }
 
 async function check() {
-  const { all: wanted, queries } = searches();
+  const { all: wanted, queries, kept } = searches();
+  const started = now();
   // different sites, so they can go at once
   await Promise.all([syncSheet(), ...wanted[0].sources.map(source => checkSource(source, wanted))]);
-  if (queries.length) getDb().update(t.homeSearches).set({ searchedAt: now() }).where(inArray(t.homeSearches.query, queries)).run();
+  const sites = sourceRows();
+  if (wanted[0].sources.some(source => (sites.get(source)?.okAt ?? "") >= started)) markSearched(queries, kept);
   await printPhotos(wanted);
+}
+
+// Nothing's been looked for until a site has answered.
+function markSearched(queries: string[], kept: { id: number; query: string }[]) {
+  if (queries.length) getDb().update(t.homeSearches).set({ searchedAt: now() }).where(inArray(t.homeSearches.query, queries)).run();
+  // unless it was changed meanwhile
+  for (const { id, query } of kept) getDb().update(t.homeKept).set({ searchedAt: now() }).where(and(eq(t.homeKept.id, id), eq(t.homeKept.query, query))).run();
 }
 
 // ---- when ----

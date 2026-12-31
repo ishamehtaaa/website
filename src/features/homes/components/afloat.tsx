@@ -4,7 +4,7 @@ import { Chip } from "@/components/chips";
 import { DateInput } from "@/components/date-input";
 import { freeName, freeShort } from "@/features/homes/lib/say";
 import { FEATURES, type Feature } from "@/features/homes/lib/types";
-import { byFree, SORTS, type Search, type Sort, type View } from "@/features/homes/lib/view";
+import { byFree, SORTS, type Filters, type Search, type Sort, type View } from "@/features/homes/lib/view";
 import { dayText } from "@/lib/dates";
 import { flip } from "@/lib/lists";
 import { useLatest, usePopover } from "@/lib/hooks";
@@ -33,6 +33,7 @@ function whenOf(s: Asked, v: View): [string, string] {
 export function Afloat({
   asked: s,
   usual,
+  filters,
   view,
   places,
   areas,
@@ -43,7 +44,8 @@ export function Afloat({
   onChange,
 }: {
   asked: Asked;
-  usual: Asked;
+  usual: Asked; // the search this started from, and its filters
+  filters: Filters;
   view: View;
   places: string[];
   areas: string[];
@@ -66,7 +68,7 @@ export function Afloat({
       <Thing label="baths" art={<Tub />} says={`${s.minBaths}+`} note="baths" on={changed("minBaths")}>
         <Perch label="bathrooms" who="whale" value={s.minBaths} options={upTo(BATHS, s.minBaths)} onPick={minBaths => onAsk({ minBaths })} />
       </Thing>
-      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : `${s.radiusKm} km`} note={view.area ?? s.place} on={view.area !== null || changed("radiusKm", "place")}>
+      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : `${s.radiusKm} km`} note={view.area ?? s.place} on={view.area !== filters.area || changed("radiusKm", "place")}>
         <Slide label="distance" names={["how far"]} show={([i]) => `within ${far[i]} km`} value={[far.indexOf(s.radiusKm)]} max={far.length - 1} step={1} onPick={([i]) => onAsk({ radiusKm: far[i] })}>
           <span className="hm-turtle" />
         </Slide>
@@ -88,7 +90,7 @@ export function Afloat({
           </select>
         </label>
       </Thing>
-      <Thing label="move-in" art={<Buoy />} says={when} note={whenNote} on={view.free.length > 0 || changed("moveIn")}>
+      <Thing label="move-in" art={<Buoy />} says={when} note={whenNote} on={String(view.free) !== String(filters.free) || changed("moveIn")}>
         <label className="hm-row side">
           <span>free by</span>
           <FreeBy key={s.moveIn} value={s.moveIn} onPick={moveIn => onAsk({ moveIn })} />
@@ -113,7 +115,7 @@ export function Afloat({
         says={extras.length ? extras.slice(0, 3).map(e => <Icon key={e} of={e} />) : "any"}
         said={extras.map(nameOf).join(", ") || "any"}
         note={extras.length === 1 ? nameOf(extras[0]) : extras.length ? `${extras.length} extras` : "extras"}
-        on={extras.length > 0}
+        on={view.fresh !== filters.fresh || String(view.has) !== String(filters.has)}
       >
         <div className="hm-row chips">
           {has.map(f => (

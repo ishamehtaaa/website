@@ -12,7 +12,14 @@ export type Sort = (typeof SORTS)[number];
 // as in my settings.
 export type Search = Partial<Pick<HomeSettings, "place" | "radiusKm" | "minRent" | "maxRent" | "minBeds" | "minBaths" | "moveIn">>;
 
+export type Filters = Pick<View, "free" | "area" | "has" | "fresh">;
+
+// A search I've kept, and what it's set to.
+export type Kept = { id: number; name: string; search: Search; filters: Filters };
+export const NAME_LENGTH = 30;
+
 export type View = {
+  kept: number | null; // the kept search this started from. null: my usual one
   search: Search;
   tab: Tab;
   sort: Sort;
@@ -71,6 +78,7 @@ export function searchQuery(s: Search): string {
 
 export function readView(q: { get(key: string): string | null }): View {
   return {
+    kept: count(q.get("search")),
     search: readSearch(q),
     tab: oneOf(TABS, q.get("tab")),
     sort: oneOf(SORTS, q.get("sort")),
@@ -86,6 +94,7 @@ export function readView(q: { get(key: string): string | null }): View {
 // Only what isn't the usual goes in the address.
 export function viewQuery(v: View): string {
   const q = new URLSearchParams();
+  if (v.kept) q.set("search", String(v.kept));
   addSearch(q, v.search);
   if (v.tab !== TABS[0]) q.set("tab", v.tab);
   if (v.sort !== SORTS[0]) q.set("sort", v.sort);
@@ -98,7 +107,9 @@ export function viewQuery(v: View): string {
   return q.size ? `?${q}`.replaceAll("%2C", ",") : "";
 }
 
-export const NO_FILTERS = { free: [], area: null, has: [], fresh: false } satisfies Partial<View>;
+export const NO_FILTERS: Filters = { free: [], area: null, has: [], fresh: false };
+export const filtersOf = ({ free, area, has, fresh }: Filters): Filters => ({ free, area, has, fresh });
+export const sameFilters = (a: Filters, b: Filters) => JSON.stringify(filtersOf(a)) === JSON.stringify(filtersOf(b));
 export const filtered = (v: View) => v.free.length > 0 || v.has.length > 0 || v.area !== null || v.fresh;
 
 const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {

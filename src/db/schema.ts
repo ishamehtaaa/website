@@ -347,6 +347,14 @@ export const homeSearches = sqliteTable("home_searches", {
   searchedAt: text("searched_at"),
 });
 
+// Searches I've kept by name, besides my usual one. They're looked for too.
+export const homeKept = sqliteTable("home_kept", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  query: text("query").notNull(), // everything it's set to, as in the page's address
+  searchedAt: text("searched_at"), // null until a check has looked for it
+});
+
 // How each site's last check went.
 export const homeSources = sqliteTable("home_sources", {
   source: text("source").$type<From>().primaryKey(),
