@@ -3,6 +3,7 @@
 
 export const SOURCES = ["craigslist", "zumper", "kijiji"] as const;
 export type Source = (typeof SOURCES)[number];
+export type From = Source | "sheet"; // or a row of the rental sheet (sheet.ts)
 
 export const FEATURES = ["laundry", "parking", "pets", "furnished", "ac"] as const;
 export type Feature = (typeof FEATURES)[number];
@@ -46,6 +47,7 @@ export type HomeSettings = {
   bestBy: BestBy[]; // what makes a home a best pick
   picks: number; // how many best picks
   paused: boolean;
+  sheet: string | null; // the link to a Google Sheet of homes to show too
 };
 
 export const DEFAULTS: HomeSettings = {
@@ -67,6 +69,7 @@ export const DEFAULTS: HomeSettings = {
   bestBy: ["rent", "close", "space", "extras"],
   picks: 10,
   paused: false,
+  sheet: null,
 };
 
 // What a site says about a listing. null = it doesn't say.

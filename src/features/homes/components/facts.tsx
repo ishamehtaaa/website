@@ -24,7 +24,7 @@ export function MoveIn({ home: h, today }: { home: HomeView; today: string }) {
 
 // How far the rent is from the usual for its bedrooms, when that's a lot.
 export function RentGap({ home: h }: { home: HomeView }) {
-  if (h.usual === null || Math.abs(h.price - h.usual) < h.usual * 0.1) return null;
+  if (h.usual === null || !h.price || Math.abs(h.price - h.usual) < h.usual * 0.1) return null;
   const off = h.price - h.usual;
   const words = `${dollars(Math.abs(off))} ${off < 0 ? "under" : "over"} the usual ${h.beds} bed`;
   return (

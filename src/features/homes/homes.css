@@ -288,7 +288,7 @@
     /* one line, so the bar keeps its height. It slides if it has to */
     @media (max-width: 480px) { .tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
     /* been and hidden are in the sheet, until you're in one */
-    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 4) { &:not([aria-pressed="true"]), .cnt { display: none; } } }
+    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 5) { &:not([aria-pressed="true"]), .cnt { display: none; } } }
   }
   .hm-switch { min-width: 58px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
   .hm-sort {
@@ -338,6 +338,7 @@
     @media (min-width: 641px) { min-height: 160px; }
   }
   .hm-thumb span, .hm-count { padding: 2px 8px; border-radius: 99px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: var(--text-xs); }
+  .hm-nophoto { position: absolute; inset: 0; margin: auto; width: 60%; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hm-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .hm-price {
     display: flex;
@@ -355,6 +356,7 @@
   }
   .hm-free { color: var(--muted); }
   .hm-rooms { color: var(--strong); font-weight: 500; }
+  .hm-stage { color: var(--accent); }
 
   /* ---- its facts, drawn. Filled in where it beats most homes ---- */
   .hm-cal {
@@ -544,6 +546,16 @@
   .hm-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); .btn { min-height: 44px; } }
   .hm-posting-title { color: var(--strong); font-weight: 500; }
   .hm-about { margin-top: var(--space-2); white-space: pre-line; overflow-wrap: anywhere; }
+
+  /* a row of the sheet: what it is, then what it says */
+  .hm-notes {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-3); }
+    dt { color: var(--muted); font-size: var(--text-sm); }
+    dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+  }
 
   /* ---- settings ---- */
   .hm-form { display: grid; gap: var(--space-6); }

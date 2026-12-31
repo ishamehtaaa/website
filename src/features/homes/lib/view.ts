@@ -3,7 +3,7 @@
 import type { HomeView } from "../server/homes.ts";
 import { FEATURES, type Feature, type HomeSettings } from "./types.ts";
 
-export const TABS = ["best", "all", "saved", "been", "hidden"] as const;
+export const TABS = ["best", "all", "sheet", "saved", "been", "hidden"] as const;
 export type Tab = (typeof TABS)[number];
 export const SORTS = ["best first", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -102,17 +102,19 @@ export const NO_FILTERS = { free: [], area: null, has: [], fresh: false } satisf
 export const filtered = (v: View) => v.free.length > 0 || v.has.length > 0 || v.area !== null || v.fresh;
 
 const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
-  best: h => h.mark !== "hidden" && !h.gone,
-  all: h => h.mark !== "hidden",
+  best: h => h.mark !== "hidden" && !h.gone && !h.passed,
+  all: h => h.mark !== "hidden" && !h.passed,
+  sheet: h => h.sheet !== null && h.mark !== "hidden",
   saved: h => h.mark === "saved",
   been: h => h.been && h.mark !== "hidden",
   hidden: h => h.mark === "hidden",
 };
+const rent = (h: HomeView) => h.price || 1e9; // no rent given goes last
 const ORDER: Record<Sort, (a: HomeView, b: HomeView) => number> = {
-  "best first": (a, b) => b.ticks.length - a.ticks.length || a.price - b.price || a.id - b.id,
+  "best first": (a, b) => b.ticks.length - a.ticks.length || rent(a) - rent(b) || a.id - b.id,
   "move-in": (a, b) => (a.availableOn ?? "9999").localeCompare(b.availableOn ?? "9999"),
   newest: (a, b) => b.firstSeen.localeCompare(a.firstSeen),
-  cheapest: (a, b) => a.price - b.price,
+  cheapest: (a, b) => rent(a) - rent(b),
   closest: (a, b) => a.km - b.km,
   biggest: (a, b) => (b.sqft ?? 0) - (a.sqft ?? 0),
 };
@@ -134,5 +136,6 @@ export function matching(homes: HomeView[], v: View, today: string, tab: Tab = v
 export function homesIn(homes: HomeView[], v: View, { today, picks }: Now, tab: Tab = v.tab): HomeView[] {
   const list = matching(homes, v, today, tab);
   const kept = tab === "best" ? list.sort(ORDER["best first"]).slice(0, picks) : list;
-  return kept.sort(ORDER[v.sort]);
+  // ones crossed off in the sheet go last
+  return kept.sort((a, b) => Number(a.passed) - Number(b.passed) || ORDER[v.sort](a, b));
 }

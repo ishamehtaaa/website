@@ -5,6 +5,8 @@ import type { HomeView } from "@/features/homes/server/homes";
 // How a home's facts are written, the same on its card, the map and its own view.
 export const dollars = (n: number) => `$${n.toLocaleString("en-US")}`;
 
+export const rentOf = (h: HomeView) => (h.price ? dollars(h.price) : "rent not given");
+
 export const rooms = (h: HomeView) =>
   [h.beds !== null && `${h.beds} bed`, h.baths !== null && `${h.baths} bath`, h.sqft !== null && h.sqft > 0 && `${h.sqft.toLocaleString("en-US")} sq ft`]
     .filter(Boolean)

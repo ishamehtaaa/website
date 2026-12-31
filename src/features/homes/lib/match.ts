@@ -1,5 +1,6 @@
 import { kmBetween } from "./places.ts";
-import { BEST_BY, EXTRAS, type BestBy, type Feature, type Found, type HomeSettings } from "./types.ts";
+import { isRough } from "./sheet.ts";
+import { BEST_BY, EXTRAS, type BestBy, type Feature, type Found, type From, type HomeSettings } from "./types.ts";
 
 // Is this listing what I asked for, going by what it says? Something it
 // doesn't say never counts against it, except a must-have.
@@ -16,7 +17,7 @@ export function fits(l: Omit<Found, "source" | "sourceId" | "url" | "photos" | "
 
 export const hasMusts = (l: Pick<Found, "features">, s: HomeSettings) => s.must.every(f => l.features.includes(f));
 
-type Place = { price: number | null; beds: number | null; lat: number; lon: number; prints?: string[] | null };
+type Place = { source: From; url: string; price: number | null; beds: number | null; lat: number; lon: number; prints?: string[] | null };
 
 // How many of two photo fingerprints' 64 spots differ.
 function apart(a: string, b: string): number {
@@ -29,7 +30,11 @@ const samePhoto = (a: Place, b: Place) => !!a.prints?.some(p => b.prints?.some(q
 // The same home posted twice (or on two sites): as many beds, and either the
 // same rent a couple of blocks apart at most, or a photo in common with about
 // the same rent and area. Sites blur the address, some by a kilometre.
+// A row of the sheet is also the posting it links to.
 function sameHome(a: Place, b: Place): boolean {
+  const row = [a, b].find(p => p.source === "sheet");
+  if (row?.url && a.url === b.url) return true;
+  if (row && isRough(row)) return false;
   if (a.beds !== b.beds || a.price === null || b.price === null) return false;
   const km = kmBetween(a, b);
   if (a.price === b.price && km < 0.2) return true;
@@ -40,7 +45,9 @@ function sameHome(a: Place, b: Place): boolean {
 export function groupSame<T extends Place>(list: T[]): T[][] {
   const groups: T[][] = [];
   for (const l of list) {
-    const same = groups.find(g => g.some(o => sameHome(o, l)));
+    // each row of the sheet is its own home
+    const row = l.source === "sheet";
+    const same = groups.find(g => !(row && g.some(o => o.source === "sheet")) && g.some(o => sameHome(o, l)));
     if (same) same.push(l);
     else groups.push([l]);
   }
@@ -70,7 +77,7 @@ export function comparer(others: Facts[], bestBy: BestBy[]): (h: Facts) => Compa
   const big = at(inOrder(others.flatMap(o => (o.sqft && o.sqft > 0 ? [o.sqft] : []))), 2 / 3) ?? Infinity;
   return h => {
     const sameSize = h.beds === null ? [] : others.filter(o => o.beds === h.beds);
-    const usual = sameSize.length >= ENOUGH ? Math.round(middle(sameSize.map(o => o.price))) : null;
+    const usual = h.price > 0 && sameSize.length >= ENOUGH ? Math.round(middle(sameSize.map(o => o.price))) : null;
     const good: Record<BestBy, boolean> = {
       rent: usual !== null && h.price <= usual * 0.9,
       close: h.km < near,

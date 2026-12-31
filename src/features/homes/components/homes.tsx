@@ -20,7 +20,7 @@ import { Facts, Icon, MoveIn, RentGap } from "./facts";
 import { FilterSheet } from "./filter-sheet";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
-import { dollars, freeName, freeOn, freeShort, rooms } from "@/features/homes/lib/say";
+import { dollars, freeName, freeOn, freeShort, rentOf, rooms } from "@/features/homes/lib/say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
@@ -267,7 +267,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
             <div className="hm-tabs">
               <Tabs
                 label="which homes"
-                options={owner ? TABS : TABS.filter(t => t !== "hidden")}
+                options={TABS.filter(t => (t !== "hidden" || owner) && (t !== "sheet" || state.sheet))}
                 value={view.tab}
                 onPick={tab => tab !== view.tab && change({ tab }, "push")}
                 show={t => (
@@ -346,6 +346,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           hasNext={at >= 0 && at < shown.length - 1}
           onClose={closeHome}
           onMap={() => showOnMap(open)}
+          sheet={state.sheet}
           owner={owner}
           onMark={to => (to.mark === "hidden" && closeHome(), mark(open, to))}
           onShare={() => share(`/homes${viewQuery({ ...readView(new URLSearchParams()), search: view.search, home: open.id })}`)}
@@ -442,29 +443,30 @@ function Card({
   return (
     <li className={cx("hm-home", lit && "lit")} onPointerEnter={e => e.pointerType === "mouse" && onHover(true)} onPointerLeave={() => onHover(false)}>
       <div className="hm-thumb">
-        <img src={h.photos[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        {h.photos.length ? <img src={h.photos[0]} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <NoPhoto />}
         {rank && <b className="hm-plate" aria-label={`best pick number ${rank}`}>{rank}</b>}
         {h.been && <b className="hm-been">been there</b>}
-        <span>{plural(h.photos.length, "photo")}</span>
+        {h.photos.length > 0 && <span>{plural(h.photos.length, "photo")}</span>}
       </div>
       <div className="hm-text">
         <p className="hm-price">
           <a
             href={`?home=${h.id}`}
-            aria-label={`${dollars(h.price)}, ${rooms(h)}, ${h.hood}`}
+            aria-label={`${rentOf(h)}, ${rooms(h)}, ${h.hood}`}
             onClick={e => {
               if (e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab
               e.preventDefault();
               onOpen();
             }}
           >
-            {dollars(h.price)}
+            {rentOf(h)}
           </a>
           <RentGap home={h} />
           {(h.gone || h.isNew) && <span className={cx("tag", h.gone && "gone")}>{h.gone ? "no longer listed" : "new"}</span>}
         </p>
         <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
-        <p>{h.hood}</p>
+        <p>{(h.sheet && h.address) || h.hood}</p>
+        {h.sheet?.status && <p className="hm-stage">{[h.sheet.status, h.sheet.who, h.sheet.viewing].filter(Boolean).join(" · ")}</p>}
         <p className="hm-free">{freeOn(h, today)}</p>
         <Facts home={h} has={has} onHas={onHas} />
         <Marks home={h} owner={owner} onMark={onMark} />
@@ -473,6 +475,14 @@ function Card({
     </li>
   );
 }
+
+// A house on the water, for a home from the sheet with no photos.
+const NoPhoto = () => (
+  <svg className="hm-nophoto" viewBox="0 0 120 90" aria-hidden="true">
+    <path d="M38 62V38l22-17 22 17v24M54 62V48h12v14M72 29v-9h6v14" />
+    <path d="M18 68q7-6 14 0t14 0 14 0 14 0 14 0 14 0M32 77q7-6 14 0t14 0 14 0 14 0" />
+  </svg>
+);
 
 // Friends can say they've been there. Saving and hiding are mine.
 export function Marks({ home: h, owner, onMark }: { home: HomeView; owner: boolean; onMark: (to: Change) => void }) {

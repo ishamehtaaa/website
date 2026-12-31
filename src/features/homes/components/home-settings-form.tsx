@@ -96,6 +96,15 @@ export function HomeSettingsForm({ initial }: { initial: HomeSettings }) {
       </section>
 
       <section>
+        <h2 className="shead">the sheet</h2>
+        <label>
+          <span className="label">google sheets link</span>
+          <input type="url" value={draft.sheet ?? ""} onChange={e => set({ sheet: e.target.value || null })} />
+          <span className="hint">adds its homes to the page, notes and contacts too, and friends see them all. Share it with anyone who has the link</span>
+        </label>
+      </section>
+
+      <section>
         <h2 className="shead">best picks</h2>
         {chips("what matters", BEST_BY, draft.bestBy, bestBy => set({ bestBy }), b => BEST_BY_NAMES[b])}
         <div className="hm-pair">

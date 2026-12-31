@@ -1,4 +1,5 @@
-import type { Feature, HomeSettings, Source } from "../features/homes/lib/types.ts";
+import type { SheetNotes } from "../features/homes/lib/sheet.ts";
+import type { Feature, From, HomeSettings } from "../features/homes/lib/types.ts";
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { RecipeDetails } from "../features/recipes/lib/recipe-draft";
@@ -312,7 +313,7 @@ export const homeListings = sqliteTable(
   "home_listings",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    source: text("source").$type<Source>().notNull(),
+    source: text("source").$type<From>().notNull(),
     sourceId: text("source_id").notNull(),
     url: text("url").notNull(),
     title: text("title").notNull(),
@@ -334,6 +335,7 @@ export const homeListings = sqliteTable(
     firstSeen: text("first_seen").notNull(),
     lastSeen: text("last_seen").notNull(),
     prints: text("prints", { mode: "json" }).$type<string[]>(), // of its photos (features/homes/server/home-photos.ts)
+    sheet: text("sheet", { mode: "json" }).$type<SheetNotes>(), // the rest of its row, when it's from the rental sheet
   },
   t => [uniqueIndex("idx_home_listing").on(t.source, t.sourceId)],
 );
@@ -347,7 +349,7 @@ export const homeSearches = sqliteTable("home_searches", {
 
 // How each site's last check went.
 export const homeSources = sqliteTable("home_sources", {
-  source: text("source").$type<Source>().primaryKey(),
+  source: text("source").$type<From>().primaryKey(),
   checkedAt: text("checked_at"),
   okAt: text("ok_at"), // the last check that worked
   error: text("error"),

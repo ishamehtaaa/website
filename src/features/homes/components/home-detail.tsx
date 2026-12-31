@@ -5,7 +5,8 @@ import { FEATURE_NAMES } from "@/features/homes/lib/types";
 import type { HomeView } from "@/features/homes/server/homes";
 import { Marks, type Change } from "./homes";
 import { Facts, MoveIn, RentGap } from "./facts";
-import { dollars, googleMap, rooms } from "@/features/homes/lib/say";
+import { NOTES, type SheetNotes } from "@/features/homes/lib/sheet";
+import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
 
 // One home, over the list: every photo, everything the posting says, and
 // where to go from there. A native <dialog>, the whole screen on a phone. The
@@ -20,6 +21,7 @@ export function HomeDetail({
   onStep,
   onClose,
   onMap,
+  sheet,
   owner,
   onMark,
   onShare,
@@ -33,6 +35,7 @@ export function HomeDetail({
   onStep: ((by: 1 | -1) => void) | null;
   onClose: () => void;
   onMap: () => void;
+  sheet: string | null; // the link to the rental sheet
   owner: boolean;
   onMark: (to: Change) => void;
   onShare: () => void;
@@ -50,10 +53,10 @@ export function HomeDetail({
   // the next home starts at its top and first photo
   useEffect(() => {
     dialog.current!.querySelector(".hm-detail-body")!.scrollTop = 0;
-    strip.current!.scrollLeft = 0;
+    if (strip.current) strip.current.scrollLeft = 0;
   }, [h.id]);
 
-  const turn = (by: number) => strip.current!.scrollBy({ left: by * strip.current!.clientWidth, behavior: "smooth" });
+  const turn = (by: number) => strip.current?.scrollBy({ left: by * strip.current.clientWidth, behavior: "smooth" });
 
   return (
     <dialog
@@ -89,7 +92,7 @@ export function HomeDetail({
         </div>
 
         <div className="hm-detail-body">
-          <div className="hm-gallery">
+          {h.photos.length > 0 && <div className="hm-gallery">
             <div
               className="hm-strip"
               ref={strip}
@@ -115,13 +118,13 @@ export function HomeDetail({
                 ›
               </button>
             )}
-          </div>
+          </div>}
 
           <div className="hm-detail-text">
             <div className="hm-detail-top">
               <div>
                 <p className="hm-price">
-                  {dollars(h.price)} <RentGap home={h} /> {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
+                  {rentOf(h)} <RentGap home={h} /> {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
                 </p>
                 <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
                 <Facts home={h} />
@@ -132,10 +135,10 @@ export function HomeDetail({
 
             <div className="hm-links">
               {h.links.map((l, i) => {
-                const same = h.links.filter(o => o.source === l.source);
+                const same = h.links.filter(o => o.name === l.name);
                 return (
                   <Out key={l.url} className={i ? "btn" : "btn primary"} href={l.url}>
-                    see it on {l.source}
+                    see it on {l.name}
                     {l.price !== null && l.price !== h.price && `, ${dollars(l.price)}`}
                     {same.length > 1 && ` (${same.indexOf(l) + 1})`}
                   </Out>
@@ -145,6 +148,28 @@ export function HomeDetail({
                 share
               </button>
             </div>
+
+            {h.sheet && (
+              <section>
+                <h2 className="shead">from the sheet</h2>
+                <dl className="hm-notes">
+                  {(Object.keys(NOTES) as (keyof SheetNotes)[]).map(
+                    k =>
+                      h.sheet![k] && (
+                        <div key={k}>
+                          <dt>{NOTES[k]}</dt>
+                          <dd>{h.sheet![k]}</dd>
+                        </div>
+                      ),
+                  )}
+                </dl>
+                {sheet && (
+                  <Out className="textlink" href={sheet}>
+                    change it in the sheet
+                  </Out>
+                )}
+              </section>
+            )}
 
             <section>
               <h2 className="shead">where</h2>
@@ -170,11 +195,13 @@ export function HomeDetail({
               </section>
             )}
 
-            <section>
-              <h2 className="shead">the posting</h2>
-              <p className="hm-posting-title">{h.title}</p>
-              {h.about && <p className="hm-about">{h.about}</p>}
-            </section>
+            {h.about && (
+              <section>
+                <h2 className="shead">the posting</h2>
+                <p className="hm-posting-title">{h.title}</p>
+                <p className="hm-about">{h.about}</p>
+              </section>
+            )}
           </div>
         </div>
       </div>

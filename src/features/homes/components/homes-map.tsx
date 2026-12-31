@@ -85,7 +85,8 @@ export function HomesMap({
     for (const here of bySpot.values()) {
       const ids = here.map(h => h.id);
       const isPicked = ids.some(id => picked.includes(id) || id === hot);
-      const price = `$${(Math.min(...here.map(h => h.price)) / 1000).toFixed(1)}k`;
+      const low = Math.min(...here.map(h => h.price || Infinity));
+      const price = Number.isFinite(low) ? `$${(low / 1000).toFixed(1)}k` : "?";
       const been = here.every(h => h.been);
       L.marker([here[0].lat, here[0].lon], {
         title: `${price}, ${here[0].hood}${been ? ", been there" : ""}`,
