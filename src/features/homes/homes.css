@@ -4,78 +4,108 @@
 
 .homes-page {
   &:has(.hm-body) { max-width: 1240px; }
-  /* the search, as a sentence. What you can change has a wave under it */
-  .hm-ask {
+  /* ---- the search as a sentence, beside the shore ---- */
+  .hm-top {
+    display: grid;
+    @media (max-width: 640px) { margin-top: var(--space-3); }
+    gap: var(--space-3) var(--space-8);
+    margin-bottom: var(--space-3);
+    /* lines up with the list and the map under it */
+    @media (min-width: 961px) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; gap: 0 var(--space-5); }
+  }
+  .hm-say {
+    max-width: 25em;
     color: var(--muted);
-    font-size: 17px;
-    line-height: 2.1;
-    @media (min-width: 641px) { font-size: var(--text-xl); line-height: 2; }
+    font-size: 21px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.6;
+    text-wrap: pretty;
+    > b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+    @media (min-width: 641px) { font-size: 26px; line-height: 1.6; }
   }
+  .hm-bit { white-space: nowrap; }  /* the comma stays with its word */
   .hm-word {
+    white-space: normal;
     position: relative;
-    display: inline-block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--strong);
-    white-space: nowrap;
-    &::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 0;
-      height: 6px;
-      background: var(--foam);
-      mask: var(--wave-1) 0 0 / 18px 6px repeat-x;
-      pointer-events: none;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+    &::after { content: ""; position: absolute; inset: auto 0 0; height: 8px; background: var(--foam); mask: var(--wave-1) 0 0 / 24px 8px repeat-x; }
+    &.on { color: var(--accent); }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    @media (hover: hover) { &:hover { color: var(--accent); } &:hover::after { animation: hm-drift 1.2s linear infinite; } }
+    @media (prefers-reduced-motion: reduce) { &::after { animation: none !important; } }
+  }
+  .hm-mine { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-2); font-size: var(--text-sm); }
+
+  /* a house for each home, by rent, with a boat at each end of the range */
+  .hm-shore {
+    position: relative;
+    min-width: 0;
+    .hm-slide {
+      height: 136px;
+      @media (max-width: 640px) { height: 126px; }
+      /* the sea, brighter between the boats */
+      &::before, &::after { bottom: 34px; height: 8px; border-radius: 0; mask: var(--wave-1) 0 0 / 24px 8px repeat-x; }
+      &::before { inset-inline: 0; background: var(--edge); }
+      &::after { background: var(--foam); }
+      input { inset: auto 0 0; height: 66px; &::-webkit-slider-thumb { height: 66px; } &::-moz-range-thumb { height: 66px; } }
+      @media (prefers-reduced-motion: no-preference) { &::before, &::after { animation: hm-drift 6s linear infinite; } }
     }
-    &.on { color: var(--accent); .date-text { color: inherit; } }
-    &:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-    @media (hover: hover) { &:hover::after { background: var(--accent); } }
-    select {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      padding: 0;
-      border: 0;
-      opacity: 0;
-      font: inherit;
-      font-size: var(--control-font);
-      cursor: pointer;
-    }
-    /* the date takes its width from the words, with the field over them */
-    .date-in { display: inline-block; }
-    .date-text { position: static; display: inline; padding: 0; color: inherit; font-size: inherit; }
-    .date-in[data-typing] .date-text { display: inline; visibility: hidden; }
-    input {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      padding: 0;
-      border: 0;
-      outline: none;
-      background: none;
-      font-size: var(--control-font);
-      cursor: pointer;
-      &::-webkit-calendar-picker-indicator { display: none; }
+    .hm-end {
+      bottom: 26px;
+      b { position: absolute; top: 100%; rotate: calc(var(--lean) * -12deg); color: var(--strong); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      /* apart, however close the boats get */
+      &:nth-of-type(1) b { right: 0; }
+      &:nth-of-type(2) b { left: 0; }
     }
   }
-  .hm-mine { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+  .hm-sun {
+    position: absolute;
+    right: 6%;
+    top: 4px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: light-dark(var(--sun), #e9edf0);
+  }
+  .hm-house {
+    position: absolute;
+    left: calc(var(--in) + var(--p) * (100% - 2 * var(--in)));
+    bottom: calc(41px + var(--up));
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border: 0;
+    background: none;
+    translate: -50% 0;
+    transform-origin: bottom;
+    cursor: pointer;
+    svg { display: block; width: 100%; height: 100%; }
+    .wall { fill: light-dark(#fff, #2a3238); stroke: light-dark(#8a857c, #59656d); stroke-width: 0.8; }
+    .roof { fill: var(--roof); }
+    .lit { fill: light-dark(#b9deee, #ffd27a); }  /* the lights are on at night */
+    &.out { opacity: 0.25; }
+    &.hot { scale: 1.6; z-index: 60 !important; }
+    @media (prefers-reduced-motion: no-preference) { transition: scale 0.15s ease, opacity 0.15s ease; }
+    @media (hover: hover) { &:hover { scale: 1.6; z-index: 60 !important; } }
+  }
   .hm-body[aria-busy="true"] .hm-results { opacity: 0.5; }
-  .hm-trouble {
-    margin-left: auto;
-    color: var(--warn);
-    font-size: var(--text-xs);
-    summary { cursor: pointer; padding-block: 6px; }
-    p { color: var(--muted); }
-    @media (max-width: 640px) { width: 100%; }
-  }
   .hm-status { color: var(--muted); }
+  .hm-trouble { color: var(--warn); }
+  .hm-why { gap: var(--space-2); padding: var(--space-4); font-size: var(--text-sm); }
   .hm-check { padding: 8px 0; margin: -8px 0; }
   @media (max-width: 640px) {
     .topbar { margin-bottom: 0; .hm-status, .hm-settings { display: none; } }
   }
   .hm-home .hm-free { @media (min-width: 641px) { display: none; } }
-  .hm-refine { @media (max-width: 640px) { display: none; } }
   /* the lists and odds and ends a phone keeps under the homes */
   .hm-foot {
     display: flex;
@@ -84,22 +114,14 @@
     gap: var(--space-2) var(--space-5);
     padding: var(--space-5) 0 var(--space-3);
     font-size: var(--text-sm);
-    .hm-status, .hm-trouble { width: 100%; margin: 0; }
+    .hm-status { width: 100%; margin: 0; }
     @media (min-width: 641px) { display: none; }
   }
 
-  /* ---- the filters on a phone ---- */
-  .hm-sheet {
-    padding: 0;
-    /* the homes stay in sight above it */
-    /* one height, so it holds still as its lines open and close */
-    @media (max-width: 640px) { padding: 0; height: 640px; max-height: calc(100svh - 80px); }
-    @media (min-width: 641px) { display: none; }
-  }
-  .hm-sheet-top, .hm-sheet-end { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-5); }
+  /* ---- what opens from a word, or a card ---- */
+  .hm-sheet-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-5); }
   .hm-sheet-top { gap: var(--space-5); min-height: 52px; .shead { margin-right: auto; padding: 0; } border-bottom: 1px solid var(--line); }
-  .hm-sheet-end { justify-content: center; padding-bottom: calc(var(--space-3) + var(--safe-bottom)); border-top: 1px solid var(--line); .btn { min-height: 44px; } }
-  .hm-rows, .hm-pop-in {
+  .hm-pop-in {
     flex: 1;
     min-height: 0;
     /* up and down only */
@@ -108,39 +130,14 @@
     touch-action: pan-y;
     padding: 0 var(--space-5) var(--space-4);
   }
-  .hm-part { border-bottom: 1px solid var(--line); &:last-child { border-bottom: 0; } }
-  .hm-part-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    width: 100%;
-    min-height: 54px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--strong);
-    font: inherit;
-    font-size: var(--text-touch);
-    text-align: left;
-    cursor: pointer;
-    span { flex: none; }
-    b { min-width: 0; overflow: hidden; color: var(--muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; &.on { color: var(--accent); font-weight: 600; } }
-    &[aria-expanded="true"] { span { font-weight: 600; } b { visibility: hidden; } }
-    &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-sm); }
-  }
-  .hm-part-in {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    padding: var(--space-1) 0 var(--space-5);
-    @media (prefers-reduced-motion: no-preference) { animation: open-in 0.18s ease-out; }
-  }
-  /* who to ask, from a card's status */
   .hm-pop {
     padding: 0;
     color: var(--fg);
     font-size: var(--text-touch);
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.5;
+    .hm-pop-in:has(.hm-row) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding-top: var(--space-4); }
     .hm-pop-in { padding-block: var(--space-3) calc(var(--space-4) + var(--safe-bottom)); }
     .shead { min-width: 0; overflow-wrap: anywhere; }
     .hint { margin-top: var(--space-2); }
@@ -246,26 +243,16 @@
 
   /* ---- dates and extras, then the tabs, sort and area, which stay in reach ---- */
   .hm-body {
-    --bar: 116px;
+    --bar: 56px;
     margin-top: var(--space-2);
     @media (min-width: 641px) {
-      --bar: 56px;
-      @media (max-width: 960px) { --bar: 100px; }
       display: grid;
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       gap: 0 var(--space-5);
     }
   }
-  .hm-narrow {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-8);
-    padding: var(--space-3) 0 var(--space-2);
-  }
   .hm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
-  .hm-page, .hm-need {
+  .hm-page {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -300,52 +287,14 @@
     &[aria-pressed="true"] b { border-color: var(--accent); border-style: solid; background: var(--accent); color: var(--accent-ink); rotate: -4deg; }
     @media (prefers-reduced-motion: no-preference) { b { transition: rotate 0.15s ease; } }
   }
-  /* an extra: the drawing from the cards, filled in while it's a must */
-  .hm-need svg, .hm-extra {
-    box-sizing: border-box;
-    width: 30px;
-    height: 30px;
-    padding: 5px;
-    border-radius: 50%;
-  }
-  .hm-need {
-    gap: 3px;
-    svg { flex: none; margin-left: -5px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-    &[aria-pressed="true"] svg { background: var(--accent); color: var(--accent-ink); }
-  }
   .hm-bar {
     position: sticky;
     top: 0;
     z-index: 5;
     grid-column: 1 / -1;
     background: var(--bg);
-    @media (max-width: 640px) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding-top: var(--space-2); }
     @media (min-width: 961px) { display: flex; align-items: center; gap: var(--space-5); height: var(--bar); }
   }
-  /* what a phone's looking for, which opens the filters */
-  .hm-find { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); @media (min-width: 641px) { display: none; } }
-  .hm-finder {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 54px;
-    padding: 6px var(--space-4);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-lg);
-    background: var(--field);
-    color: var(--muted);
-    font: inherit;
-    font-size: var(--text-sm);
-    line-height: 1.35;
-    text-align: left;
-    cursor: pointer;
-    > :first-child { flex: 1; min-width: 0; > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-    b { color: var(--strong); font-weight: 600; }
-    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  }
-  .hm-finder-end { flex: none; color: var(--accent); font-weight: 600; }
   .hm-tabs {
     display: flex;
     align-items: center;
@@ -364,18 +313,7 @@
     /* been and hidden are in the sheet, until you're in one */
     @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 5):not([aria-pressed="true"]), .tab[aria-pressed="false"] .cnt { display: none; } }
   }
-  .hm-switch { flex: none; min-width: 58px; min-height: 44px; justify-content: center; color: var(--strong); }
-  .hm-sort {
-    display: flex;
-    align-items: center;
-    gap: var(--space-5);
-    min-height: 40px;
-    padding-bottom: var(--space-1);
-    font-size: var(--text-sm);
-    .hm-word { padding-block: 6px; &:not(.on) { color: var(--muted); } }
-    @media (min-width: 961px) { margin-left: auto; padding: 0; }
-  }
-  .hm-wide { display: contents; @media (max-width: 640px) { display: none; } }
+  .hm-switch { flex: none; min-width: 58px; min-height: 44px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
   .hm-clear { padding: 10px 0; }
 
   /* ---- the list ---- */
@@ -473,7 +411,7 @@
     &.unsaid { border-style: dashed; color: var(--muted); }
   }
   .hm-gap { color: var(--muted); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
-  .hm-gap.good, .hm-facts .good { padding: 2px 7px; border-radius: 99px; background: var(--active); color: var(--accent); font-weight: 600; }
+  .hm-gap.good, .hm-facts .good { color: var(--accent); font-weight: 600; }
   .hm-facts {
     display: flex;
     flex-wrap: wrap;
@@ -489,13 +427,17 @@
     svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   }
   .hm-extra {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 50%;
     display: grid;
     place-items: center;
     border: 0;
     background: none;
     color: inherit;
     cursor: pointer;
-    &.good { padding: 5px; }
     &[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
     &:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     @media (hover: hover) { &:not([aria-pressed="true"]):hover { background: var(--hover); color: var(--strong); } }
@@ -532,6 +474,8 @@
     rotate: 6deg;
   }
   .hm-marks { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; @media (max-width: 640px) { padding-inline: 9px; } } }
+  /* on a card they're only words, until they're on */
+  .hm-home .hm-marks { gap: 0 var(--space-4); .chip { padding: 0; border-color: transparent; border-radius: 0; background: none; &[aria-pressed="true"] { color: var(--accent); font-weight: 600; } } }
 
   /* ---- the map ---- */
   .hm-where {
@@ -688,6 +632,7 @@
   .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: end; }
 }
 
+@keyframes hm-drift { to { mask-position: 24px 0; } }
 @keyframes hm-hop { 50% { transform: translateY(-14px); } }
 @keyframes hm-dive { 0% { transform: translateY(18px); } 70% { transform: translateY(-3px); } }
 

@@ -3,13 +3,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { attempt, flash } from "@/components/flash";
 import { Chip } from "@/components/chips";
-import { DateInput } from "@/components/date-input";
 import { useShare } from "@/components/friend-link";
 import { LocalDate } from "@/components/local-date";
 import { Tabs } from "@/components/tabs";
 import { TopBar } from "@/components/top-bar";
-import { FEATURE_NAMES, FEATURES, type Feature, type HomeSettings } from "@/features/homes/lib/types";
-import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SORTS, TABS, viewQuery, type Search, type Sort, type View } from "@/features/homes/lib/view";
+import { FEATURES, type Feature, type HomeSettings } from "@/features/homes/lib/types";
+import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SORTS, TABS, viewQuery, type Search, type View } from "@/features/homes/lib/view";
 import { api } from "@/lib/api";
 import { PHONE, usePopover } from "@/lib/hooks";
 import { flip } from "@/lib/lists";
@@ -17,11 +16,12 @@ import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/features/homes/server/homes";
 import { Stage } from "./contact";
-import { Facts, Icon, MoveIn, RentGap } from "./facts";
-import { FilterSheet, summary } from "./filter-sheet";
+import { Facts, MoveIn, RentGap } from "./facts";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
-import { dollars, freeName, freeOn, freeShort, rentOf, rooms } from "@/features/homes/lib/say";
+import { SearchLine } from "./search-line";
+import { Shore } from "./shore";
+import { dollars, freeOn, rentOf, rooms } from "@/features/homes/lib/say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
@@ -34,7 +34,6 @@ const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).re
 export function Homes({ state, today, owner, places }: { state: Omit<HomesState, "settings" | "usual"> & { settings: Ask; usual: Ask }; today: string; owner: boolean; places: string[] }) {
   const router = useRouter();
   const share = useShare();
-  const sheet = usePopover(); // phones keep the search and filters in here
   const view = readView(useSearchParams());
   const [picked, setPicked] = useState<number[]>([]); // on the map
   const [hot, setHot] = useState<number | null>(null); // the card under the pointer
@@ -165,7 +164,6 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     counts.set(when, (counts.get(when) ?? 0) + 1);
   }
   const frees = [...new Set([...inTab.map(h => freeWhen(h, today)), ...view.free])].sort(byFree);
-  const flipFree = (f: string) => change({ free: flip(view.free, f).sort(byFree) });
   const withPicked = <T,>(list: T[], v: T | null) => (v === null || list.includes(v) ? list : [...list, v]);
 
   // a best pick keeps its number however the list is sorted
@@ -187,21 +185,10 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           </button>
         </>
       )}
+      {state.trouble.length > 0 && <Trouble of={state.trouble} />}
     </p>
   );
-  const trouble = state.trouble.length > 0 && (
-    <details className="hm-trouble">
-      <summary>{state.trouble.map(t => t.source).join(", ")} unavailable</summary>
-      {state.trouble.map(t => (
-        <p key={t.source} className="hint">
-          {t.source} {t.error}
-          {t.waitUntil && <>, trying again after <Time iso={t.waitUntil} /></>}
-        </p>
-      ))}
-    </details>
-  );
   const reset = () => startOver({ ...latest(), ...NO_FILTERS, search: {}, home: null }, "replace");
-  const [what, where] = summary(asked, view);
   const filters = view.free.length + view.has.length + Number(view.area !== null) + Number(view.fresh) + Object.keys(view.search).length;
 
   return (
@@ -215,79 +202,26 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         )}
       </TopBar>
       <main>
-        <div {...sheet.panel} className="pop hm-sheet" role="dialog" aria-label="filters">
-          <div className="hm-sheet-top">
-            <h2 className="shead">filters</h2>
-            {owner && Object.keys(view.search).length > 0 && (
-              <button type="button" className="textlink hm-check" onClick={keepSearch}>
-                always search for this
-              </button>
-            )}
+        <div className="hm-top">
+          <div>
+            <SearchLine count={homesIn(homes, view, now, "all").length} asked={asked} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
             {filters > 0 && (
-              <button type="button" className="textlink hm-check" onClick={reset}>
-                reset
-              </button>
+              <p className="hm-mine">
+                <button type="button" className="textlink" onClick={reset}>
+                  start over
+                </button>
+                {owner && Object.keys(view.search).length > 0 && (
+                  <button type="button" className="textlink" onClick={keepSearch}>
+                    always search for this
+                  </button>
+                )}
+              </p>
             )}
           </div>
-          <FilterSheet asked={asked} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} onAsk={part => ask(part, "replace")} onChange={change} />
-          <div className="hm-sheet-end">
-            <button type="button" className="btn primary" onClick={sheet.close}>
-              {loading ? "looking…" : `show ${plural(shown.length, "home")}`}
-            </button>
-          </div>
-        </div>
-        <div className="hm-refine">
-          <SearchLine ask={asked} usual={usual} places={places} onPick={ask} />
-          {Object.keys(view.search).length > 0 && (
-            <p className="hint hm-mine">
-              <button type="button" className="textlink" onClick={backToUsual}>
-                back to usual
-              </button>
-              {owner && (
-                <button type="button" className="textlink" onClick={keepSearch}>
-                  save as usual
-                </button>
-              )}
-            </p>
-          )}
-          <div className="hm-narrow">
-            <div className="hm-when" role="group" aria-label="move-in date">
-              {frees.map(f => (
-                <button key={f} type="button" className={cx("hm-page", f === "unsaid" && "unsaid")} aria-pressed={view.free.includes(f)} aria-label={`${freeName(f)}, ${plural(counts.get(f) ?? 0, "home")}`} onClick={() => flipFree(f)}>
-                  <b>{freeShort(f)}</b>
-                  <span className="hint">{counts.get(f) ?? 0}</span>
-                </button>
-              ))}
-            </div>
-            <div className="hm-when" role="group" aria-label="only homes with">
-              {has.map(f => (
-                <button key={f} type="button" className="hm-need" aria-pressed={view.has.includes(f)} title={FEATURE_NAMES[f]} onClick={() => flipHas(f)}>
-                  <Icon of={f} />
-                  {f}
-                </button>
-              ))}
-              <button type="button" className="hm-need" aria-pressed={view.fresh} onClick={() => change({ fresh: !view.fresh })}>
-                <Icon of="fresh" />
-                new today
-              </button>
-            </div>
-            {trouble}
-          </div>
+          <Shore homes={shown} min={asked.minRent} max={asked.maxRent} hot={hot} onPick={(minRent, maxRent) => ask({ minRent, maxRent }, "replace")} onOpen={openHome} onHover={setHot} />
         </div>
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
           <div className="hm-bar">
-            <div className="hm-find">
-              <button type="button" className="hm-finder" {...sheet.button}>
-                <span>
-                  <b>{what}</b>
-                  <span>{where}</span>
-                </span>
-                <span className="hm-finder-end">filters{filters > 0 && ` ${filters}`}</span>
-              </button>
-              <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
-                {view.map ? "list" : "map"}
-              </button>
-            </div>
             <div className="hm-tabs">
               <Tabs
                 label="which homes"
@@ -300,17 +234,9 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                   </>
                 )}
               />
-            </div>
-            <div className="hm-sort" role="group" aria-label="sort and area">
-              <Word label="sort" value={view.sort} on={view.sort !== SORTS[0]} onPick={v => change({ sort: v as Sort })} options={SORTS.map(o => [o, o])} />
-              <span className="hm-wide">
-                <Word label="area" value={view.area ?? ""} on={view.area !== null} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
-                {filtered(view) && (
-                  <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
-                    clear
-                  </button>
-                )}
-              </span>
+              <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
+                {view.map ? "list" : "map"}
+              </button>
             </div>
           </div>
 
@@ -318,14 +244,9 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
             {shown.length ? (
               <ul className="hm-list">{shown.map(card)}</ul>
             ) : (
-              <div className="note">
-                <p>{filtered(view) ? "no matches" : view.tab === "been" ? "nowhere yet" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}</p>
-                {filters > 0 && (
-                  <button type="button" className="textlink hm-clear" onClick={reset}>
-                    reset the filters
-                  </button>
-                )}
-              </div>
+              <p className="note">
+                {filtered(view) ? "no matches" : view.tab === "been" ? "nowhere yet" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}
+              </p>
             )}
             <div className="hm-foot">
               {(owner ? (["been", "hidden"] as const) : (["been"] as const)).map(t => (
@@ -339,7 +260,6 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                 </a>
               )}
               {status}
-              {trouble}
             </div>
           </div>
 
@@ -379,66 +299,6 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         />
       )}
     </>
-  );
-}
-
-// The search, said as a sentence. Each part that can change has a wave under it.
-function SearchLine({ ask: s, usual, places, onPick }: { ask: Ask; usual: Ask; places: string[]; onPick: (part: Search) => void }) {
-  const word = (label: string, key: "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm", steps: number[], show: (n: number) => string) => (
-    <Word
-      label={label}
-      value={s[key]}
-      on={s[key] !== usual[key]}
-      onPick={v => onPick({ [key]: Number(v) })}
-      options={[...new Set([...steps, s[key], usual[key]])].sort((a, b) => a - b).map(n => [n, show(n)] as const)}
-    />
-  );
-  const rents = Array.from({ length: 21 }, (_, i) => i * 500);
-  return (
-    <div className="hm-ask" role="group" aria-label="search">
-      {word("bedrooms, at least", "minBeds", [1, 2, 3, 4, 5], n => `${n}+ beds`)} and {word("bathrooms, at least", "minBaths", [1, 1.5, 2, 2.5, 3, 4], n => `${n}+ baths`)}, from{" "}
-      {word("lowest rent", "minRent", rents.filter(r => r < s.maxRent), dollars)} to {word("highest rent", "maxRent", rents.filter(r => r > s.minRent), dollars)}, within{" "}
-      {word("how far", "radiusKm", [1, 2, 3, 5, 8, 10, 15, 25], n => `${n} km`)} of{" "}
-      <Word label="near" value={s.place} on={s.place !== usual.place} onPick={place => onPick({ place })} options={[...new Set([usual.place, s.place, ...places])].map(p => [p, p] as const)} />, free by{" "}
-      <span className={cx("hm-word", s.moveIn !== usual.moveIn && "on")}>
-        <DateInput
-          aria-label="free by"
-          key={s.moveIn}
-          defaultValue={s.moveIn ?? ""}
-          onBlur={e => e.target.value !== (s.moveIn ?? "") && onPick({ moveIn: e.target.value || null })}
-          onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
-        />
-      </span>
-    </div>
-  );
-}
-
-// A word you can change: a select laid invisibly over its own text, so it sits
-// in a line like any other word.
-function Word({
-  label,
-  value,
-  options,
-  on,
-  onPick,
-}: {
-  label: string;
-  value: string | number;
-  options: readonly (readonly [string | number, string])[];
-  on: boolean;
-  onPick: (value: string) => void;
-}) {
-  return (
-    <span className={cx("hm-word", on && "on")}>
-      <span aria-hidden="true">{options.find(([v]) => v === value)?.[1]}</span>
-      <select aria-label={label} value={value} onChange={e => onPick(e.target.value)}>
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </span>
   );
 }
 
@@ -501,6 +361,27 @@ function Card({
       </div>
       <MoveIn home={h} today={today} />
     </li>
+  );
+}
+
+// Which sites it couldn't look at, and why.
+function Trouble({ of }: { of: HomesState["trouble"] }) {
+  const pop = usePopover();
+  return (
+    <>
+      {" · "}
+      <button type="button" className="textlink hm-check hm-trouble" {...pop.button}>
+        without {of.map(t => t.source).join(", ")}
+      </button>
+      <span {...pop.panel} className="pop hm-why">
+        {of.map(t => (
+          <span key={t.source}>
+            {t.source} {t.error}
+            {t.waitUntil && <>, trying again after <Time iso={t.waitUntil} /></>}
+          </span>
+        ))}
+      </span>
+    </>
   );
 }
 
