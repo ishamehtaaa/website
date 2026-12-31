@@ -1,7 +1,7 @@
-import type { Feature, HomeSettings, Source } from "../homes/types.ts";
+import type { Feature, HomeSettings, Source } from "../features/homes/lib/types.ts";
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { RecipeDetails } from "../lib/recipe-draft";
+import type { RecipeDetails } from "../features/recipes/lib/recipe-draft";
 import { type PhotoCrop, POST_KINDS, PROJECT_STATUSES, VISIBILITIES } from "../lib/types";
 
 // Timestamps are SQLite's datetime('now'): UTC, "YYYY-MM-DD HH:MM:SS", no zone marker.
@@ -204,7 +204,7 @@ export const posts = sqliteTable(
 export type Post = typeof posts.$inferSelect;
 
 // Dated updates on a post, shown newest first under it. They're as public as
-// their post. Deleting the post deletes them (server/posts.ts).
+// their post. Deleting the post deletes them (features/posts/server/posts.ts).
 export const postUpdates = sqliteTable(
   "post_updates",
   {
@@ -225,7 +225,7 @@ export type PostUpdate = typeof postUpdates.$inferSelect;
 
 // The pictures on a post or on an update, in order. A picture belongs to one
 // or the other, or to neither while the post it's for is still being written
-// (see addPicture in server/posts.ts).
+// (see addPicture in features/posts/server/posts.ts).
 export const postPictures = sqliteTable(
   "post_pictures",
   {
@@ -240,10 +240,10 @@ export const postPictures = sqliteTable(
   t => [index("idx_post_pictures_post").on(t.postId, t.position), index("idx_post_pictures_update").on(t.updateId, t.position)],
 );
 
-// ---- trip briefs (server/briefs.ts): what to do in a place, made by Claude
+// ---- trip briefs (features/flights/server/briefs.ts): what to do in a place, made by Claude
 // with web search. A place's guide is made once and shared by every trip
 // there; each trip adds what's on during its dates and a day-by-day plan.
-// Bodies are JSON (the shapes are in server/briefs.ts). status: pending →
+// Bodies are JSON (the shapes are in features/flights/server/briefs.ts). status: pending →
 // working → ready | failed; `attempt_at` is when work last started, so a job
 // a restart cut off can be picked up again.
 export const travelGuides = sqliteTable("travel_guides", {
@@ -267,7 +267,7 @@ export const travelTripBriefs = sqliteTable(
     status: text("status", { enum: ["pending", "working", "ready", "failed"] }).notNull().default("pending"),
     events: text("events"), // what's on during the dates (web search)
     itinerary: text("itinerary"), // day by day; redone when what it was made from changes
-    // what the itinerary was made from (JSON; see Inputs in server/briefs.ts)
+    // what the itinerary was made from (JSON; see Inputs in features/flights/server/briefs.ts)
     madeFor: text("made_for"),
     error: text("error"),
     attemptAt: text("attempt_at"),
@@ -286,7 +286,7 @@ export const travelBriefJobs = sqliteTable("travel_brief_jobs", {
 });
 
 // What I want from a place: food, outdoors, neighbourhoods, slow. A place
-// with no row gets the defaults (server/briefs.ts).
+// with no row gets the defaults (features/flights/server/briefs.ts).
 export const travelPlacePrefs = sqliteTable("travel_place_prefs", {
   code: text("code").primaryKey(),
   interests: text("interests").notNull(), // JSON array
@@ -301,7 +301,7 @@ export const ptoYears = sqliteTable("pto_years", {
   holidays: text("holidays", { mode: "json" }).$type<{ date: string; name: string }[]>(), // days work gives me; null = B.C.'s holidays
 });
 
-// ---- homes to rent (server/homes.ts): what the listing sites have that could
+// ---- homes to rent (features/homes/server/homes.ts): what the listing sites have that could
 // suit me. Times are ISO strings.
 export const homeSettings = sqliteTable("home_settings", {
   id: integer("id").primaryKey(), // always 1
@@ -332,7 +332,7 @@ export const homeListings = sqliteTable(
     mark: text("mark", { enum: ["saved", "hidden"] }),
     firstSeen: text("first_seen").notNull(),
     lastSeen: text("last_seen").notNull(),
-    prints: text("prints", { mode: "json" }).$type<string[]>(), // of its photos (server/home-photos.ts)
+    prints: text("prints", { mode: "json" }).$type<string[]>(), // of its photos (features/homes/server/home-photos.ts)
   },
   t => [uniqueIndex("idx_home_listing").on(t.source, t.sourceId)],
 );

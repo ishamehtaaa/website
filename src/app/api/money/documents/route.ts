@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { readJson } from "@/server/http";
-import { importStatement, moneyState } from "@/server/money";
+import { importStatement, moneyState } from "@/features/money/server/money";
 
 // a statement's rows, parsed in the browser
 export const POST = ownerRoute(async req => {

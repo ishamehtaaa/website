@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { readJson } from "@/server/http";
-import { setManyShares } from "@/server/money";
+import { setManyShares } from "@/features/money/server/money";
 
 // { transactions: [{ id, shares: [{ friendId, amount }] }] } splits several at
 // once. Answers with all their splits.

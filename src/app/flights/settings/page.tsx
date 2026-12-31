@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireViewer } from "@/server/auth";
-import { loadPto } from "@/server/pto";
-import { loadSettings, type SettingsPayload } from "@/server/flights";
+import { loadPto } from "@/features/flights/server/pto";
+import { loadSettings, type SettingsPayload } from "@/features/flights/server/flights";
 import { isoOf } from "@/lib/dates";
-import { SettingsEditor } from "./SettingsEditor";
-import "../flights.css";
-import "./settings.css";
+import { SettingsEditor } from "@/features/flights/components/settings/settings-editor";
+import "@/features/flights/flights.css";
+import "@/features/flights/settings.css";
 
 // Places to watch and places to hide, pto, and when to book. Pto is in this
 // site's database; the rest is stored by the scanner (its settings.json).

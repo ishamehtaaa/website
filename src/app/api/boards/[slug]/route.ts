@@ -1,7 +1,7 @@
 import type { Board } from "@/db/schema";
 import { isVisibility } from "@/lib/types";
 import { ownerRoute } from "@/server/auth";
-import { deleteBoard, findBoard, makeMain, ownedBoard, summary, updateBoard } from "@/server/boards";
+import { deleteBoard, findBoard, makeMain, ownedBoard, summary, updateBoard } from "@/features/scrapbook/server/boards";
 import { HttpError, notFound, readJson, requiredText, route } from "@/server/http";
 
 type Params = { slug: string };

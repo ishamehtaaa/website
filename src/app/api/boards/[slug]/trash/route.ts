@@ -1,6 +1,6 @@
-import { ownedBoard } from "@/server/boards";
+import { ownedBoard } from "@/features/scrapbook/server/boards";
 import { idParam, readJson, route } from "@/server/http";
-import { emptyTrash, listTrash, putBack } from "@/server/scrapbook";
+import { emptyTrash, listTrash, putBack } from "@/features/scrapbook/server/scrapbook";
 
 type Params = { slug: string };
 

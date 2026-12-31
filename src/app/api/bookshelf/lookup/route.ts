@@ -1,7 +1,7 @@
 import { ownerRoute } from "@/server/auth";
 import { isHttpUrl } from "@/lib/url";
 import { HttpError } from "@/server/http";
-import { previewLink } from "@/server/link-preview";
+import { previewLink } from "@/features/bookshelf/server/link-preview";
 
 // Title, author and reading time for a pasted link: GET ?url=
 export const GET = ownerRoute(async req => {

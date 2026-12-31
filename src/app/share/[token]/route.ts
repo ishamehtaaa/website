@@ -1,4 +1,4 @@
-import { boardByShareToken, shareCookie } from "@/server/boards";
+import { boardByShareToken, shareCookie } from "@/features/scrapbook/server/boards";
 import { notFound, route, seeOther, yearCookie } from "@/server/http";
 
 // A non-public board's share link. Remembers the token in a cookie for that

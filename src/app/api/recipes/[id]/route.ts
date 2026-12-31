@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { HttpError, readJson } from "@/server/http";
-import { setRecipeArchived, updateRecipe } from "@/server/recipes";
+import { setRecipeArchived, updateRecipe } from "@/features/recipes/server/recipes";
 
 export const PUT = ownerRoute<{ id: string }>(async (req, { id }) => {
   updateRecipe(id, await readJson(req, 750_000));

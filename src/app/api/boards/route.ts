@@ -1,6 +1,6 @@
 import { isVisibility } from "@/lib/types";
 import { ownerRoute } from "@/server/auth";
-import { createBoard, summary } from "@/server/boards";
+import { createBoard, summary } from "@/features/scrapbook/server/boards";
 import { readJson, requiredText } from "@/server/http";
 
 // New board: POST { title, visibility? }. New boards are private unless asked.

@@ -1,0 +1,28 @@
+/* the place picker (place-picker.tsx), in settings and on the flights page */
+.flights-page {
+  /* the place picker. Its list has a fixed height, so results coming and going
+     never resize it: a popover that changes size re-runs its flip and jumps. */
+  .plist {
+    display: flex;
+    flex-direction: column;
+    height: 280px;
+    min-height: 0;
+    flex: 0 1 auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin-top: 6px;
+    @media (max-width: 640px) { height: min(40svh, 300px); }
+  }
+  .plist button { display: flex; align-items: baseline; gap: 6px; }
+  .psearch { display: flex; gap: var(--space-2); }
+  .psearch input { flex: 1; min-width: 0; }
+  .plist .tick { flex: none; width: 1em; color: var(--accent); }
+  .plist i { font-style: normal; font-size: var(--text-2xs); color: var(--faint); }
+  /* an airport's size next to the others found: the main one stands out */
+  .plist .tag { font-weight: 400; }
+  .plist .tag.main { color: var(--accent); font-weight: 500; }
+  .plist button span { margin-left: auto; font-size: var(--text-2xs); color: var(--faint); }
+  .plist .hint { padding: var(--space-2); }
+  .plist .phaul { display: inline-flex; align-items: center; gap: 6px; }
+  .plist .phaul .haul { width: 20px; height: 17px; }
+}

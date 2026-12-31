@@ -1,10 +1,10 @@
-import { Shore } from "@/components/Shore";
-import { TopBar } from "@/components/TopBar";
+import { Shore } from "@/components/shore";
+import { TopBar } from "@/components/top-bar";
 import { isOwner } from "@/server/auth";
-import { listGuestbook, visitCount } from "@/server/home";
-import { Guestbook } from "./Guestbook";
-import { VisitCount } from "./VisitCount";
-import "./home.css";
+import { listGuestbook, visitCount } from "@/features/front-page/server/front-page";
+import { Guestbook } from "@/features/front-page/components/guestbook";
+import { VisitCount } from "@/features/front-page/components/visit-count";
+import "@/features/front-page/front-page.css";
 
 export default async function Home() {
   return (

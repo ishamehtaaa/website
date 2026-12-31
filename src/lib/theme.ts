@@ -1,4 +1,4 @@
-import { SITE } from "@/lib/site";
+import { SITE } from "./site";
 
 // Light or dark: "auto" follows the device; "light" and "dark" pin it.
 //

@@ -22,6 +22,6 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts ./scripts
 # import-recipes.mjs reads amounts the way the site does
-COPY --from=build /app/src/lib/recipe-measurements.mjs ./src/lib/
+COPY --from=build /app/src/features/recipes/lib/recipe-measurements.mjs ./src/features/recipes/lib/
 EXPOSE 3000
 CMD ["node", "server.js"]

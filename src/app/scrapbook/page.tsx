@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { mainBoard } from "@/server/boards";
-import { BoardPage } from "./board-page";
+import { mainBoard } from "@/features/scrapbook/server/boards";
+import { BoardPage } from "@/features/scrapbook/components/board-page";
 
 export const metadata: Metadata = { title: { absolute: "isha's scrapbook" } };
 

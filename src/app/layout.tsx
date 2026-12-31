@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
-import { Critters } from "@/components/Critters";
-import { Flash } from "@/components/Flash";
-import { FriendLinkProvider } from "@/components/FriendLink";
-import { SideNav } from "@/components/SideNav";
+import { Critters } from "@/components/critters";
+import { Flash } from "@/components/flash";
+import { FriendLinkProvider } from "@/components/friend-link";
+import { SideNav } from "@/components/side-nav";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 import { friendLink, isOwner } from "@/server/auth";
 import "./globals.css";

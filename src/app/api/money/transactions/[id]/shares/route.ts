@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { idParam, readJson } from "@/server/http";
-import { setShares } from "@/server/money";
+import { setShares } from "@/features/money/server/money";
 
 // { shares: [{ friendId, amount }] } replaces who owes what for this
 // transaction; an empty list unshares it. Answers with its splits.

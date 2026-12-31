@@ -1,6 +1,6 @@
 import { isOwner } from "@/server/auth";
 import { clientKey, readJson, route } from "@/server/http";
-import { signGuestbook } from "@/server/home";
+import { signGuestbook } from "@/features/front-page/server/front-page";
 import { rateLimit } from "@/server/rate-limit";
 
 export const POST = route(async req => {

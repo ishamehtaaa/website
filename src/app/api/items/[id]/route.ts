@@ -1,7 +1,7 @@
-import { boardById, visibleBoard } from "@/server/boards";
+import { boardById, visibleBoard } from "@/features/scrapbook/server/boards";
 import { clientKey, idParam, notFound, readJson, route } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
-import { findItem, trashItem, updateItem } from "@/server/scrapbook";
+import { findItem, trashItem, updateItem } from "@/features/scrapbook/server/scrapbook";
 
 type Params = { id: string };
 

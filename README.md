@@ -117,7 +117,7 @@ A blank line starts a new paragraph. A single line break stays a line break.
 
 `/projects` is for research, personal projects and experiments, for different readers than `/thoughts`: neither section shows or mentions the other, and each has its own links. Writing one (**+ project**) works like a thought, plus a **status** (ongoing, paused, done) and an optional **link** out (repo, demo, paper). A post can't move between the two.
 
-They share their code: the pages and editor are in `src/components/posts`, and `src/server/posts.ts` keeps both in one table. The words that differ are in `POST_PLACES` (`src/lib/types.ts`).
+They share their code: the pages and editor are in `src/features/posts/components`, and `src/features/posts/server/posts.ts` keeps both in one table. The words that differ are in `POST_PLACES` (`src/lib/types.ts`).
 
 ## Recipes
 
@@ -176,16 +176,16 @@ Tap a transaction to split it. Pick friends (or type a new name), then choose **
 
 `/homes` is for you and friends: homes to rent around Vancouver that fit what you're after, the best picks first. Everything is set at `/homes/settings`: the place and radius, rent, bedrooms, bathrooms, move-in day, must-haves and things you don't want, words to hide, what makes a best pick and how many, how many photos, which sites, and how often to check (every 15 minutes at the most).
 
-The server checks Craigslist, Zumper and Kijiji by itself (`src/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds 10 homes. Each gets a tick for rent a tenth or more under the usual for its bedrooms, for being in the closest third, for being in the biggest third, and for two or more of laundry, parking and ac (`comparer` in `src/homes/match.ts`). Most ticks come first, then the cheapest. The page draws them (`Facts.tsx`): what earned a tick is filled in, an arrow is how far the rent is from the usual, and the calendar is the move-in date. With filters on, it's the best 10 of what matches.
+The server checks Craigslist, Zumper and Kijiji by itself (`src/features/homes/server/homes.ts`, started by `src/instrumentation.ts`). Zumper covers PadMapper too, since they show the same listings. New Craigslist listings that fit are opened once each, with a pause between pages. The **best** tab holds 10 homes. Each gets a tick for rent a tenth or more under the usual for its bedrooms, for being in the closest third, for being in the biggest third, and for two or more of laundry, parking and ac (`comparer` in `src/features/homes/lib/match.ts`). Most ticks come first, then the cheapest. The page draws them (`facts.tsx`): what earned a tick is filled in, an arrow is how far the rent is from the usual, and the calendar is the move-in date. With filters on, it's the best 10 of what matches.
 
 - **move in** picks homes by when they're free: now, a month (as many as you like), or no date given. **no later than** leaves out later ones altogether.
 - **save** keeps a home on the page whatever happens, even once it's no longer listed. **hide** puts it under **hidden**, which friends don't see.
-- Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/homes/areas.json`), since postings often only say "Vancouver". A phone switches between the list and the map, and wider screens show both. Its tiles come from OpenStreetMap.
-- Pressing a home opens it over the list: every photo, what the posting says, and links to it. The tab, sort, filters and open home are in the address (`src/homes/view.ts`), so back and refresh keep your place.
+- Each home says which neighbourhood it's in, worked out from its spot on the map (Vancouver's own boundaries, `src/features/homes/lib/areas.json`), since postings often only say "Vancouver". A phone switches between the list and the map, and wider screens show both. Its tiles come from OpenStreetMap.
+- Pressing a home opens it over the list: every photo, what the posting says, and links to it. The tab, sort, filters and open home are in the address (`src/features/homes/lib/view.ts`), so back and refresh keep your place.
 - The bar at the top changes the search (bedrooms, bathrooms, rent, distance, place, latest move-in) for whoever is looking, friends too. It lives in the address and on that device, so your settings don't change unless you press **make this the usual one**. A search wider than yours is added to the checks for 3 days after someone last had it open.
-- The same home posted twice shows once, with a link to each posting. It's told by its rent and spot, or by a photo in common (`src/server/home-photos.ts`).
-- A move-in date missing from the posting's form is read from its words, and homes that say they're only short term are left out (`src/homes/words.ts`). Zumper and Kijiji cut their descriptions short, so one can slip through.
-- A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/homes/read.ts`.
+- The same home posted twice shows once, with a link to each posting. It's told by its rent and spot, or by a photo in common (`src/features/homes/server/home-photos.ts`).
+- A move-in date missing from the posting's form is read from its words, and homes that say they're only short term are left out (`src/features/homes/lib/words.ts`). Zumper and Kijiji cut their descriptions short, so one can slip through.
+- A site that turns the server away is left alone for 6 hours, and the page says so. If a site changes its pages, the page says that too: fix its reader in `src/features/homes/lib/read.ts`.
 
 It doesn't run by itself in `npm run dev` (use **check now**). `HOMES_AUTO=off` stops it anywhere.
 
@@ -193,19 +193,19 @@ It doesn't run by itself in `npm run dev` (use **check now**). `HOMES_AUTO=off` 
 
 `/wiki` (also the root of `wiki.ishamehta.ca`) is just for you: it rewrites AI-written or promotional prose on Wikipedia, and checks citations. Paste a section or a whole page from Wikipedia's source editor and **check** it. You get an AI score, a line under each flagged phrase and a line beside each paragraph that reads like AI. Then **rewrite**: paragraphs that are AI get cut right down or removed (a cut, then a critic review), and the rest keep every word but for sentences that aren't neutral. Then **copy markup** gives you something to paste straight back. Every rewrite is paid for with `ANTHROPIC_API_KEY`, which is why only you can use it.
 
-Claude never sees the markup (`src/wiki/markup.ts`). Refs go to it as `[1]`, `[2]`, links as plain words, and the server puts the originals back. Headings, infoboxes, tables, images, lists and block quotes aren't sent or changed. The page then lists the names, numbers, refs and links the rewrite left out. The last article and its rewrite are kept in the browser, so a refresh doesn't lose them.
+Claude never sees the markup (`src/features/wiki/lib/rewrite/markup.ts`). Refs go to it as `[1]`, `[2]`, links as plain words, and the server puts the originals back. Headings, infoboxes, tables, images, lists and block quotes aren't sent or changed. The page then lists the names, numbers, refs and links the rewrite left out. The last article and its rewrite are kept in the browser, so a refresh doesn't lose them.
 
 The detector is `wikidetect`, a Python package in `wikidetect/` (its own README covers scoring, sweeps, the corpus and training). It runs as its own service, at `WIKIDETECT_URL`. Locally, run `cd wikidetect && uv run wikidetect serve`. Without it, the page still highlights and rewrites, but gives no verdict.
 
-What "neutral" means lives in `src/wiki/`: `rules.ts` (the prompts), `pipeline.ts` (the two passes), `stance.json` (the phrasing the evals forbid, display only, never in the prompt) and `exemplars.json` (human-written Wikipedia prose embedded in the prompt as a style target, regenerated by `wikidetect exemplars`).
+What "neutral" means lives in `src/features/wiki/lib/rewrite/`: `rules.ts` (the prompts), `pipeline.ts` (the two passes), `stance.json` (the phrasing the evals forbid, display only, never in the prompt) and `exemplars.json` (human-written Wikipedia prose embedded in the prompt as a style target, regenerated by `wikidetect exemplars`).
 
-The **sources** tab checks citations. Give it a Wikipedia title or link, pasted markup, or a document (`.docx`, `.pdf` or `.txt`). It finds each cited claim (`src/wikicheck/claims.ts`), opens the source (`open.ts`: the link, then an archived copy, then a paper's free text), and asks Claude whether the source backs the claim (`judge.ts`). Any doubt gets a second, longer look, and the kinder answer wins (`check.ts`). A quote is only shown once it has been found in the source. A source that didn't open, or only partly, never makes a claim look false. It reads 60 claims at a time, so one press can't spend much, and it never edits an article. Links that don't open are looked up on web.archive.org.
+The **sources** tab checks citations. Give it a Wikipedia title or link, pasted markup, or a document (`.docx`, `.pdf` or `.txt`). It finds each cited claim (`src/features/wiki/lib/check/claims.ts`), opens the source (`open.ts`: the link, then an archived copy, then a paper's free text), and asks Claude whether the source backs the claim (`judge.ts`). Any doubt gets a second, longer look, and the kinder answer wins (`check.ts`). A quote is only shown once it has been found in the source. A source that didn't open, or only partly, never makes a claim look false. It reads 60 claims at a time, so one press can't spend much, and it never edits an article. Links that don't open are looked up on web.archive.org.
 
 ```sh
 npm run wikicheck:evals -- cases.jsonl    # claims whose answer is known (needs ANTHROPIC_API_KEY)
 ```
 
-Evals run every case in `src/wiki/evals/cases/` through the same pipeline the site uses and check the output: no stance phrasing left, short enough, refs and tables intact, and text a person wrote left word for word. Outputs are cached by a hash of the model, prompts and input (in `data/wiki-evals/`), so changing an assertion costs nothing and changing a prompt re-runs.
+Evals run every case in `src/features/wiki/lib/rewrite/evals/cases/` through the same pipeline the site uses and check the output: no stance phrasing left, short enough, refs and tables intact, and text a person wrote left word for word. Outputs are cached by a hash of the model, prompts and input (in `data/wiki-evals/`), so changing an assertion costs nothing and changing a prompt re-runs.
 
 ```sh
 npm run wiki:evals                 # all cases (needs ANTHROPIC_API_KEY in .env)
@@ -220,19 +220,23 @@ npm run wiki:promote -- --sweep=wikidetect/artifacts/sweeps/<slug>.jsonl --title
 ## Layout
 
 ```
-src/app/          pages, their components and stylesheets, and api/ routes
-src/components/   shared UI: top bar, ☰ menu, dialogs, toast, file drop
-src/server/       server-only logic: auth, validation, data access
+src/app/          the site's addresses: pages, api/ routes, and globals.css
+src/features/     a folder for each part of the site: scrapbook, homes, flights, ...
+  <name>/components/   what you see
+  <name>/lib/          logic and helpers with no database
+  <name>/server/       server-only: the database and outside services
+  <name>/<name>.css    its styles
+src/components/   UI shared by several features: top bar, ☰ menu, dialogs, toast, file drop
+src/lib/          types and helpers shared by several features
+src/server/       server-only code shared by several features: login, validation, rate limits
 src/db/           Drizzle schema and connection (runs migrations on start)
-src/lib/          types and helpers shared by browser and server
-src/homes/        the home finder's site readers and matching (plain TS, Node runs it)
-src/wiki/         the wiki rewriter's prompts, pipeline and evals (plain TS, Node runs it)
-src/wikicheck/    the wiki's citation checker (plain TS, Node runs it)
 wikidetect/       the wiki's AI detector: a Python package and its own Docker service
 drizzle/          SQL migrations
 ```
 
-Every page starts with `<TopBar>` (☰, title, actions). Each page's stylesheet nests its rules inside the page's root class (`.home-page { … }`), so pages can't restyle each other. Shared tokens and components (buttons, tabs, chips, `.form` fields, `.check`, the open-in-place `.rows` list and its `.addbar`, the `.drop` file box) live in `src/app/globals.css`.
+File names are lowercase with dashes (`home-detail.tsx`), components too. The home page is `front-page`, to keep it apart from `homes`. The wiki has two parts in its `lib`: `rewrite` (prompts, pipeline and evals) and `check` (the citation checker). Node runs both directly, so their imports are relative and end in `.ts`.
+
+Every page starts with `<TopBar>` (☰, title, actions). Each stylesheet nests its rules inside the page's root class (`.home-page { … }`), so pages can't restyle each other. Shared tokens and components (buttons, tabs, chips, `.form` fields, `.check`, the open-in-place `.rows` list and its `.addbar`, the `.drop` file box) live in `src/app/globals.css`.
 
 ## Deploying
 

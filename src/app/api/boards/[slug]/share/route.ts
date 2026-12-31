@@ -1,5 +1,5 @@
 import { randomToken } from "@/server/auth";
-import { ownedBoard, updateBoard } from "@/server/boards";
+import { ownedBoard, updateBoard } from "@/features/scrapbook/server/boards";
 import { route } from "@/server/http";
 
 type Params = { slug: string };

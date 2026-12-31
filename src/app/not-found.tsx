@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { LostBoat } from "@/components/LostBoat";
-import { LoginLink } from "@/components/SideNavDrawer";
-import { TopBar } from "@/components/TopBar";
+import { LostBoat } from "@/components/lost-boat";
+import { LoginLink } from "@/components/side-nav-drawer";
+import { TopBar } from "@/components/top-bar";
 
 export const metadata: Metadata = { title: "not found" };
 

@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { idParam } from "@/server/http";
-import { setReportLink } from "@/server/money";
+import { setReportLink } from "@/features/money/server/money";
 
 // Make a fresh report link for this friend (any older one stops working).
 export const POST = ownerRoute<{ id: string }>(async (_req, { id }) =>

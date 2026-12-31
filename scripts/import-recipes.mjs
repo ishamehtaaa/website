@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { inferServings, ingredientName, parseIngredientLine } from "../src/lib/recipe-measurements.mjs";
+import { inferServings, ingredientName, parseIngredientLine } from "../src/features/recipes/lib/recipe-measurements.mjs";
 
 function parseRecipe(markdown) {
   const lines = [];

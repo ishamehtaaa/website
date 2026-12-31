@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { idParam, readJson } from "@/server/http";
-import { deleteExpense, editExpense, moneyState } from "@/server/money";
+import { deleteExpense, editExpense, moneyState } from "@/features/money/server/money";
 
 // Expenses added by hand: change one ({ date, description, amount, paidBy? })
 // or remove it. Both answer with everything.

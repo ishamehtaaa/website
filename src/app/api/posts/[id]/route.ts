@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { idParam, readJson } from "@/server/http";
-import { deletePost, updatePost } from "@/server/posts";
+import { deletePost, updatePost } from "@/features/posts/server/posts";
 
 export const PUT = ownerRoute<{ id: string }>(async (req, { id }) => {
   return Response.json(updatePost(idParam(id), await readJson(req)));

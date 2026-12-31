@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { plural } from "@/lib/text";
 import { requireApp } from "@/server/auth";
-import { listRecipes, type RecipeWorkFilter } from "@/server/recipes";
-import { RecipeSearch } from "./RecipeSearch";
-import "./recipes.css";
+import { listRecipes, type RecipeWorkFilter } from "@/features/recipes/server/recipes";
+import { RecipeSearch } from "@/features/recipes/components/recipe-search";
+import "@/features/recipes/recipes.css";
 
 export const metadata: Metadata = {
   title: "recipes",

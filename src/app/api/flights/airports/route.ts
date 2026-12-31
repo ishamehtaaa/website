@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { searchAirports } from "@/server/flights";
+import { searchAirports } from "@/features/flights/server/flights";
 
 // Airports matching a typed city or code: GET ?q=
 export const GET = ownerRoute(async req =>

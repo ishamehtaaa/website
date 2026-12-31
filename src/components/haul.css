@@ -1,4 +1,4 @@
-/* the boats (HaulIcon.tsx): a wooden boat, a sailboat, a cruise ship. Pulled in
+/* the boats (haul-icon.tsx): a wooden boat, a sailboat, a cruise ship. Pulled in
    by globals.css, since the not-found page can turn up anywhere. */
 .haul {
   flex: none;

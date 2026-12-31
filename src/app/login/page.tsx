@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { isOwner, loginEnabled } from "@/server/auth";
 import { sitePath } from "@/server/http";
-import { LoginForm, LogoutButton } from "./LoginForm";
-import "./login.css";
+import { LoginForm, LogoutButton } from "@/features/login/components/login-form";
+import "@/features/login/login.css";
 
 export const metadata: Metadata = { title: "log in", robots: { index: false } };
 

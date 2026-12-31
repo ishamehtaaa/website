@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireApp } from "@/server/auth";
-import { Modes } from "./Modes";
-import "./wiki.css";
+import { Modes } from "@/features/wiki/components/modes";
+import "@/features/wiki/wiki.css";
 
 export const metadata: Metadata = { title: "wiki", robots: { index: false, follow: false } };
 

@@ -1,8 +1,8 @@
-import { boardById, visibleBoard } from "@/server/boards";
+import { boardById, visibleBoard } from "@/features/scrapbook/server/boards";
 import { idParam, notFound, route } from "@/server/http";
 import { imageBytes, imageResponse } from "@/server/images";
-import { cropKey } from "@/server/photo-crop";
-import { findItem, photoData } from "@/server/scrapbook";
+import { cropKey } from "@/features/scrapbook/server/photo-crop";
+import { findItem, photoData } from "@/features/scrapbook/server/scrapbook";
 
 // A saved crop has its own cache key. Only the owner can load the original.
 // One in the trash is only there for me.

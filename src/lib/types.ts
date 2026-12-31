@@ -25,7 +25,7 @@ export type BoardSummary = {
   isDefault: boolean;
 };
 
-// What the viewer may do on a board (see accessTo in server/boards.ts).
+// What the viewer may do on a board (see accessTo in features/scrapbook/server/boards.ts).
 export type Access = { view: boolean; edit: boolean; owner: boolean };
 
 export const BOOK_CATEGORIES = ["fiction", "nonfiction", "essay", "advice", "tech", "other"] as const;
@@ -41,7 +41,7 @@ export type BookDraft = Partial<Pick<Book, "title" | "author" | "url" | "medium"
 export const MIN_SCALE = 0.3;
 export const MAX_SCALE = 4;
 
-export type { StatementRow } from "./statements";
+export type { StatementRow } from "@/features/money/lib/statements";
 
 // money: everything the /money page shows. Amounts are cents, positive = spent.
 export type MoneyDocument = typeof moneyDocuments.$inferSelect;
@@ -79,7 +79,7 @@ export type FriendReport = { name: string; open: ReportLine[]; paidBack: PaidBac
 
 // Thoughts (/thoughts) and projects (/projects) are separate sections for
 // separate readers: a post is one or the other for good, and neither section
-// mentions the other. They share their code (components/posts, server/posts.ts)
+// mentions the other. They share their code (features/posts)
 // and a table. Projects also carry a status and an optional link.
 export const POST_KINDS = ["thought", "project"] as const;
 export type PostKind = (typeof POST_KINDS)[number];

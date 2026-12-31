@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { deleteBook, updateBook } from "@/server/bookshelf";
+import { deleteBook, updateBook } from "@/features/bookshelf/server/bookshelf";
 import { idParam, notFound, readJson } from "@/server/http";
 
 type Params = { id: string };

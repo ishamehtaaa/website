@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { INTERESTS, openPlace, setInterests, topUpSoon, type Interest } from "@/server/briefs";
+import { INTERESTS, openPlace, setInterests, topUpSoon, type Interest } from "@/features/flights/server/briefs";
 import { HttpError, readJson } from "@/server/http";
 
 // A place's interests ({ interests: ["food", ...] }): its trips' plans are

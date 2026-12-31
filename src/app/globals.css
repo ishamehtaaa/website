@@ -1,14 +1,14 @@
 /* ============================================================
    isha's house: shared styles (tokens, base, nav, toast, dialogs)
 
-   Each page has its own stylesheet next to it (home.css, scrapbook.css, …),
+   Each feature has its own stylesheet in its folder (front-page.css, …),
    with every rule nested inside that page's root class (.home-page { … }) so
    pages can't restyle each other.
 
    CONVENTIONS
    1. Mobile first. Base rules describe the phone; desktop changes live in a
       nested `@media (min-width: 641px)` inside the same rule. One breakpoint,
-      640/641px. The scrapbook's phone layout (Scrapbook.tsx) uses the same line.
+      640/641px. The scrapbook's phone layout (scrapbook.tsx) uses the same line.
    2. Use the tokens below, not literal values. The exception is the
       scrapbook's polaroids and link cards, which keep their own colours in
       both themes on purpose (notes and the guestbook use --paper-*).
@@ -76,7 +76,7 @@
 
   /* the beach, for buttons (see .btn): foam, the main buttons' shapes, a
      hibiscus sticker, the crab that takes deleted things away, and who turns up on
-     an everyday button (components/Critters.tsx picks one per button) */
+     an everyday button (components/critters.tsx picks one per button) */
   --foam:  light-dark(#5f9dc0, #86bedc);
   --sun:   light-dark(#ec9549, #f4b17c);
   /* four seas: a swell, chop, a long lazy one, little curls */
@@ -203,7 +203,7 @@ button:disabled { opacity: 0.6; }
 
 /* ============================================================
    page shell, shared by every page: a centred column under a top bar
-   (components/TopBar.tsx): ☰, the title, then the page's actions on the right
+   (components/top-bar.tsx): ☰, the title, then the page's actions on the right
    ============================================================ */
 .shell {
   max-width: var(--page-w);
@@ -466,7 +466,7 @@ dialog.sidenav::backdrop {
     }
   }
   /* a wave breaks, and whoever lives here looks up after it: right after a
-     tap, and in turn along the page on phones (Critters.tsx) */
+     tap, and in turn along the page on phones (critters.tsx) */
   &[data-splash]:not(:disabled, .armed) {
     will-change: transform; /* a layer of its own, so only the button repaints */
     --roll: 1.5s;
@@ -661,7 +661,7 @@ dialog.sidenav::backdrop {
   .btn, .btn::before, .btn::after { transition: none !important; animation: none !important; }
 }
 
-/* a status: a little sun through its day and a plain word (Sun.tsx) */
+/* a status: a little sun through its day and a plain word (sun.tsx) */
 .status { white-space: nowrap; }
 .sun {
   --sunset: light-dark(#e0683f, #f08a5d);
@@ -914,7 +914,7 @@ main:has(~ .addbar) { @media (max-width: 640px) { padding-bottom: 72px; } }
   @media (hover: hover) { &:hover { background: var(--hover); } }
 }
 
-/* a box to tap for a file or drop one on (components/FileDrop.tsx) */
+/* a box to tap for a file or drop one on (components/file-drop.tsx) */
 .drop {
   position: relative;
   display: grid;
@@ -994,7 +994,7 @@ main:has(~ .addbar) { @media (max-width: 640px) { padding-bottom: 72px; } }
 }
 
 /* ============================================================
-   dialogs (components/Modal.tsx)
+   dialogs (components/modal.tsx)
    a native <dialog>: mobile bottom sheet, desktop centred card
    ============================================================ */
 dialog.sheet {

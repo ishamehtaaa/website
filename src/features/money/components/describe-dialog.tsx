@@ -1,0 +1,93 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Modal } from "@/components/modal";
+import { dayText } from "@/lib/dates";
+import { amountText, describe, recordColumns, type SourceField } from "@/features/money/lib/statements";
+import type { MoneyTransaction } from "@/lib/types";
+
+const PREVIEW = 6;
+
+// Pick again which columns make up a statement's descriptions, from the
+// records its transactions kept. Splits and everything else stay put.
+export function DescribeDialog({
+  name,
+  transactions,
+  onSave,
+  onCancel,
+}: {
+  name: string;
+  transactions: MoneyTransaction[];
+  onSave: (columns: string[]) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const recorded = useMemo(
+    () => transactions.filter((tx): tx is MoneyTransaction & { source: SourceField[] } => !!tx.source?.length),
+    [transactions],
+  );
+  const all = useMemo(() => recordColumns(recorded.map(tx => tx.source)), [recorded]);
+  // to start: the columns whose values the descriptions already hold
+  const [columns, setColumns] = useState(() =>
+    all.filter(c => {
+      const has = recorded.filter(tx => tx.source.some(([f, v]) => f === c && v));
+      const used = has.filter(tx => tx.description.includes(tx.source.find(([f]) => f === c)![1]));
+      return has.length > 0 && used.length / has.length >= 0.8;
+    }),
+  );
+
+  const changed = recorded.filter(tx => describe(tx.source, columns) !== tx.description).length;
+  const bare = transactions.length - recorded.length;
+
+  return (
+    <Modal
+      title={`descriptions in ${name}`}
+      okLabel={changed ? `change ${changed}` : "no changes"}
+      look="primary plank"
+      okDisabled={!changed}
+      onSubmit={() => onSave(columns)}
+      onCancel={onCancel}
+    >
+      <div className="mn-form">
+        {!recorded.length ? (
+          <p className="note">
+            these are too old to change. add the file again with + statement first.
+          </p>
+        ) : (
+          <>
+            <div className="field">
+              <span>made from</span>
+              <div className="chips">
+                {all.map(c => (
+                  <label key={c} className="chip">
+                    <input
+                      type="checkbox"
+                      checked={columns.includes(c)}
+                      onChange={e =>
+                        setColumns(e.target.checked ? all.filter(x => x === c || columns.includes(x)) : columns.filter(x => x !== c))
+                      }
+                    />
+                    {c.replace(/_/g, " ")}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <table className="mn-preview">
+              <tbody>
+                {recorded.slice(0, PREVIEW).map(tx => (
+                  <tr key={tx.id}>
+                    <td>{dayText(tx.date)}</td>
+                    <td>{describe(tx.source, columns)}</td>
+                    <td className={tx.amount < 0 ? "in" : ""}>{amountText(tx.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="note">
+              splits stay as they are.
+              {bare > 0 && ` ${bare} older ones won't change.`}
+            </p>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

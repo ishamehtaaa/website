@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireViewer } from "@/server/auth";
-import { getRecipe, listIngredientNames } from "@/server/recipes";
-import { RecipeEditor } from "../../RecipeEditor";
-import "../../recipes.css";
+import { getRecipe, listIngredientNames } from "@/features/recipes/server/recipes";
+import { RecipeEditor } from "@/features/recipes/components/recipe-editor";
+import "@/features/recipes/recipes.css";
 
 export default async function EditRecipePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

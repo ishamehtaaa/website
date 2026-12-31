@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { searchBooks } from "@/server/link-preview";
+import { searchBooks } from "@/features/bookshelf/server/link-preview";
 
 // Book matches for a typed title: GET ?q=
 export const GET = ownerRoute(async req => {

@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { idParam, readJson } from "@/server/http";
-import { setHidden } from "@/server/money";
+import { setHidden } from "@/features/money/server/money";
 
 // { hidden: true | false }; answers with the transaction
 export const PUT = ownerRoute<{ id: string }>(async (req, { id }) =>

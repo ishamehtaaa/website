@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireViewer } from "@/server/auth";
-import { loadHomeSettings } from "@/server/homes";
-import { HomeSettingsForm } from "./HomeSettingsForm";
-import "../homes.css";
+import { loadHomeSettings } from "@/features/homes/server/homes";
+import { HomeSettingsForm } from "@/features/homes/components/home-settings-form";
+import "@/features/homes/homes.css";
 
 export const metadata: Metadata = { title: { absolute: "homes · settings" }, robots: { index: false, follow: false } };
 

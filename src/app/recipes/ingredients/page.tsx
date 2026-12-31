@@ -1,8 +1,8 @@
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireViewer } from "@/server/auth";
-import { listIngredientNames } from "@/server/recipes";
-import { IngredientManager } from "./IngredientManager";
-import "../recipes.css";
+import { listIngredientNames } from "@/features/recipes/server/recipes";
+import { IngredientManager } from "@/features/recipes/components/ingredient-manager";
+import "@/features/recipes/recipes.css";
 
 export default async function IngredientsPage() {
   await requireViewer("owner", "/recipes/ingredients");

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireViewer } from "@/server/auth";
-import { listIngredientNames } from "@/server/recipes";
-import { PasteRecipe } from "./PasteRecipe";
-import "../recipes.css";
+import { listIngredientNames } from "@/features/recipes/server/recipes";
+import { PasteRecipe } from "@/features/recipes/components/paste-recipe";
+import "@/features/recipes/recipes.css";
 
 export const metadata: Metadata = {
   title: "paste recipe",

@@ -1,6 +1,6 @@
 import { ownerRoute } from "@/server/auth";
 import { readJson } from "@/server/http";
-import { addExpense, moneyState } from "@/server/money";
+import { addExpense, moneyState } from "@/features/money/server/money";
 
 // { date, description, amount, paidBy? }: an expense added by hand; answers
 // with everything

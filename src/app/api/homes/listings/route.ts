@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { markHomes } from "@/server/homes";
+import { markHomes } from "@/features/homes/server/homes";
 import { readJson } from "@/server/http";
 
 // Save or hide a home: every posting of it at once.

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { requireApp } from "@/server/auth";
-import { PLACES } from "@/homes/places";
-import type { HomeSettings } from "@/homes/types";
-import { readSearch } from "@/homes/view";
-import { homesState } from "@/server/homes";
-import { Homes } from "./Homes";
-import "./homes.css";
+import { PLACES } from "@/features/homes/lib/places";
+import type { HomeSettings } from "@/features/homes/lib/types";
+import { readSearch } from "@/features/homes/lib/view";
+import { homesState } from "@/features/homes/server/homes";
+import { Homes } from "@/features/homes/components/homes";
+import "@/features/homes/homes.css";
 
 // Homes to rent that fit my settings, the best picks first.
 // Friends can look, minus the ones I hid. Anyone can change the search for

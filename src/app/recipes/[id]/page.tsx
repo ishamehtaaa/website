@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/TopBar";
-import { recipeSourceUrl, recipeTimeFields } from "@/lib/recipe-draft";
+import { TopBar } from "@/components/top-bar";
+import { recipeSourceUrl, recipeTimeFields } from "@/features/recipes/lib/recipe-draft";
 import { requireApp } from "@/server/auth";
-import { getRecipe } from "@/server/recipes";
-import { ArchiveRecipe } from "./ArchiveRecipe";
-import { RecipeBody } from "./RecipeBody";
-import { ShareRecipe } from "./ShareRecipe";
-import "../recipes.css";
+import { getRecipe } from "@/features/recipes/server/recipes";
+import { ArchiveRecipe } from "@/features/recipes/components/archive-recipe";
+import { RecipeBody } from "@/features/recipes/components/recipe-body";
+import { ShareRecipe } from "@/features/recipes/components/share-recipe";
+import "@/features/recipes/recipes.css";
 
 export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

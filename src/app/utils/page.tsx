@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TopBar } from "@/components/TopBar";
+import { TopBar } from "@/components/top-bar";
 import { requireApp } from "@/server/auth";
 import { utilsBase } from "@/server/hosts";
-import "./utils.css";
+import "@/features/utils/utils.css";
 
 // Unlisted, for me and friends (the friend link): small tools. Also the root of
 // utils.ishamehta.ca.

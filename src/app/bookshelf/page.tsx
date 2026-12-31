@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import type { BookDraft } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { isOwner } from "@/server/auth";
-import { listBooks } from "@/server/bookshelf";
-import { Bookshelf } from "./Bookshelf";
-import "./bookshelf.css";
+import { listBooks } from "@/features/bookshelf/server/bookshelf";
+import { Bookshelf } from "@/features/bookshelf/components/bookshelf";
+import "@/features/bookshelf/bookshelf.css";
 
 export const metadata: Metadata = {
   title: { absolute: "isha's bookshelf" },

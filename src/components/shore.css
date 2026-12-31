@@ -1,4 +1,4 @@
-/* the sea along the bottom of a page (Shore.tsx). Everything moves by
+/* the sea along the bottom of a page (shore.tsx). Everything moves by
    translate or rotate alone, which the graphics chip does for next to nothing. */
 
 .shore {

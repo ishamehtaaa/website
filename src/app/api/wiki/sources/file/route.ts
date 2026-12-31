@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { fileText } from "@/server/wikicheck";
+import { fileText } from "@/features/wiki/server/wikicheck";
 
 // The words in a PDF or a .docx, to check as a document: POST the file itself.
 // Answers with { text }, which the page shows before anything is paid for.

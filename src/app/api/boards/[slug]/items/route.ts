@@ -1,7 +1,7 @@
-import { findBoard, visibleBoard } from "@/server/boards";
+import { findBoard, visibleBoard } from "@/features/scrapbook/server/boards";
 import { clientKey, readJson, route } from "@/server/http";
 import { rateLimit } from "@/server/rate-limit";
-import { createItem } from "@/server/scrapbook";
+import { createItem } from "@/features/scrapbook/server/scrapbook";
 
 // Add a note, photo or link to a board.
 export const POST = route<{ slug: string }>(async (req, { slug }) => {

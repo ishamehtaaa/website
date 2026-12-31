@@ -1,5 +1,5 @@
 import { ownerRoute } from "@/server/auth";
-import { loadSettings, saveSettings, type FlightSettings } from "@/server/flights";
+import { loadSettings, saveSettings, type FlightSettings } from "@/features/flights/server/flights";
 import { readJson } from "@/server/http";
 
 // Only the sections sent change. The scanner checks what it's sent; a refusal comes back as a 400.
