@@ -12,6 +12,22 @@ import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
 // said where you get in touch, until it's crossed off
 const IN_TOUCH: (keyof SheetNotes)[] = ["status", "who", "viewing", "contact", "phone", "email"];
 
+// Craigslist swaps numbers and emails in a posting for "show contact info", and
+// only gives them to someone pressing it there. So here it goes to the posting.
+function withContactLink({ about, links }: HomeView) {
+  const url = links.find(l => l.name === "craigslist")?.url;
+  if (!url) return about;
+  return about.split(/(show contact info)/i).map((part, i) =>
+    i % 2 ? (
+      <Out key={i} className="textlink" href={url}>
+        {part} on craigslist
+      </Out>
+    ) : (
+      part
+    ),
+  );
+}
+
 // One home, over the list: every photo, everything the posting says, and
 // where to go from there. A native <dialog>, the whole screen on a phone. The
 // list stays put underneath.
@@ -208,7 +224,7 @@ export function HomeDetail({
               <section>
                 <h2 className="shead">the posting</h2>
                 <p className="hm-posting-title">{h.title}</p>
-                <p className="hm-about">{h.about}</p>
+                <p className="hm-about">{withContactLink(h)}</p>
               </section>
             )}
           </div>
