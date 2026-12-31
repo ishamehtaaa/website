@@ -4,7 +4,8 @@ import { Chip } from "@/components/chips";
 import { DateInput } from "@/components/date-input";
 import { dollars, freeName, freeShort } from "@/features/homes/lib/say";
 import { FEATURES, type Feature } from "@/features/homes/lib/types";
-import { byFree, SORTS, type Search, type Sort, type View } from "@/features/homes/lib/view";
+import { byFree, type Search, type View } from "@/features/homes/lib/view";
+import { dayText } from "@/lib/dates";
 import { flip } from "@/lib/lists";
 import { cx } from "@/lib/text";
 import { Icon } from "./facts";
@@ -15,8 +16,18 @@ const BATHS = [1, 1.5, 2, 2.5, 3, 4];
 const FAR = [1, 2, 3, 5, 8, 10, 15, 25];
 const upTo = (steps: number[], ...own: number[]) => [...new Set([...steps, ...own])].sort((a, b) => a - b);
 
-// The search and filters on a phone, one to a row: what it is, what it's set
-// to, and something to press or drag. They all apply right away.
+const nameOf = (f: string) => (f === "now" || f === "unsaid" ? freeName(f) : freeShort(f));
+const whenOf = (s: Asked, v: View) => (v.free.length ? v.free.map(nameOf).join(" or ") : s.moveIn ? `by ${dayText(s.moveIn)}` : "any time");
+const extrasOf = (v: View) => [...v.has, ...(v.fresh ? ["new today"] : [])].join(", ");
+
+// What's being looked for, in two short lines.
+export const summary = (s: Asked, v: View) => [
+  `${s.minBeds}+ bed, ${s.minBaths}+ bath, to ${dollars(s.maxRent)}`,
+  [extrasOf(v), v.area ?? `${s.radiusKm} km of ${s.place}`, whenOf(s, v).replace(/, \d{4}$/, "")].filter(Boolean).join(", "),
+];
+
+// The search and filters on a phone: a line for each, saying what it's set to.
+// Pressing one opens its controls and closes the last. They all apply right away.
 export function FilterSheet({
   asked: s,
   usual,
@@ -38,65 +49,109 @@ export function FilterSheet({
   onAsk: (part: Search) => void;
   onChange: (part: Partial<View>) => void;
 }) {
+  const [open, setOpen] = useState<string | null>("beds and baths");
   const far = upTo(FAR, s.radiusKm, usual.radiusKm);
+  const changed = (...keys: (keyof Search)[]) => keys.some(k => s[k] !== usual[k]);
+  const part = (label: string, says: string, on: boolean, controls: ReactNode) => (
+    <section className="hm-part">
+      <button type="button" className="hm-part-top" aria-expanded={open === label} onClick={() => setOpen(open === label ? null : label)}>
+        <span>{label}</span>
+        <b className={cx(on && "on")}>{says}</b>
+      </button>
+      {open === label && <div className="hm-part-in">{controls}</div>}
+    </section>
+  );
   return (
     <div className="hm-rows">
-      <Perch label="bedrooms" who="gull" value={s.minBeds} options={upTo(BEDS, s.minBeds)} onPick={minBeds => onAsk({ minBeds })} />
-      <Perch label="bathrooms" who="whale" value={s.minBaths} options={upTo(BATHS, s.minBaths)} onPick={minBaths => onAsk({ minBaths })} />
-
-      <Slide
-        label="rent"
-        names={["lowest rent", "highest rent"]}
-        show={([low, high]) => `${dollars(low)} to ${dollars(high)}`}
-        value={[s.minRent, s.maxRent]}
-        max={Math.max(10_000, s.maxRent)}
-        step={250}
-        gap={500}
-        onPick={([minRent, maxRent]) => onAsk({ minRent, maxRent })}
-      >
-        <Boat />
-      </Slide>
-
-      <Slide
-        label="distance"
-        names={["how far"]}
-        show={([i]) => `within ${far[i]} km`}
-        value={[far.indexOf(s.radiusKm)]}
-        max={far.length - 1}
-        step={1}
-        onPick={([i]) => onAsk({ radiusKm: far[i] })}
-      >
-        <span className="hm-turtle" />
-      </Slide>
-      <label className="hm-row side">
-        <span>from</span>
-        <select className="input" value={s.place} onChange={e => onAsk({ place: e.target.value })}>
-          {[...new Set([usual.place, s.place, ...places])].map(p => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-      </label>
-
-      <label className="hm-row side">
-        <span>free by</span>
-        <DateInput key={s.moveIn} className="input" defaultValue={s.moveIn ?? ""} onBlur={e => e.target.value !== (s.moveIn ?? "") && onAsk({ moveIn: e.target.value || null })} />
-      </label>
-      {frees.length > 1 && (
-        <div className="hm-row" role="group" aria-label="only homes free">
-          <p>only homes free</p>
-          <div className="hm-when">
-            {frees.map(f => (
-              <button key={f} type="button" className={cx("hm-page", f === "unsaid" && "unsaid")} aria-pressed={view.free.includes(f)} aria-label={freeName(f)} onClick={() => onChange({ free: flip(view.free, f).sort(byFree) })}>
-                <b>{freeShort(f)}</b>
-              </button>
-            ))}
-          </div>
-        </div>
+      {part(
+        "beds and baths",
+        `${s.minBeds}+ bed, ${s.minBaths}+ bath`,
+        changed("minBeds", "minBaths"),
+        <>
+          <Perch label="bedrooms" who="gull" value={s.minBeds} options={upTo(BEDS, s.minBeds)} onPick={minBeds => onAsk({ minBeds })} />
+          <Perch label="bathrooms" who="whale" value={s.minBaths} options={upTo(BATHS, s.minBaths)} onPick={minBaths => onAsk({ minBaths })} />
+        </>,
       )}
-
-      <div className="hm-row" role="group" aria-label="must have">
-        <p>must have</p>
-        <div className="chips">
+      {part(
+        "rent",
+        `${dollars(s.minRent)} to ${dollars(s.maxRent)}`,
+        changed("minRent", "maxRent"),
+        <Slide
+          label="a month"
+          names={["lowest rent", "highest rent"]}
+          show={([low, high]) => `${dollars(low)} to ${dollars(high)}`}
+          value={[s.minRent, s.maxRent]}
+          max={Math.max(10_000, s.maxRent)}
+          step={250}
+          gap={500}
+          onPick={([minRent, maxRent]) => onAsk({ minRent, maxRent })}
+        >
+          <Boat />
+        </Slide>,
+      )}
+      {part(
+        "where",
+        view.area ?? `${s.radiusKm} km of ${s.place}`,
+        view.area !== null || changed("radiusKm", "place"),
+        <>
+          <Slide
+            label="distance"
+            names={["how far"]}
+            show={([i]) => `within ${far[i]} km`}
+            value={[far.indexOf(s.radiusKm)]}
+            max={far.length - 1}
+            step={1}
+            onPick={([i]) => onAsk({ radiusKm: far[i] })}
+          >
+            <span className="hm-turtle" />
+          </Slide>
+          <label className="hm-row side">
+            <span>from</span>
+            <select className="input" value={s.place} onChange={e => onAsk({ place: e.target.value })}>
+              {[...new Set([usual.place, s.place, ...places])].map(p => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+          <label className="hm-row side">
+            <span>only in</span>
+            <select className="input" value={view.area ?? ""} onChange={e => onChange({ area: e.target.value || null })}>
+              <option value="">any area</option>
+              {areas.map(a => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+        </>,
+      )}
+      {part(
+        "move-in",
+        whenOf(s, view),
+        view.free.length > 0 || changed("moveIn"),
+        <>
+          <label className="hm-row side">
+            <span>free by</span>
+            <DateInput className="input" value={s.moveIn ?? ""} onChange={e => onAsk({ moveIn: e.target.value || null })} />
+          </label>
+          {frees.length > 0 && (
+            <div className="hm-row" role="group" aria-label="only homes free">
+              <p>only homes free</p>
+              <div className="hm-when">
+                {frees.map(f => (
+                  <button key={f} type="button" className={cx("hm-page", f === "unsaid" && "unsaid")} aria-pressed={view.free.includes(f)} aria-label={freeName(f)} onClick={() => onChange({ free: flip(view.free, f).sort(byFree) })}>
+                    <b>{freeShort(f)}</b>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>,
+      )}
+      {part(
+        "must have",
+        extrasOf(view) || "anything",
+        view.has.length > 0 || view.fresh,
+        <div className="hm-row chips" role="group" aria-label="must have">
           {has.map(f => (
             <Chip key={f} on={view.has.includes(f)} onClick={() => onChange({ has: FEATURES.filter(x => flip(view.has, f).includes(x)) })}>
               <Icon of={f} />
@@ -107,26 +162,8 @@ export function FilterSheet({
             <Icon of="fresh" />
             new today
           </Chip>
-        </div>
-      </div>
-
-      <label className="hm-row side">
-        <span>neighbourhood</span>
-        <select className="input" value={view.area ?? ""} onChange={e => onChange({ area: e.target.value || null })}>
-          <option value="">any</option>
-          {areas.map(a => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
-      </label>
-      <label className="hm-row side">
-        <span>sort by</span>
-        <select className="input" value={view.sort} onChange={e => onChange({ sort: e.target.value as Sort })}>
-          {SORTS.map(o => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
-      </label>
+        </div>,
+      )}
     </div>
   );
 }

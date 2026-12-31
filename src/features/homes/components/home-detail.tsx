@@ -4,10 +4,13 @@ import { Out } from "@/components/out";
 import { FEATURE_NAMES } from "@/features/homes/lib/types";
 import type { HomeView } from "@/features/homes/server/homes";
 import { Marks, type Change } from "./homes";
-import { ContactWays } from "./contact";
+import { GetInTouch } from "./contact";
 import { Facts, MoveIn, RentGap } from "./facts";
 import { NOTES, type SheetNotes } from "@/features/homes/lib/sheet";
 import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
+
+// said where you get in touch, until it's crossed off
+const IN_TOUCH: (keyof SheetNotes)[] = ["status", "who", "viewing", "contact", "phone", "email"];
 
 // One home, over the list: every photo, everything the posting says, and
 // where to go from there. A native <dialog>, the whole screen on a phone. The
@@ -136,6 +139,8 @@ export function HomeDetail({
             </div>
             <Marks home={h} owner={owner} onMark={onMark} />
 
+            {h.sheet && !h.passed && <GetInTouch home={h} moveIn={moveIn} today={today} />}
+
             <div className="hm-links">
               {h.links.map((l, i) => {
                 const same = h.links.filter(o => o.name === l.name);
@@ -152,13 +157,6 @@ export function HomeDetail({
               </button>
             </div>
 
-            {h.sheet && !h.passed && (
-              <section>
-                <h2 className="shead">get in touch</h2>
-                <ContactWays home={h} moveIn={moveIn} today={today} />
-              </section>
-            )}
-
             {h.sheet && (
               <section>
                 <h2 className="shead">from the sheet</h2>
@@ -166,7 +164,7 @@ export function HomeDetail({
                   {(Object.keys(NOTES) as (keyof SheetNotes)[]).map(
                     k =>
                       h.sheet![k] &&
-                      (h.passed || !["contact", "phone", "email"].includes(k)) && (
+                      (h.passed || !IN_TOUCH.includes(k)) && (
                         <div key={k}>
                           <dt>{NOTES[k]}</dt>
                           <dd>{h.sheet![k]}</dd>

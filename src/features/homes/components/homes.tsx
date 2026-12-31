@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { attempt, flash } from "@/components/flash";
 import { Chip } from "@/components/chips";
 import { DateInput } from "@/components/date-input";
@@ -13,13 +13,12 @@ import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SO
 import { api } from "@/lib/api";
 import { PHONE, usePopover } from "@/lib/hooks";
 import { flip } from "@/lib/lists";
-import { toContact } from "@/features/homes/lib/contact";
 import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/features/homes/server/homes";
-import { ContactDrop } from "./contact";
+import { Stage } from "./contact";
 import { Facts, Icon, MoveIn, RentGap } from "./facts";
-import { FilterSheet } from "./filter-sheet";
+import { FilterSheet, summary } from "./filter-sheet";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
 import { dollars, freeName, freeOn, freeShort, rentOf, rooms } from "@/features/homes/lib/say";
@@ -44,6 +43,13 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const listY = useRef(0); // where the list was before a phone showed the map
   const [loading, load] = useTransition();
   const { homes, settings: s, usual, checking, looking } = state;
+  // what was just picked shows right away, while the server looks
+  const [asked, setAsked] = useOptimistic<Ask>(s);
+  const heading = useRef<View | null>(null); // the view being loaded, so quick changes add up
+  useEffect(() => {
+    if (!loading) heading.current = null;
+  }, [loading]);
+  const latest = () => heading.current ?? readView(new URLSearchParams(window.location.search));
 
   // keep up by itself: often while a check is running, every minute otherwise
   useEffect(() => {
@@ -63,21 +69,26 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const listTop = () => body.current!.getBoundingClientRect().top + window.scrollY;
 
   function go(part: Partial<View>, how: "push" | "replace" = "replace") {
-    const next = { ...readView(new URLSearchParams(window.location.search)), ...part };
+    const next = { ...latest(), ...part };
     if (part.map && !view.map) listY.current = window.scrollY;
+    if (heading.current) return startOver(next, how);
     if (part.tab || part.sort) store(LAST, viewQuery(next));
     window.history[how === "push" ? "pushState" : "replaceState"](null, "", viewQuery(next) || window.location.pathname);
   }
   // the search is the server's to answer. What's the same as usual stays out of the address
   function ask(part: Search, how?: "replace") {
-    const now = { ...readView(new URLSearchParams(window.location.search)), home: null };
+    const now = { ...latest(), home: null };
     const search = Object.fromEntries(Object.entries({ ...now.search, ...part }).filter(([k, v]) => v !== usual[k as keyof Search])) as Search;
     startOver({ ...now, search }, how);
   }
   function startOver(next: View, how: "push" | "replace" = "push") {
     store(LAST, viewQuery({ ...next, ...NO_FILTERS, map: false }));
     setPicked([]);
-    load(() => router[how](viewQuery(next) || window.location.pathname, { scroll: false }));
+    heading.current = next;
+    load(() => {
+      setAsked({ ...usual, ...next.search });
+      router[how](viewQuery(next) || window.location.pathname, { scroll: false });
+    });
   }
   const backToUsual = () => startOver({ ...view, search: {}, home: null });
   async function keepSearch() {
@@ -189,6 +200,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       ))}
     </details>
   );
+  const reset = () => startOver({ ...latest(), ...NO_FILTERS, search: {}, home: null }, "replace");
+  const [what, where] = summary(asked, view);
   const filters = view.free.length + view.has.length + Number(view.area !== null) + Number(view.fresh) + Object.keys(view.search).length;
 
   return (
@@ -202,9 +215,6 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         )}
       </TopBar>
       <main>
-        <p className="hint hm-brief">
-          {s.minBeds}+ bed, {s.minBaths}+ bath, up to {dollars(s.maxRent)}, near {s.place}
-        </p>
         <div {...sheet.panel} className="pop hm-sheet" role="dialog" aria-label="filters">
           <div className="hm-sheet-top">
             <h2 className="shead">filters</h2>
@@ -214,20 +224,20 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               </button>
             )}
             {filters > 0 && (
-              <button type="button" className="textlink hm-check" onClick={() => startOver({ ...view, ...NO_FILTERS, search: {}, home: null }, "replace")}>
+              <button type="button" className="textlink hm-check" onClick={reset}>
                 reset
               </button>
             )}
           </div>
-          <FilterSheet asked={s} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} onAsk={part => ask(part, "replace")} onChange={change} />
+          <FilterSheet asked={asked} usual={usual} view={view} places={places} areas={withPicked(areas, view.area)} has={has} frees={frees} onAsk={part => ask(part, "replace")} onChange={change} />
           <div className="hm-sheet-end">
             <button type="button" className="btn primary" onClick={sheet.close}>
-              show {plural(shown.length, "home")}
+              {loading ? "looking…" : `show ${plural(shown.length, "home")}`}
             </button>
           </div>
         </div>
         <div className="hm-refine">
-          <SearchLine ask={s} usual={usual} places={places} onPick={ask} />
+          <SearchLine ask={asked} usual={usual} places={places} onPick={ask} />
           {Object.keys(view.search).length > 0 && (
             <p className="hint hm-mine">
               <button type="button" className="textlink" onClick={backToUsual}>
@@ -266,6 +276,18 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         </div>
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
           <div className="hm-bar">
+            <div className="hm-find">
+              <button type="button" className="hm-finder" {...sheet.button}>
+                <span>
+                  <b>{what}</b>
+                  <span>{where}</span>
+                </span>
+                <span className="hm-finder-end">filters{filters > 0 && ` ${filters}`}</span>
+              </button>
+              <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
+                {view.map ? "list" : "map"}
+              </button>
+            </div>
             <div className="hm-tabs">
               <Tabs
                 label="which homes"
@@ -278,21 +300,17 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                   </>
                 )}
               />
-              <button type="button" className="chip hm-switch hm-open" {...sheet.button}>
-                filters{filters > 0 && ` ${filters}`}
-              </button>
-              <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
-                {view.map ? "list" : "map"}
-              </button>
             </div>
             <div className="hm-sort" role="group" aria-label="sort and area">
               <Word label="sort" value={view.sort} on={view.sort !== SORTS[0]} onPick={v => change({ sort: v as Sort })} options={SORTS.map(o => [o, o])} />
-              <Word label="area" value={view.area ?? ""} on={view.area !== null} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
-              {filtered(view) && (
-                <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
-                  clear
-                </button>
-              )}
+              <span className="hm-wide">
+                <Word label="area" value={view.area ?? ""} on={view.area !== null} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
+                {filtered(view) && (
+                  <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
+                    clear
+                  </button>
+                )}
+              </span>
             </div>
           </div>
 
@@ -300,9 +318,14 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
             {shown.length ? (
               <ul className="hm-list">{shown.map(card)}</ul>
             ) : (
-              <p className="note">
-                {filtered(view) ? "no matches" : view.tab === "been" ? "nowhere yet" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}
-              </p>
+              <div className="note">
+                <p>{filtered(view) ? "no matches" : view.tab === "been" ? "nowhere yet" : view.tab === "saved" || view.tab === "hidden" ? `nothing ${view.tab} yet` : checking || !state.checkedAt ? "still looking" : "no matches"}</p>
+                {filters > 0 && (
+                  <button type="button" className="textlink hm-clear" onClick={reset}>
+                    reset the filters
+                  </button>
+                )}
+              </div>
             )}
             <div className="hm-foot">
               {(owner ? (["been", "hidden"] as const) : (["been"] as const)).map(t => (
@@ -471,13 +494,12 @@ function Card({
         </p>
         <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
         <p>{(h.sheet && h.address) || h.hood}</p>
-        {h.sheet?.status && <p className="hm-stage">{[h.sheet.status, h.sheet.who, h.sheet.viewing].filter(Boolean).join(" · ")}</p>}
+        <Stage home={h} moveIn={moveIn} today={today} />
         <p className="hm-free">{freeOn(h, today)}</p>
         <Facts home={h} has={has} onHas={onHas} />
         <Marks home={h} owner={owner} onMark={onMark} />
       </div>
       <MoveIn home={h} today={today} />
-      {toContact(h.sheet) && <ContactDrop home={h} moveIn={moveIn} today={today} />}
     </li>
   );
 }

@@ -74,7 +74,7 @@
   @media (max-width: 640px) {
     .topbar { margin-bottom: 0; .hm-status, .hm-settings { display: none; } }
   }
-  .hm-brief, .hm-home .hm-free { @media (min-width: 641px) { display: none; } }
+  .hm-home .hm-free { @media (min-width: 641px) { display: none; } }
   .hm-refine { @media (max-width: 640px) { display: none; } }
   /* the lists and odds and ends a phone keeps under the homes */
   .hm-foot {
@@ -92,13 +92,60 @@
   .hm-sheet {
     padding: 0;
     /* the homes stay in sight above it */
-    @media (max-width: 640px) { padding: 0; max-height: calc(100svh - 100px); }
+    /* one height, so it holds still as its lines open and close */
+    @media (max-width: 640px) { padding: 0; height: 640px; max-height: calc(100svh - 80px); }
     @media (min-width: 641px) { display: none; }
   }
   .hm-sheet-top, .hm-sheet-end { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-5); }
   .hm-sheet-top { gap: var(--space-5); min-height: 52px; .shead { margin-right: auto; padding: 0; } border-bottom: 1px solid var(--line); }
   .hm-sheet-end { justify-content: center; padding-bottom: calc(var(--space-3) + var(--safe-bottom)); border-top: 1px solid var(--line); .btn { min-height: 44px; } }
-  .hm-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--space-5); padding: var(--space-4) var(--space-5) var(--space-5); }
+  .hm-rows, .hm-pop-in {
+    flex: 1;
+    min-height: 0;
+    /* up and down only */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding: 0 var(--space-5) var(--space-4);
+  }
+  .hm-part { border-bottom: 1px solid var(--line); &:last-child { border-bottom: 0; } }
+  .hm-part-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    width: 100%;
+    min-height: 54px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--strong);
+    font: inherit;
+    font-size: var(--text-touch);
+    text-align: left;
+    cursor: pointer;
+    span { flex: none; }
+    b { min-width: 0; overflow: hidden; color: var(--muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; &.on { color: var(--accent); font-weight: 600; } }
+    &[aria-expanded="true"] { span { font-weight: 600; } b { visibility: hidden; } }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-sm); }
+  }
+  .hm-part-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-1) 0 var(--space-5);
+    @media (prefers-reduced-motion: no-preference) { animation: open-in 0.18s ease-out; }
+  }
+  /* who to ask, from a card's status */
+  .hm-pop {
+    padding: 0;
+    color: var(--fg);
+    font-size: var(--text-touch);
+    .hm-pop-in { padding-block: var(--space-3) calc(var(--space-4) + var(--safe-bottom)); }
+    .shead { min-width: 0; overflow-wrap: anywhere; }
+    .hint { margin-top: var(--space-2); }
+    @media (min-width: 641px) { width: 340px; font-size: var(--text-sm); .hm-sheet-top, .hm-pop-in { padding-inline: var(--space-4); } }
+  }
   .hm-row {
     min-width: 0;
     color: var(--muted);
@@ -107,6 +154,8 @@
     > p b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; }
     &.side { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; }
     .input { min-height: 44px; background: var(--field); }
+    /* an iPhone gives dates a width of their own */
+    input[type="date"] { appearance: none; max-width: 100%; }
     .chip { gap: 6px; min-height: 44px; font-size: var(--text-base); }
     .chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
     .hm-page { min-height: 48px; b { min-width: 52px; padding-block: 7px 8px; font-size: var(--text-base); } }
@@ -197,7 +246,7 @@
 
   /* ---- dates and extras, then the tabs, sort and area, which stay in reach ---- */
   .hm-body {
-    --bar: 56px;
+    --bar: 116px;
     margin-top: var(--space-2);
     @media (min-width: 641px) {
       --bar: 56px;
@@ -270,8 +319,33 @@
     z-index: 5;
     grid-column: 1 / -1;
     background: var(--bg);
+    @media (max-width: 640px) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding-top: var(--space-2); }
     @media (min-width: 961px) { display: flex; align-items: center; gap: var(--space-5); height: var(--bar); }
   }
+  /* what a phone's looking for, which opens the filters */
+  .hm-find { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); @media (min-width: 641px) { display: none; } }
+  .hm-finder {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 54px;
+    padding: 6px var(--space-4);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-lg);
+    background: var(--field);
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    > :first-child { flex: 1; min-width: 0; > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+    b { color: var(--strong); font-weight: 600; }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  }
+  .hm-finder-end { flex: none; color: var(--accent); font-weight: 600; }
   .hm-tabs {
     display: flex;
     align-items: center;
@@ -286,11 +360,11 @@
     }
     @media (min-width: 961px) { padding: 0; }
     /* one line, so the bar keeps its height. It slides if it has to */
-    @media (max-width: 480px) { .tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
+    @media (max-width: 480px) { .tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } }
     /* been and hidden are in the sheet, until you're in one */
-    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 5) { &:not([aria-pressed="true"]), .cnt { display: none; } } }
+    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 5):not([aria-pressed="true"]), .tab[aria-pressed="false"] .cnt { display: none; } }
   }
-  .hm-switch { min-width: 58px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
+  .hm-switch { flex: none; min-width: 58px; min-height: 44px; justify-content: center; color: var(--strong); }
   .hm-sort {
     display: flex;
     align-items: center;
@@ -301,7 +375,7 @@
     .hm-word { padding-block: 6px; &:not(.on) { color: var(--muted); } }
     @media (min-width: 961px) { margin-left: auto; padding: 0; }
   }
-  .hm-bar .hm-sort { @media (max-width: 640px) { display: none; } }
+  .hm-wide { display: contents; @media (max-width: 640px) { display: none; } }
   .hm-clear { padding: 10px 0; }
 
   /* ---- the list ---- */
@@ -356,7 +430,28 @@
   }
   .hm-free { color: var(--muted); }
   .hm-rooms { color: var(--strong); font-weight: 500; }
-  .hm-stage { color: var(--accent); }
+  .hm-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); color: var(--muted); }
+  /* over the card's own link */
+  .hm-reach {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    @media (max-width: 640px) { min-height: 44px; }
+    svg { flex: none; width: 18px; height: 18px; margin-left: -3px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; rotate: 14deg; }
+    span { text-decoration: underline; text-decoration-color: var(--foam); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    @media (hover: hover) { &:hover span { text-decoration-color: currentColor; } }
+  }
 
   /* ---- its facts, drawn. Filled in where it beats most homes ---- */
   .hm-cal {
@@ -547,22 +642,34 @@
   .hm-posting-title { color: var(--strong); font-weight: 500; }
   .hm-about { margin-top: var(--space-2); white-space: pre-line; overflow-wrap: anywhere; }
 
-  /* who to ask, under a home that's still to contact */
-  .hm-contact {
-    position: relative;  /* over the card's own link */
-    grid-column: 1 / -1;
-    width: fit-content;
-    max-width: 100%;
-    color: var(--accent);
-    summary { width: fit-content; padding-block: 8px; cursor: pointer; }
-    .hint { margin-top: var(--space-1); }
-  }
+  /* ways to reach whoever's renting it out, a line each */
+  .hm-asker { overflow-wrap: anywhere; }
   .hm-ways {
-    color: var(--fg);
-    font-size: var(--text-sm);
-    p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
-    span { overflow-wrap: anywhere; }
-    .textlink { padding-block: 10px; color: var(--accent); }
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li + li { border-top: 1px solid var(--line); }
+    a, button {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-2);
+      width: 100%;
+      min-height: 48px;
+      padding: 6px 0;
+      border: 0;
+      background: none;
+      color: var(--fg);
+      font: inherit;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      b { color: var(--accent); font-weight: 600; }
+      span { overflow-wrap: anywhere; }
+      &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+      @media (hover: hover) { &:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+      @media (min-width: 641px) { min-height: 38px; }
+    }
   }
 
   /* a row of the sheet: what it is, then what it says */
@@ -583,3 +690,8 @@
 
 @keyframes hm-hop { 50% { transform: translateY(-14px); } }
 @keyframes hm-dive { 0% { transform: translateY(18px); } 70% { transform: translateY(-3px); } }
+
+/* the page behind a sheet or an open home stays put */
+@media (max-width: 640px) {
+  html:has(.homes-page :is(.pop:popover-open, .hm-detail[open])) { overflow: hidden; }
+}

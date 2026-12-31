@@ -1,73 +1,115 @@
 "use client";
+import type { ComponentProps } from "react";
 import { flash } from "@/components/flash";
 import { Out } from "@/components/out";
 import { copyText } from "@/components/share-link";
-import { emailsIn, firstMessage, firstName, gmailTo, mailTo, phonesIn, smsTo } from "@/features/homes/lib/contact";
+import { emailsIn, firstMessage, firstName, gmailTo, mailTo, phonesIn, smsTo, toContact } from "@/features/homes/lib/contact";
 import type { HomeView } from "@/features/homes/server/homes";
+import { usePopover } from "@/lib/hooks";
 
 type Props = { home: HomeView; moveIn: string | null; today: string };
 
+// Where things are with a home from the sheet: "To contact Rick", "Viewing booked".
+function stageOf({ sheet, passed }: HomeView) {
+  const name = !passed && toContact(sheet) && firstName(sheet?.contact);
+  return [sheet?.status || (passed ? "" : "contact"), name].filter(Boolean).join(" ");
+}
+const about = ({ sheet }: HomeView) => [sheet?.who, sheet?.viewing].filter(Boolean).join(" · ");
+
 // Ways to reach whoever's renting it out. Nothing is sent from here: each one
 // opens with the message written, to check over first.
-export function ContactWays({ home: h, moveIn, today }: Props) {
-  if (!h.sheet) return null;
+function Ways({ home: h, moveIn, today }: Props) {
+  const { contact, phone, email } = h.sheet!;
   const link = h.links[0];
-  const message = firstMessage({ called: h.called ?? h.title, sheet: h.sheet, url: link?.url ?? null }, moveIn, today);
+  const message = firstMessage({ called: h.called ?? h.title, sheet: h.sheet!, url: link?.url ?? null }, moveIn, today);
   const copy = async (then: string) => flash((await copyText(message.body)) ? `message copied${then}` : "couldn't copy the message");
+  const phones = phonesIn(phone);
+  const emails = emailsIn(email);
+  // a cell with no number or address in it still says something
+  const said = [contact, !phones.length && phone, !emails.length && email].filter(Boolean);
   return (
-    <div className="hm-ways">
-      {h.sheet.contact && <p>{h.sheet.contact}</p>}
-      {emailsIn(h.sheet.email).map(to => (
-        <p key={to}>
-          <span>{to}</span>
-          <a className="textlink" href={mailTo(to, message)}>
-            draft an email
-          </a>
-          <Out className="textlink" href={gmailTo(to, message)}>
-            in gmail
-          </Out>
-        </p>
+    <>
+      {said.map(s => (
+        <p key={String(s)} className="hm-asker">{s}</p>
       ))}
-      {phonesIn(h.sheet.phone).map(p => (
-        <p key={p.shown}>
-          <span>{p.shown}</span>
-          {p.call && (
-            <a className="textlink" href={p.call} aria-label={`call ${p.shown}`}>
-              call
-            </a>
-          )}
-          {p.text && (
-            <a className="textlink" href={smsTo(p.text, message)} aria-label={`text ${p.shown}`}>
-              text
-            </a>
-          )}
-        </p>
-      ))}
-      <p>
-        {link && (
-          <Out className="textlink" href={link.url} onClick={() => void copy(`, paste it on ${link.name}`)}>
-            copy a message and open {link.name}
-          </Out>
+      <ul className="hm-ways">
+        {phones.flatMap(p => [
+          p.call && <Way key={`call ${p.shown}`} how="call" to={p.shown} href={p.call} />,
+          p.text && <Way key={`text ${p.shown}`} how="text" to={p.shown} href={smsTo(p.text, message)} />,
+        ])}
+        {emails.flatMap(to => [
+          <Way key={to} how="email" to={to} href={mailTo(to, message)} />,
+          <Way key={`gmail ${to}`} how="gmail" to={to} href={gmailTo(to, message)} out />,
+        ])}
+        {link ? (
+          <Way how="copy" to={`a message, and open ${link.name}`} href={link.url} out onClick={() => void copy(`, paste it on ${link.name}`)} />
+        ) : (
+          <li>
+            <button type="button" onClick={() => void copy("")}>
+              <b>copy</b> <span>a message</span>
+            </button>
+          </li>
         )}
-        {!link && (
-          <button type="button" className="textlink" onClick={() => void copy("")}>
-            copy a message
+      </ul>
+    </>
+  );
+}
+
+function Way({ how, to, out, ...props }: { how: string; to: string; out?: boolean } & ComponentProps<"a">) {
+  const Link = out ? Out : "a";
+  return (
+    <li>
+      <Link {...props}>
+        <b>{how}</b> <span>{to}</span>
+      </Link>
+    </li>
+  );
+}
+
+// On a card: its status, which is also what you press to get in touch.
+export function Stage(props: Props) {
+  const h = props.home;
+  const pop = usePopover();
+  if (!h.sheet) return null;
+  const rest = about(h);
+  if (h.passed) return <p className="hm-stage">{[stageOf(h), rest].filter(Boolean).join(" · ")}</p>;
+  return (
+    <div className="hm-stage">
+      <button type="button" className="hm-reach" aria-haspopup="dialog" {...pop.button}>
+        <Bottle />
+        <span>{stageOf(h)}</span>
+      </button>
+      {rest && <span>{rest}</span>}
+      <div {...pop.panel} className="pop hm-pop" role="dialog" aria-label={`contact about ${h.called ?? h.title}`}>
+        <div className="hm-sheet-top">
+          <h2 className="shead">{h.called ?? h.title}</h2>
+          <button type="button" className="chip" onClick={pop.close}>
+            close
           </button>
-        )}
-      </p>
+        </div>
+        <div className="hm-pop-in">
+          <Ways {...props} />
+          {h.sheet.notes && <p className="hint">{h.sheet.notes}</p>}
+        </div>
+      </div>
     </div>
   );
 }
 
-// The same, tucked under a card that's still to contact.
-export function ContactDrop(props: Props) {
-  const { sheet } = props.home;
-  const name = firstName(sheet?.contact);
+// The same with the home open, where there's room for it all.
+export function GetInTouch(props: Props) {
+  const h = props.home;
   return (
-    <details className="hm-contact">
-      <summary>contact{name && ` ${name}`}</summary>
-      <ContactWays {...props} />
-      {sheet?.notes && <p className="hint">{sheet.notes}</p>}
-    </details>
+    <section>
+      <h2 className="shead">{stageOf(h)}</h2>
+      {about(h) && <p className="hint">{about(h)}</p>}
+      <Ways {...props} />
+    </section>
   );
 }
+
+const Bottle = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9.5 3h5M10 3v4.5C7.5 8.7 7 10.3 7 12v7a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-7c0-1.7-.5-3.3-3-4.5V3M10 12.5h4M10 15.5h4" />
+  </svg>
+);
