@@ -11,7 +11,7 @@ import { TopBar } from "@/components/top-bar";
 import { FEATURE_NAMES, FEATURES, type Feature, type HomeSettings } from "@/features/homes/lib/types";
 import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SORTS, TABS, viewQuery, type Search, type Sort, type View } from "@/features/homes/lib/view";
 import { api } from "@/lib/api";
-import { PHONE } from "@/lib/hooks";
+import { PHONE, usePopover } from "@/lib/hooks";
 import { flip } from "@/lib/lists";
 import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
@@ -19,7 +19,7 @@ import type { HomesState, HomeView } from "@/features/homes/server/homes";
 import { Facts, Icon, MoveIn, RentGap } from "./facts";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
-import { dollars, freeName, freeShort, rooms } from "@/features/homes/lib/say";
+import { dollars, freeName, freeOn, freeShort, rooms } from "@/features/homes/lib/say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
 
@@ -32,6 +32,7 @@ const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).re
 export function Homes({ state, today, owner, places }: { state: Omit<HomesState, "settings" | "usual"> & { settings: Ask; usual: Ask }; today: string; owner: boolean; places: string[] }) {
   const router = useRouter();
   const share = useShare();
+  const sheet = usePopover(); // phones keep the search and filters in here
   const view = readView(useSearchParams());
   const [picked, setPicked] = useState<number[]>([]); // on the map
   const [hot, setHot] = useState<number | null>(null); // the card under the pointer
@@ -55,8 +56,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     if (query) router.replace(query, { scroll: false });
   }, [router]);
 
-  // where the tabs sit before they stick, just under the dates and extras
-  const listTop = () => body.current!.firstElementChild!.getBoundingClientRect().bottom + window.scrollY;
+  // where the tabs sit before they stick
+  const listTop = () => body.current!.getBoundingClientRect().top + window.scrollY;
 
   function go(part: Partial<View>, how: "push" | "replace" = "replace") {
     const next = { ...readView(new URLSearchParams(window.location.search)), ...part };
@@ -160,42 +161,64 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     <Card key={h.id} home={h} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} has={view.has} onHas={flipHas} />
   );
 
+  const settingsLink = owner && (
+    <a className="btn hm-settings" href="/homes/settings">
+      settings
+    </a>
+  );
+  const status = (
+    <p className="hint hm-status">
+      {s.paused ? "checks are paused" : checking ? "checking now" : state.checkedAt ? <>checked <Time iso={state.checkedAt} /></> : "not checked yet"}
+      {looking && ", looking for more"}
+      {owner && !checking && (
+        <>
+          {" · "}
+          <button type="button" className="textlink hm-check" onClick={check}>
+            check now
+          </button>
+        </>
+      )}
+    </p>
+  );
+  const sort = (
+    <div className="hm-sort" role="group" aria-label="sort and area">
+      <Word label="sort" value={view.sort} on={view.sort !== SORTS[0]} onPick={v => change({ sort: v as Sort })} options={SORTS.map(o => [o, o])} />
+      <Word label="area" value={view.area ?? ""} on={view.area !== null} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
+      {filtered(view) && (
+        <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
+          clear
+        </button>
+      )}
+    </div>
+  );
+  const filters = view.free.length + view.has.length + Number(view.area !== null) + Number(view.fresh) + Object.keys(view.search).length;
+
   return (
     <>
       <TopBar title="homes">
-        <p className="hint hm-status">
-          {s.paused ? "checks are paused" : checking ? "checking now" : state.checkedAt ? <>checked <Time iso={state.checkedAt} /></> : "not checked yet"}
-          {looking && ", looking for more"}
-          {owner && !checking && (
-            <>
-              {" · "}
-              <button type="button" className="textlink hm-check" onClick={check}>
-                check now
-              </button>
-            </>
-          )}
-        </p>
-        {owner && (
-          <a className="btn" href="/homes/settings">
-            settings
-          </a>
-        )}
+        {status}
+        {settingsLink}
       </TopBar>
       <main>
-        <SearchLine ask={s} usual={usual} places={places} onPick={ask} />
-        {Object.keys(view.search).length > 0 && (
-          <p className="hint hm-mine">
-            <button type="button" className="textlink" onClick={backToUsual}>
-              back to usual
-            </button>
-            {owner && (
-              <button type="button" className="textlink" onClick={keepSearch}>
-                save as usual
+        <p className="hint hm-brief">
+          {s.minBeds}+ bed, {s.minBaths}+ bath, up to {dollars(s.maxRent)}, near {s.place}
+        </p>
+        {/* phones: a sheet that opens from "filters". Wider: always here, over the list */}
+        <div {...sheet.panel} className="pop hm-refine" role="group" aria-label="search and filters">
+          <SearchLine ask={s} usual={usual} places={places} onPick={ask} />
+          {Object.keys(view.search).length > 0 && (
+            <p className="hint hm-mine">
+              <button type="button" className="textlink" onClick={backToUsual}>
+                back to usual
               </button>
-            )}
-          </p>
-        )}
-        <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
+              {owner && (
+                <button type="button" className="textlink" onClick={keepSearch}>
+                  save as usual
+                </button>
+              )}
+            </p>
+          )}
+          {sort}
           <div className="hm-narrow">
             <div className="hm-when" role="group" aria-label="move-in date">
               {frees.map(f => (
@@ -229,6 +252,22 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               </details>
             )}
           </div>
+          <div className="hm-sheet-end">
+            <div className="hm-mine">
+              {(owner ? (["been", "hidden"] as const) : (["been"] as const)).map(t => (
+                <button key={t} type="button" className="textlink" onClick={() => (sheet.close(), change({ tab: t }, "push"))}>
+                  {t === "been" ? "been there" : t} {homesIn(homes, view, now, t).length}
+                </button>
+              ))}
+              {settingsLink}
+            </div>
+            {status}
+            <button type="button" className="btn primary" onClick={sheet.close}>
+              show {plural(shown.length, "home")}
+            </button>
+          </div>
+        </div>
+        <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
           <div className="hm-bar">
             <div className="hm-tabs">
               <Tabs
@@ -242,19 +281,14 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                   </>
                 )}
               />
+              <button type="button" className="chip hm-switch hm-open" {...sheet.button}>
+                filters{filters > 0 && ` ${filters}`}
+              </button>
               <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
                 {view.map ? "list" : "map"}
               </button>
             </div>
-            <div className="hm-sort" role="group" aria-label="sort and area">
-              <Word label="sort" value={view.sort} on={view.sort !== SORTS[0]} onPick={v => change({ sort: v as Sort })} options={SORTS.map(o => [o, o])} />
-              <Word label="area" value={view.area ?? ""} on={view.area !== null} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
-              {filtered(view) && (
-                <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
-                  clear
-                </button>
-              )}
-            </div>
+            {sort}
           </div>
 
           <div className="hm-results">
@@ -410,10 +444,11 @@ function Card({
             {dollars(h.price)}
           </a>
           <RentGap home={h} />
-          {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
+          {(h.gone || h.isNew) && <span className={cx("tag", h.gone && "gone")}>{h.gone ? "no longer listed" : "new"}</span>}
         </p>
         <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
         <p>{h.hood}</p>
+        <p className="hm-free">{freeOn(h, today)}</p>
         <Facts home={h} has={has} onHas={onHas} />
         <Marks home={h} owner={owner} onMark={onMark} />
       </div>
@@ -437,7 +472,7 @@ export function Marks({ home: h, owner, onMark }: { home: HomeView; owner: boole
       </div>
     );
   return (
-    <div className="hm-marks">
+    <div className="hm-marks mine">
       <Chip on={h.mark === "saved"} onClick={() => onMark({ mark: h.mark === "saved" ? null : "saved" })}>
         {h.mark === "saved" ? "saved" : "save"}
       </Chip>

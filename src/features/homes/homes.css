@@ -1,5 +1,6 @@
-/* homes: places to rent. Phones show the list or the map, wider screens show
-   the list on the left with the map staying put beside it. */
+/* homes: places to rent. Phones show the list or the map, with just the basics
+   on each home and the search and filters in a sheet. Wider screens show it
+   all, the list on the left with the map staying put beside it. */
 
 .homes-page {
   &:has(.hm-body) { max-width: 1240px; }
@@ -71,16 +72,36 @@
   .hm-status { color: var(--muted); }
   .hm-check { padding: 8px 0; margin: -8px 0; }
   @media (max-width: 640px) {
-    .topbar:has(.hm-status) {
-      margin-bottom: var(--space-3);
-      .topbar-end { display: contents; }
-      .hm-status { order: 1; width: 100%; }
+    .topbar { margin-bottom: 0; .hm-status, .hm-settings { display: none; } }
+  }
+  .hm-refine {
+    @media (max-width: 640px) {
+      gap: var(--space-3);
+      padding-inline: var(--space-4);
+      overflow-y: auto;
+      .hm-ask { font-size: var(--text-md); line-height: 2; }
+      .hm-mine { margin-top: 0; }
+      .hm-when { gap: 0 var(--space-4); }
+    }
+    /* not a panel at all, just the top of the page */
+    @media (min-width: 641px) {
+      display: block;
+      position: static;
+      width: auto;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      overflow: visible;
+      background: none;
+      box-shadow: none;
     }
   }
+  .hm-sheet-end { display: grid; gap: var(--space-3); .hm-mine { align-items: center; gap: var(--space-5); font-size: var(--text-sm); } .btn.primary { justify-self: center; min-height: 44px; } }
+  .hm-brief, .hm-sheet-end, .hm-home .hm-free, .hm-refine .hm-sort { @media (min-width: 641px) { display: none; } }
 
   /* ---- dates and extras, then the tabs, sort and area, which stay in reach ---- */
   .hm-body {
-    --bar: 104px;
+    --bar: 56px;
     margin-top: var(--space-2);
     @media (min-width: 641px) {
       --bar: 56px;
@@ -169,7 +190,9 @@
     }
     @media (min-width: 961px) { padding: 0; }
     /* one line, so the bar keeps its height. It slides if it has to */
-    @media (max-width: 480px) { .tabs { flex-wrap: nowrap; gap: var(--space-2); min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
+    @media (max-width: 480px) { .tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } .tab { flex: none; } .hm-switch { flex: none; } }
+    /* been and hidden are in the sheet, until you're in one */
+    @media (max-width: 640px) { .tabs { margin-right: auto; } .tab:nth-child(n + 4) { &:not([aria-pressed="true"]), .cnt { display: none; } } }
   }
   .hm-switch { min-width: 58px; justify-content: center; color: var(--strong); @media (min-width: 641px) { display: none; } }
   .hm-sort {
@@ -182,6 +205,7 @@
     .hm-word { padding-block: 6px; &:not(.on) { color: var(--muted); } }
     @media (min-width: 961px) { margin-left: auto; padding: 0; }
   }
+  .hm-bar .hm-sort { @media (max-width: 640px) { display: none; } }
   .hm-clear { padding: 10px 0; }
 
   /* ---- the list ---- */
@@ -194,11 +218,14 @@
     padding: var(--space-3) 0;
     border-bottom: 1px solid var(--line);
     font-size: var(--text-sm);
-    /* on a phone the facts run on under the calendar */
+    /* a phone shows the basics. The rest is a tap away */
     @media (max-width: 640px) {
-      grid-template-columns: 112px minmax(0, 1fr);
-      .hm-cal { position: absolute; top: var(--space-3); right: 0; }
-      .hm-text > p { padding-right: 56px; }
+      grid-template-columns: 128px minmax(0, 1fr);
+      padding: var(--space-4) 0;
+      .hm-text { gap: 3px; }
+      .hm-cal, .hm-facts, .hm-gap, .hm-plate { display: none; }
+      .hm-price .tag:not(.gone) { display: none; }
+      .hm-marks .chip[aria-pressed="false"]:not(.hm-marks.mine > :first-child) { display: none; }
     }
     @media (min-width: 641px) { grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) auto; gap: var(--space-4); }
     &.lit { background: var(--active); box-shadow: 0 0 0 6px var(--active); border-radius: var(--radius-sm); }
@@ -230,6 +257,7 @@
     a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
     .tag { color: var(--accent); font-weight: 400; }
   }
+  .hm-free { color: var(--muted); }
   .hm-rooms { color: var(--strong); font-weight: 500; }
 
   /* ---- its facts, drawn. Filled in where it beats most homes ---- */
