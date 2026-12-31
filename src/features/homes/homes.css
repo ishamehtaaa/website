@@ -74,30 +74,126 @@
   @media (max-width: 640px) {
     .topbar { margin-bottom: 0; .hm-status, .hm-settings { display: none; } }
   }
-  .hm-refine {
-    @media (max-width: 640px) {
-      gap: var(--space-3);
-      padding-inline: var(--space-4);
-      overflow-y: auto;
-      .hm-ask { font-size: var(--text-md); line-height: 2; }
-      .hm-mine { margin-top: 0; }
-      .hm-when { gap: 0 var(--space-4); }
-    }
-    /* not a panel at all, just the top of the page */
-    @media (min-width: 641px) {
-      display: block;
-      position: static;
-      width: auto;
-      margin: 0;
+  .hm-brief, .hm-home .hm-free { @media (min-width: 641px) { display: none; } }
+  .hm-refine { @media (max-width: 640px) { display: none; } }
+  /* the lists and odds and ends a phone keeps under the homes */
+  .hm-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-5) 0 var(--space-3);
+    font-size: var(--text-sm);
+    .hm-status, .hm-trouble { width: 100%; margin: 0; }
+    @media (min-width: 641px) { display: none; }
+  }
+
+  /* ---- the filters on a phone ---- */
+  .hm-sheet {
+    padding: 0;
+    /* the homes stay in sight above it */
+    @media (max-width: 640px) { padding: 0; max-height: calc(100svh - 100px); }
+    @media (min-width: 641px) { display: none; }
+  }
+  .hm-sheet-top, .hm-sheet-end { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-5); }
+  .hm-sheet-top { gap: var(--space-5); min-height: 52px; .shead { margin-right: auto; padding: 0; } border-bottom: 1px solid var(--line); }
+  .hm-sheet-end { justify-content: center; padding-bottom: calc(var(--space-3) + var(--safe-bottom)); border-top: 1px solid var(--line); .btn { min-height: 44px; } }
+  .hm-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--space-5); padding: var(--space-4) var(--space-5) var(--space-5); }
+  .hm-row {
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--text-touch);
+    > p { display: flex; justify-content: space-between; margin-bottom: var(--space-2); }
+    > p b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+    &.side { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; }
+    .input { min-height: 44px; background: var(--field); }
+    .chip { gap: 6px; min-height: 44px; font-size: var(--text-base); }
+    .chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .hm-page { min-height: 48px; b { min-width: 52px; padding-block: 7px 8px; font-size: var(--text-base); } }
+  }
+  /* numbers to press, with someone sat on the one you picked */
+  .hm-perch {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n), 1fr);
+    margin-top: 24px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-md);
+    background: var(--field);
+    button {
+      min-height: 44px;
       padding: 0;
       border: 0;
-      overflow: visible;
+      border-radius: calc(var(--radius-md) - 1px);
       background: none;
-      box-shadow: none;
+      color: var(--fg);
+      font: inherit;
+      font-size: var(--text-lg);
+      cursor: pointer;
+      &[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+      &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     }
   }
-  .hm-sheet-end { display: grid; gap: var(--space-3); .hm-mine { align-items: center; gap: var(--space-5); font-size: var(--text-sm); } .btn.primary { justify-self: center; min-height: 44px; } }
-  .hm-brief, .hm-sheet-end, .hm-home .hm-free, .hm-refine .hm-sort { @media (min-width: 641px) { display: none; } }
+  .hm-who {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    width: calc(100% / var(--n));
+    translate: calc(var(--at) * 100%) 0;
+    pointer-events: none;
+    i { display: block; width: 34px; height: 21px; margin: 0 auto -1px; background: center bottom / contain no-repeat; }
+    .gull { background-image: var(--critter-gull); }
+    .whale { background-image: var(--critter-whale); }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: translate 0.35s ease-in-out;
+      .gull { animation: hm-hop 0.35s ease-out; }
+      .whale { transform-origin: bottom; animation: hm-dive 0.5s ease-in-out; }
+    }
+  }
+  /* a stretch of water with something afloat at each end */
+  .hm-slide {
+    --in: 22px;  /* half a finger, so the ends stay on the screen */
+    position: relative;
+    height: 48px;
+    &::before, &::after { content: ""; position: absolute; bottom: 10px; height: 5px; border-radius: 9px; }
+    &::before { inset-inline: var(--in); background: var(--edge); }
+    &::after {
+      left: calc(var(--in) + var(--from) * (100% - 2 * var(--in)));
+      width: calc((var(--to) - var(--from)) * (100% - 2 * var(--in)));
+      background: var(--accent);
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      appearance: none;
+      background: none;
+      outline: none;
+      pointer-events: none;
+      touch-action: pan-y;
+      &::-webkit-slider-runnable-track { height: 100%; background: none; }
+      &::-webkit-slider-thumb { appearance: none; width: 44px; height: 48px; border: 0; background: none; border-radius: var(--radius-md); pointer-events: auto; cursor: grab; }
+      &::-moz-range-track { background: none; }
+      &::-moz-range-thumb { width: 44px; height: 48px; border: 0; background: none; border-radius: var(--radius-md); pointer-events: auto; cursor: grab; }
+      &:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); }
+      &:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); }
+    }
+  }
+  .hm-end {
+    position: absolute;
+    left: calc(var(--in) + var(--p) * (100% - 2 * var(--in)));
+    bottom: 11px;
+    z-index: 1;
+    translate: -50% 0;
+    rotate: calc(var(--lean) * 12deg);
+    transform-origin: bottom;
+    svg, .hm-turtle { display: block; }
+    @media (prefers-reduced-motion: no-preference) { transition: rotate 0.25s ease-out; }
+  }
+  .hm-turtle { width: 38px; height: 24px; background: var(--critter-turtle) center / contain no-repeat; }
 
   /* ---- dates and extras, then the tabs, sort and area, which stay in reach ---- */
   .hm-body {
@@ -454,3 +550,6 @@
   .hm-form section { display: grid; gap: var(--space-3); }
   .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: end; }
 }
+
+@keyframes hm-hop { 50% { transform: translateY(-14px); } }
+@keyframes hm-dive { 0% { transform: translateY(18px); } 70% { transform: translateY(-3px); } }
