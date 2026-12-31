@@ -11,6 +11,7 @@ import { isHttpUrl } from "@/lib/url";
 import { firstVisit } from "@/lib/storage";
 import { BoardControls } from "./BoardControls";
 import { ItemView, type Pos } from "./ItemView";
+import { useHistory, useMoves, type Step } from "./moves";
 import { PhotoEditor } from "./PhotoEditor";
 
 type Point = { x: number; y: number };
@@ -47,6 +48,9 @@ export function Scrapbook({
   const [dropping, setDropping] = useState(false);
   const phone = useMediaQuery(PHONE);
   const { dialog, ask, confirm } = useDialogs();
+  const latest = useLatest(items);
+  const history = useHistory();
+  const moves = useMoves(items, setItems, history);
 
   const barRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -123,45 +127,49 @@ export function Scrapbook({
     else els.current.delete(id);
   }
 
-  function lift(id: number) {
-    setItems(list => {
-      const top = Math.max(0, ...list.map(it => it.z));
-      const it = list.find(i => i.id === id);
-      if (!it || (it.z === top && list.filter(i => i.z === top).length === 1)) return list;
-      return list.map(i => (i.id === id ? { ...i, z: top + 1 } : i));
-    });
-  }
-
   // Phones save to the phone layout only; rotation and stacking are shared.
+  const layout = (pos: Pos) => {
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
+    const { scale, rotation } = pos;
+    return phone ? { mx: x, my: y, mscale: scale, rotation } : { x, y, scale, rotation };
+  };
+
   function place(id: number, pos: Pos) {
-    const layout = phone
-      ? { mx: Math.round(pos.x), my: Math.round(pos.y), mscale: pos.scale }
-      : { x: Math.round(pos.x), y: Math.round(pos.y), scale: pos.scale };
-    const coords = { ...layout, rotation: pos.rotation };
-    setItems(list => list.map(it => (it.id === id ? { ...it, ...coords } : it)));
-    const previous = items.find(it => it.id === id);
-    const rotation = pos.rotation === previous?.rotation ? undefined : pos.rotation;
-    api(`/api/items/${id}`, { method: "PATCH", body: { ...layout, rotation, z: previous?.z } }).catch(err => flash(errorMessage(err, "couldn't save that move")));
+    const item = items.find(it => it.id === id);
+    if (item) moves.move(id, layout(posOf(item)), layout(pos));
   }
 
   // Gone from the board at once, but only deleted when its undo runs out (or I
   // leave), so undo brings back the very same thing, photo and all.
-  const removing = useRef(new Map<number, () => void>());
+  const removing = useRef(new Map<number, { item: Item; timer: ReturnType<typeof setTimeout> }>());
 
-  function remove(id: number) {
-    const item = items.find(it => it.id === id);
+  function putBack(id: number) {
+    const gone = removing.current.get(id);
+    if (!gone) return;
+    clearTimeout(gone.timer);
+    removing.current.delete(id);
+    setItems(list => [...list, gone.item]);
+    flash("put back");
+  }
+
+  function removeForGood(id: number) {
+    const gone = removing.current.get(id);
+    if (!gone) return;
+    clearTimeout(gone.timer);
+    removing.current.delete(id);
+    history.forget(s => s.id === id);
+    api(`/api/items/${id}`, { method: "DELETE", keepalive: true }).catch(err => {
+      setItems(list => [...list, gone.item]);
+      flash(errorMessage(err, "couldn't remove that"));
+    });
+  }
+
+  function takeOff(step: Step) {
+    const { id } = step;
+    const item = latest.current.find(it => it.id === id);
     if (!item || removing.current.has(id)) return;
-    const putBack = () => setItems(list => (list.some(it => it.id === id) ? list : [...list, item]));
-    const forGood = () => {
-      clearTimeout(timer);
-      if (!removing.current.delete(id)) return;
-      api(`/api/items/${id}`, { method: "DELETE", keepalive: true }).catch(err => {
-        putBack();
-        flash(errorMessage(err, "couldn't remove that"));
-      });
-    };
-    const timer = setTimeout(forGood, UNDO_MS);
-    removing.current.set(id, forGood);
+    removing.current.set(id, { item, timer: setTimeout(() => removeForGood(id), UNDO_MS) });
     setSelected(null);
     setItems(list => list.filter(it => it.id !== id));
     flash("removed", {
@@ -169,21 +177,29 @@ export function Scrapbook({
       action: {
         label: "undo",
         run: () => {
-          clearTimeout(timer);
-          if (removing.current.delete(id)) putBack();
+          putBack(id);
+          history.forget(s => s === step);
         },
       },
     });
   }
 
+  function remove(id: number) {
+    if (removing.current.has(id)) return;
+    const step: Step = { id, undo: () => putBack(id), redo: () => takeOff(step) };
+    takeOff(step);
+    history.add(step);
+  }
+
   // from the trash (BoardControls)
   const putBackAll = (back: Item[]) => {
     const ids = new Set(back.map(it => it.id));
+    ids.forEach(moves.forget);
     setItems(list => [...list.filter(it => !ids.has(it.id)), ...back]);
   };
 
   useEffect(() => {
-    const finish = () => [...removing.current.values()].forEach(forGood => forGood());
+    const finish = () => [...removing.current.keys()].forEach(removeForGood);
     window.addEventListener("pagehide", finish);
     return () => {
       window.removeEventListener("pagehide", finish);
@@ -315,7 +331,7 @@ export function Scrapbook({
 
   // ---- shortcuts, paste and drop (document-wide, so set up once) ----
 
-  const handlers = useLatest({ addNote, addLink, choosePhotos, addText, addPhotos });
+  const handlers = useLatest({ addNote, addLink, choosePhotos, addText, addPhotos, undo: history.undo, redo: history.redo });
 
   useEffect(() => {
     if (dialog) return;
@@ -325,11 +341,18 @@ export function Scrapbook({
       return () => document.removeEventListener("keydown", onKey);
     }
 
-    // n = note, p = photo, l = link, Escape = deselect
+    // n = note, p = photo, l = link, Escape = deselect, and the usual undo and redo
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return setSelected(null);
-      if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typingIn(e) || e.altKey) return;
       const h = handlers.current;
+      if (e.metaKey || e.ctrlKey) {
+        const key = e.key.toLowerCase();
+        const back = key === "z" && !e.shiftKey;
+        if (!back && key !== "z" && !(key === "y" && e.ctrlKey)) return;
+        e.preventDefault();
+        return back ? h.undo() : h.redo();
+      }
       const action = { n: h.addNote, p: h.choosePhotos, l: h.addLink }[e.key.toLowerCase()];
       if (action) {
         e.preventDefault();
@@ -445,6 +468,16 @@ export function Scrapbook({
             {access.owner && <BoardControls board={board} shareUrl={shareUrl} onPutBack={putBackAll} ask={ask} confirm={confirm} />}
             {board.visibility !== "private" && <FriendLinkButton />}
             <div className="add-controls">
+              {history.can.undo && (
+                <button type="button" className="btn" onClick={history.undo} title="undo (⌘z)">
+                  undo
+                </button>
+              )}
+              {history.can.redo && (
+                <button type="button" className="btn" onClick={history.redo} title="redo (⇧⌘z)">
+                  redo
+                </button>
+              )}
               <button type="button" className="btn" onClick={choosePhotos} title="add photos (p)">
                 photo
               </button>
@@ -473,7 +506,7 @@ export function Scrapbook({
             selected={selected === it.id}
             register={register}
             onSelect={setSelected}
-            onLift={lift}
+            onLift={moves.lift}
             onPlace={place}
             onDelete={remove}
             onEdit={access.owner ? edit : undefined}

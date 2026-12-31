@@ -95,6 +95,14 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     flex: 1;
     @media (min-width: 641px) { flex: none; }
   }
+  /* undo and redo both showing: close up so all five fit a small phone */
+  .add-controls:has(> :nth-child(5)) {
+    @media (max-width: 640px) {
+      gap: var(--space-1);
+      .btn:not(.towel) { padding-inline: 0; }
+      .towel { flex: none; } /* its stripes need the room */
+    }
+  }
 
   /* ---- the board ----
      at least the screen, grown to take in every item (sized in Scrapbook.tsx);
