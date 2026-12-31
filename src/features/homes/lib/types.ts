@@ -28,8 +28,9 @@ export const BEST_BY_NAMES: Record<BestBy, string> = {
   extras: "laundry, parking, ac",
 };
 
-export type HomeSettings = {
-  place: string; // what I typed: a neighbourhood, a map link or "lat, lon"
+// Where, and what: each search I keep has its own.
+export type HomeSearch = {
+  place: string; // a neighbourhood, a map link or "lat, lon"
   lat: number;
   lon: number;
   radiusKm: number;
@@ -38,7 +39,10 @@ export type HomeSettings = {
   minBeds: number;
   minBaths: number;
   moveIn: string | null; // YYYY-MM-DD: hides places that are only free after it
-  must: Feature[]; // only listings that say they have it
+};
+
+// The same for every search.
+export type HomeRules = {
   avoid: Feature[]; // no listings that say they have it
   hideWords: string[]; // in the title or description
   minPhotos: number;
@@ -50,6 +54,8 @@ export type HomeSettings = {
   sheet: string | null; // the link to a Google Sheet of homes to show too
 };
 
+export type HomeSettings = HomeSearch & HomeRules;
+
 export const DEFAULTS: HomeSettings = {
   place: "False Creek",
   lat: 49.2715,
@@ -60,7 +66,6 @@ export const DEFAULTS: HomeSettings = {
   minBeds: 3,
   minBaths: 3,
   moveIn: "2027-02-01",
-  must: [],
   avoid: [],
   hideWords: [],
   minPhotos: 1,

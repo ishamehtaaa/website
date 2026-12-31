@@ -3,8 +3,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Chip } from "@/components/chips";
 import { DateInput } from "@/components/date-input";
 import { freeName, freeShort } from "@/features/homes/lib/say";
+import { placeAt, placeName } from "@/features/homes/lib/search";
 import { FEATURES, type Feature } from "@/features/homes/lib/types";
-import { byFree, SORTS, type Filters, type Search, type Sort, type View } from "@/features/homes/lib/view";
+import { byFree, SORTS, type Kept, type Search, type Sort, type View } from "@/features/homes/lib/view";
 import { dayText } from "@/lib/dates";
 import { flip } from "@/lib/lists";
 import { useLatest, usePopover } from "@/lib/hooks";
@@ -32,10 +33,10 @@ function whenOf(s: Asked, v: View): [string, string] {
 // controls: under it, or from the bottom of a phone. They apply right away.
 export function Afloat({
   asked: s,
-  usual,
-  filters,
+  kept: { search: usual, filters },
   view,
   places,
+  owner,
   areas,
   has,
   frees,
@@ -44,10 +45,10 @@ export function Afloat({
   onChange,
 }: {
   asked: Asked;
-  usual: Asked; // the search this started from, and its filters
-  filters: Filters;
+  kept: Kept; // the search this started from
   view: View;
   places: string[];
+  owner: boolean;
   areas: string[];
   has: Feature[]; // the extras worth offering
   frees: string[]; // and the move-in months
@@ -68,7 +69,7 @@ export function Afloat({
       <Thing label="baths" art={<Tub />} says={`${s.minBaths}+`} note="baths" on={changed("minBaths")}>
         <Perch label="bathrooms" who="whale" value={s.minBaths} options={upTo(BATHS, s.minBaths)} onPick={minBaths => onAsk({ minBaths })} />
       </Thing>
-      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : `${s.radiusKm} km`} note={view.area ?? s.place} on={view.area !== filters.area || changed("radiusKm", "place")}>
+      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : `${s.radiusKm} km`} note={view.area ?? placeName(s.place)} on={view.area !== filters.area || changed("radiusKm", "place")}>
         <Slide label="distance" names={["how far"]} show={([i]) => `within ${far[i]} km`} value={[far.indexOf(s.radiusKm)]} max={far.length - 1} step={1} onPick={([i]) => onAsk({ radiusKm: far[i] })}>
           <span className="hm-turtle" />
         </Slide>
@@ -76,10 +77,13 @@ export function Afloat({
           <span>from</span>
           <select className="input" value={s.place} onChange={e => onAsk({ place: e.target.value })}>
             {[...new Set([usual.place, s.place, ...places])].map(p => (
-              <option key={p}>{p}</option>
+              <option key={p} value={p}>
+                {placeName(p)}
+              </option>
             ))}
           </select>
         </label>
+        {owner && <Pin onPick={place => onAsk({ place })} />}
         <label className="hm-row side">
           <span>only in</span>
           <select className="input" value={view.area ?? ""} onChange={e => onChange({ area: e.target.value || null })}>
@@ -183,6 +187,32 @@ export function SortBy({ value, onPick }: { value: Sort; onPick: (sort: Sort) =>
         </div>
       </Panel>
     </>
+  );
+}
+
+// Anywhere that isn't in the list.
+function Pin({ onPick }: { onPick: (place: string) => void }) {
+  const [text, setText] = useState("");
+  const lost = text.trim() !== "" && !placeAt(text);
+  return (
+    <label className="hm-row side">
+      <span>or a pin</span>
+      <span>
+        <input
+          className="input"
+          value={text}
+          maxLength={1000}
+          placeholder="google maps link"
+          onChange={e => {
+            setText(e.target.value);
+            if (!placeAt(e.target.value)) return;
+            onPick(e.target.value.trim());
+            setText("");
+          }}
+        />
+        {lost && <span className="hint">needs a full link to somewhere around Vancouver, or a point like 49.27, -123.12</span>}
+      </span>
+    </label>
   );
 }
 

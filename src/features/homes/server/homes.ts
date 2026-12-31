@@ -1,14 +1,14 @@
 import "server-only";
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import { fits, groupSame, hasMusts, comparer, type Compared } from "@/features/homes/lib/match";
+import { fits, groupSame, comparer, type Compared } from "@/features/homes/lib/match";
 import { reachIn, type Reach } from "@/features/homes/lib/contact";
-import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/features/homes/lib/places";
+import { addressIn, kmBetween, neighbourhood, wayFrom } from "@/features/homes/lib/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/features/homes/lib/read";
 import { isRough, passedOn, readSheet, roughly, sheetCsv, streetIn, type SheetNotes } from "@/features/homes/lib/sheet";
-import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type From, type HomeSettings, type Source } from "@/features/homes/lib/types";
-import { covers, FARTHEST, VANCOUVER, withSearch } from "@/features/homes/lib/search";
-import { filtersOf, NAME_LENGTH, readSearch, readView, searchQuery, viewQuery, type Kept, type Search } from "@/features/homes/lib/view";
+import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type From, type HomeRules, type HomeSettings, type Source } from "@/features/homes/lib/types";
+import { covers, FARTHEST, placeAt, VANCOUVER, withSearch } from "@/features/homes/lib/search";
+import { filtersOf, NAME_LENGTH, readView, searchQuery, viewQuery, type Kept, type Search } from "@/features/homes/lib/view";
 import { freeFrom, shortTerm } from "@/features/homes/lib/words";
 import { photoPrints } from "./home-photos";
 import { HttpError, numberIn, optionalText, requiredText } from "@/server/http";
@@ -38,9 +38,10 @@ type Listing = typeof t.homeListings.$inferSelect;
 
 // ---- settings ----
 
-export function loadHomeSettings(): HomeSettings {
+// What's set for every search, with one of them on top (the first, unless it's said).
+export function loadHomeSettings(query = keptRows()[0].query): HomeSettings {
   const row = getDb().select().from(t.homeSettings).get();
-  return { ...DEFAULTS, ...row?.body };
+  return withSearch({ ...DEFAULTS, ...row?.body }, keptView(query).search);
 }
 
 function listOf<T extends string>(value: unknown, allowed: readonly T[]): T[] {
@@ -49,29 +50,13 @@ function listOf<T extends string>(value: unknown, allowed: readonly T[]): T[] {
 }
 
 // Whatever isn't sent stays as it was.
-export function saveHomeSettings(changes: Record<string, unknown>): HomeSettings {
+export function saveHomeSettings(changes: Record<string, unknown>): HomeRules {
   const old = loadHomeSettings();
   const input: Record<string, unknown> = { ...old, ...changes };
-  const place = requiredText(input.place, 1000, "a place");
-  const at = place === old.place ? old : findPlace(place);
-  if (!at) throw new HttpError(400, "I don't know that place. Pick one from the list, or paste a Google Maps link or a point like 49.27, -123.12");
-  if (kmBetween(at, VANCOUVER) > FARTHEST) throw new HttpError(400, "that's outside Greater Vancouver, which is all this looks at");
-  const moveIn = optionalText(input.moveIn, 10);
-  if (moveIn && (!/^\d{4}-\d\d-\d\d$/.test(moveIn) || Number.isNaN(Date.parse(moveIn)))) throw new HttpError(400, "that move-in date isn't a date");
   const sheet = optionalText(input.sheet, 1000);
   if (sheet && !sheetCsv(sheet)) throw new HttpError(400, "that isn't a Google Sheets link");
   const words = Array.isArray(input.hideWords) ? input.hideWords : [];
-  const next: HomeSettings = {
-    place,
-    lat: at.lat,
-    lon: at.lon,
-    radiusKm: numberIn(input.radiusKm, 0.5, 50, "the radius"),
-    minRent: Math.round(numberIn(input.minRent, 0, 100_000, "the lowest rent")),
-    maxRent: Math.round(numberIn(input.maxRent, 1, 100_000, "the highest rent")),
-    minBeds: Math.round(numberIn(input.minBeds, 0, 10, "bedrooms")),
-    minBaths: numberIn(input.minBaths, 0, 10, "bathrooms"),
-    moveIn,
-    must: listOf(input.must, FEATURES),
+  const next: HomeRules = {
     avoid: listOf(input.avoid, FEATURES),
     hideWords: [...new Set(words.map(w => optionalText(w, 60)).filter(w => w !== null))].slice(0, 50),
     minPhotos: Math.round(numberIn(input.minPhotos, 1, 20, "photos")),
@@ -82,10 +67,7 @@ export function saveHomeSettings(changes: Record<string, unknown>): HomeSettings
     paused: input.paused === true,
     sheet,
   };
-  if (next.minRent > next.maxRent) throw new HttpError(400, "the lowest rent is more than the highest");
   if (!next.bestBy.length) throw new HttpError(400, "pick at least one thing that makes a home a best pick");
-  const both = next.must.find(f => next.avoid.includes(f));
-  if (both) throw new HttpError(400, `${both} can't be both a must and a no`);
   getDb().insert(t.homeSettings).values({ id: 1, body: next }).onConflictDoUpdate({ target: t.homeSettings.id, set: { body: next } }).run();
   // look again soon with the new settings
   if (!next.paused) worker.__homesSoon = true;
@@ -95,24 +77,25 @@ export function saveHomeSettings(changes: Record<string, unknown>): HomeSettings
 
 // ---- the searches I keep ----
 
-const keptRows = () => getDb().select().from(t.homeKept).orderBy(t.homeKept.id).all();
+// Oldest first. There's always one, so the page has something to look for.
+function keptRows() {
+  const rows = getDb().select().from(t.homeKept).orderBy(t.homeKept.id).all();
+  return rows.length ? rows : [getDb().insert(t.homeKept).values({ name: DEFAULTS.place, query: searchQuery(DEFAULTS) }).returning().get()];
+}
 const keptView = (query: string) => readView(new URLSearchParams(query));
-const keptSettings = (mine: HomeSettings, query: string) => withSearch(mine, keptView(query).search);
 
 function keptName(value: unknown, id?: number): string {
   const name = requiredText(value, NAME_LENGTH, "a name");
-  const taken = ["usual", ...keptRows().filter(r => r.id !== id).map(r => r.name.toLowerCase())];
+  const taken = [...keptRows().filter(r => r.id !== id).map(r => r.name.toLowerCase())];
   if (taken.includes(name.toLowerCase())) throw new HttpError(400, `there's already one called ${name}`);
   return name;
 }
 
-// Everything it's set to, so changing my usual search later leaves it be. A
-// pasted map link stays in my settings, so without another place it follows mine.
+// Everything it's set to, so no search depends on another.
 function keptQuery(value: unknown): string {
   const v = keptView(requiredText(value, 5000, "a search"));
-  const { place, radiusKm, minRent, maxRent, minBeds, minBaths, moveIn } = withSearch(loadHomeSettings(), v.search);
-  const search = { radiusKm, minRent, maxRent, minBeds, minBaths, moveIn, ...(/^https?:/i.test(place) ? {} : { place }) };
-  return viewQuery({ ...readView(new URLSearchParams()), ...filtersOf(v), search }).slice(1);
+  if (v.search.place && !placeAt(v.search.place)) throw new HttpError(400, "that place isn't one I know around Vancouver");
+  return viewQuery({ ...keptView(""), ...filtersOf(v), search: withSearch(DEFAULTS, v.search) }).slice(1);
 }
 
 export function keepSearch(input: Record<string, unknown>): { id: number } {
@@ -134,20 +117,22 @@ export function changeSearch(id: number, input: Record<string, unknown>): { id: 
   return { id };
 }
 
-export const dropSearch = (id: number) => void getDb().delete(t.homeKept).where(eq(t.homeKept.id, id)).run();
+export function dropSearch(id: number) {
+  if (keptRows().every(r => r.id === id)) throw new HttpError(400, "it's the only one, so it has to stay");
+  getDb().delete(t.homeKept).where(eq(t.homeKept.id, id)).run();
+}
 
 // ---- other people's searches ----
 
-// Mine and the ones I keep, then the latest others that reach past them and each other.
+// The ones I keep, then the latest others that reach past them and each other.
 function searches(): { all: HomeSettings[]; queries: string[]; kept: { id: number; query: string }[] } {
-  const mine = loadHomeSettings();
   const kept = keptRows();
   getDb().delete(t.homeSearches).where(lt(t.homeSearches.usedAt, new Date(Date.now() - REMEMBER).toISOString())).run();
   const rows = getDb().select().from(t.homeSearches).orderBy(desc(t.homeSearches.usedAt)).all()
-    .map(r => ({ query: r.query, s: withSearch(mine, readSearch(new URLSearchParams(r.query))) }));
-  const all = [mine];
+    .map(r => ({ query: r.query, s: loadHomeSettings(r.query) }));
+  const all: HomeSettings[] = [];
   for (const { query } of kept) {
-    const s = keptSettings(mine, query);
+    const s = loadHomeSettings(query);
     if (!all.some(a => covers(a, s))) all.push(s);
   }
   const most = all.length + OTHER_SEARCHES;
@@ -157,7 +142,7 @@ function searches(): { all: HomeSettings[]; queries: string[]; kept: { id: numbe
 
 // Notes a search that reaches past the ones always looked for, so the next check looks for it too.
 // True until one has.
-function remember(search: Search): boolean {
+function remember(search: HomeSettings): boolean {
   const query = searchQuery(search);
   const old = getDb().select().from(t.homeSearches).where(eq(t.homeSearches.query, query)).get();
   const usedAt = now();
@@ -203,7 +188,6 @@ export type HomeView = Compared & {
 export type HomesState = {
   homes: HomeView[];
   settings: HomeSettings; // with this search on top
-  usual: HomeSettings;
   kept: Kept[];
   looking: boolean; // nobody has searched this wide before, so more is on its way
   checkedAt: string | null;
@@ -214,17 +198,17 @@ export type HomesState = {
 
 const sourceRows = () => new Map(getDb().select().from(t.homeSources).all().map(r => [r.source, r]));
 
-export function homesState(search: Search): HomesState {
-  const usual = loadHomeSettings();
-  const s = withSearch(usual, search);
+// `id` is the kept search it starts from, `search` what's been changed since.
+export function homesState(id: number | null, search: Search): HomesState {
   const named = keptRows();
+  const s = withSearch(loadHomeSettings((named.find(k => k.id === id) ?? named[0]).query), search);
   // every check looks for these
-  const always = [usual, ...named.filter(k => k.searchedAt).map(k => keptSettings(usual, k.query))];
-  const looking = !s.paused && !always.some(a => covers(a, s)) && remember(search);
+  const always = named.filter(k => k.searchedAt).map(k => loadHomeSettings(k.query));
+  const looking = !s.paused && !always.some(a => covers(a, s)) && remember(s);
   const sites = sourceRows();
   // a listing the site hasn't shown since this is no longer up. "": it's never been checked
   const upSince = (source: From) => {
-    if (source === "sheet" && !usual.sheet) return "9999"; // it's been taken off
+    if (source === "sheet" && !s.sheet) return "9999"; // it's been taken off
     const okAt = sites.get(source)?.okAt;
     return okAt ? new Date(Date.parse(okAt) - KEEP[source]).toISOString() : "";
   };
@@ -237,7 +221,7 @@ export function homesState(search: Search): HomesState {
   const linked = sheetLinks();
   // these stay on the page whatever else changes
   const keeps = (l: Listing) => l.mark === "saved" || l.been || (l.source === "sheet" ? listed(l) : linked.has(l.url));
-  const wanted = (l: Listing) => fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos;
+  const wanted = (l: Listing) => fits(l, s) && l.photos.length >= s.minPhotos;
   const up = and(inArray(col.source, s.sources), or(...s.sources.map(source => and(eq(col.source, source), gte(col.lastSeen, upSince(source))))));
   const all = getDb().select().from(col)
     .where(or(eq(col.mark, "saved"), eq(col.been, true), inSheet, inArray(col.url, [...linked]), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
@@ -289,7 +273,7 @@ export function homesState(search: Search): HomesState {
       been: group.some(g => g.been),
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
-      inSearch: group.some(wanted) || (fits(whole, s) && hasMusts(whole, s)),
+      inSearch: group.some(wanted) || fits(whole, s),
       // a home my searches now leave out isn't looked for, so there's no telling
       gone: posts.length ? !posts.some(listed) && fitsAny(l, always) : !row,
       links: group
@@ -307,16 +291,15 @@ export function homesState(search: Search): HomesState {
   return {
     homes,
     settings: s,
-    usual,
     kept: named.map(({ id, name, query }) => {
-      const v = keptView(query);
-      return { id, name, search: v.search, filters: filtersOf(v) };
+      const { place, lat, lon, radiusKm, minRent, maxRent, minBeds, minBaths, moveIn } = loadHomeSettings(query);
+      return { id, name, search: { place, lat, lon, radiusKm, minRent, maxRent, minBeds, minBaths, moveIn }, filters: filtersOf(keptView(query)) };
     }),
     looking,
     checkedAt: checks.sort().at(-1) ?? null,
     checking: !!worker.__homesRun,
-    sheet: usual.sheet,
-    trouble: [...s.sources, ...(usual.sheet ? (["sheet"] as const) : [])].flatMap(source => {
+    sheet: s.sheet,
+    trouble: [...s.sources, ...(s.sheet ? (["sheet"] as const) : [])].flatMap(source => {
       const r = sites.get(source);
       return r?.error ? [{ source, error: r.error, waitUntil: r.waitUntil }] : [];
     }),

@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { liftAboveKeyboard, PHONE, usePopover, useSave } from "@/lib/hooks";
 import { NAME_LENGTH, type Kept } from "@/features/homes/lib/view";
 
-const FLAGS = ["#e8664f", "#5d9b62", "#f0a43a", "#b56aa8", "#4f97b8"];
+const FLAGS = ["#6688a6", "#e8664f", "#5d9b62", "#f0a43a", "#b56aa8", "#4f97b8"];
 
 const Flag = ({ color }: { color: string }) => (
   <svg viewBox="0 0 20 24" aria-hidden="true">
@@ -26,10 +26,10 @@ export function KeptSearches({
   onRemove,
 }: {
   kept: Kept[];
-  at: Kept | null; // null: my usual one
+  at: Kept;
   changed: boolean; // what's set isn't what's kept
   owner: boolean;
-  onPick: (k: Kept | null) => void;
+  onPick: (k: Kept) => void;
   onKeep: (name: string) => Promise<unknown>;
   onUpdate: () => void;
   onRename: (name: string) => Promise<unknown>;
@@ -38,31 +38,39 @@ export function KeptSearches({
   return (
     <div className="hm-kept">
       <div role="group" aria-label="searches">
-        {[null, ...kept].map((k, i) => (
-          <button key={k?.id ?? "usual"} type="button" className="hm-flag" aria-pressed={k?.id === at?.id} onClick={() => (k?.id !== at?.id || changed) && onPick(k)}>
-            <Flag color={k ? FLAGS[(i - 1) % FLAGS.length] : "#6688a6"} />
-            <span>{k?.name ?? "usual"}</span>
+        {kept.map((k, i) => (
+          <button key={k.id} type="button" className="hm-flag" aria-pressed={k.id === at.id} onClick={() => (k.id !== at.id || changed) && onPick(k)}>
+            <Flag color={FLAGS[i % FLAGS.length]} />
+            <span>{k.name}</span>
           </button>
         ))}
       </div>
       {owner && (
         <div className="hm-kept-do">
-          {at && changed && (
+          {changed ? (
             <button type="button" className="textlink" onClick={onUpdate}>
-              update {at.name}
+              save to {at.name}
             </button>
-          )}
-          {at && !changed ? (
-            <Naming key={`edit ${at.id} ${at.name}`} press="edit" title={`edit ${at.name}`} start={at.name} save="rename" onSave={onRename}>
-              {close => (
-                <button type="button" className="btn del" onClick={() => (close(), onRemove())}>
-                  remove
-                </button>
-              )}
-            </Naming>
           ) : (
-            <Naming key={`keep ${at?.id}`} press={at ? "save as new" : "save this search"} title="save this search" start="" save="save" onSave={onKeep} />
+            <Naming key={`edit ${at.id} ${at.name}`} press="edit" title={`edit ${at.name}`} start={at.name} save="rename" onSave={onRename}>
+              {close =>
+                kept.length > 1 && (
+                  <button type="button" className="btn del" onClick={() => (close(), onRemove())}>
+                    remove
+                  </button>
+                )
+              }
+            </Naming>
           )}
+          <Naming
+            key={`new ${at.id} ${changed}`}
+            press={changed ? "save as a new search" : "+ new search"}
+            title="new search"
+            hint={changed ? "with your changes. the old one stays as it was" : `starts as a copy of ${at.name}. change what's floating below, then save it`}
+            start=""
+            save="add"
+            onSave={onKeep}
+          />
         </div>
       )}
     </div>
@@ -70,7 +78,7 @@ export function KeptSearches({
 }
 
 // A name to give a search.
-function Naming({ press, title, start, save: word, onSave, children }: { press: string; title: string; start: string; save: string; onSave: (name: string) => Promise<unknown>; children?: (close: () => void) => ReactNode }) {
+function Naming({ press, title, hint, start, save: word, onSave, children }: { press: string; title: string; hint?: string; start: string; save: string; onSave: (name: string) => Promise<unknown>; children?: (close: () => void) => ReactNode }) {
   const pop = usePopover();
   const [name, setName] = useState(start);
   const { busy, error, setError, save } = useSave();
@@ -114,6 +122,7 @@ function Naming({ press, title, start, save: word, onSave, children }: { press: 
             <span className="label">name</span>
             <input ref={input} className="input" required maxLength={NAME_LENGTH} value={name} onChange={e => setName(e.target.value)} />
           </label>
+          {hint && <p className="hint">{hint}</p>}
           {error && <p className="err">{error}</p>}
           <div className="form-actions">
             <button type="submit" className="btn primary" disabled={busy}>

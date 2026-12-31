@@ -1,25 +1,25 @@
 // What the homes page is showing, kept in its address so refresh, back and a
 // link all come back to the same thing.
 import type { HomeView } from "../server/homes.ts";
-import { FEATURES, type Feature, type HomeSettings } from "./types.ts";
+import { FEATURES, type Feature, type HomeSearch } from "./types.ts";
 
 export const TABS = ["best", "all", "sheet", "saved", "been", "hidden"] as const;
 export type Tab = (typeof TABS)[number];
 export const SORTS = ["best first", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
 export type Sort = (typeof SORTS)[number];
 
-// The parts of the search anyone can change for themselves. What's missing is
-// as in my settings.
-export type Search = Partial<Pick<HomeSettings, "place" | "radiusKm" | "minRent" | "maxRent" | "minBeds" | "minBaths" | "moveIn">>;
+// The parts of a search anyone can change for themselves. What's missing is
+// as it was kept.
+export type Search = Partial<Omit<HomeSearch, "lat" | "lon">>;
 
 export type Filters = Pick<View, "free" | "area" | "has" | "fresh">;
 
 // A search I've kept, and what it's set to.
-export type Kept = { id: number; name: string; search: Search; filters: Filters };
+export type Kept = { id: number; name: string; search: HomeSearch; filters: Filters };
 export const NAME_LENGTH = 30;
 
 export type View = {
-  kept: number | null; // the kept search this started from. null: my usual one
+  kept: number | null; // the kept search this started from. null: the first
   search: Search;
   tab: Tab;
   sort: Sort;
@@ -70,7 +70,8 @@ function addSearch(q: URLSearchParams, s: Search) {
   if (s.place !== undefined) q.set("near", s.place);
 }
 
-export function searchQuery(s: Search): string {
+// A whole search, for looking it up again.
+export function searchQuery(s: HomeSearch): string {
   const q = new URLSearchParams();
   addSearch(q, s);
   return q.toString();
@@ -91,7 +92,7 @@ export function readView(q: { get(key: string): string | null }): View {
   };
 }
 
-// Only what isn't the usual goes in the address.
+// Only what's been changed goes in the address.
 export function viewQuery(v: View): string {
   const q = new URLSearchParams();
   if (v.kept) q.set("search", String(v.kept));

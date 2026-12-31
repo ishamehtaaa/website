@@ -3,7 +3,7 @@ import { isRough } from "./sheet.ts";
 import { BEST_BY, EXTRAS, type BestBy, type Feature, type Found, type From, type HomeSettings } from "./types.ts";
 
 // Is this listing what I asked for, going by what it says? Something it
-// doesn't say never counts against it, except a must-have.
+// doesn't say never counts against it.
 export function fits(l: Omit<Found, "source" | "sourceId" | "url" | "photos" | "complete">, s: HomeSettings): boolean {
   if (l.price === null || l.price < s.minRent || l.price > s.maxRent) return false;
   if (l.beds !== null && l.beds < s.minBeds) return false;
@@ -14,8 +14,6 @@ export function fits(l: Omit<Found, "source" | "sourceId" | "url" | "photos" | "
   const words = `${l.title} ${l.body}`.toLowerCase();
   return !s.hideWords.some(w => words.includes(w.toLowerCase()));
 }
-
-export const hasMusts = (l: Pick<Found, "features">, s: HomeSettings) => s.must.every(f => l.features.includes(f));
 
 type Place = { source: From; url: string; price: number | null; beds: number | null; lat: number; lon: number; prints?: string[] | null };
 

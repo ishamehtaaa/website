@@ -347,7 +347,7 @@ export const homeSearches = sqliteTable("home_searches", {
   searchedAt: text("searched_at"),
 });
 
-// Searches I've kept by name, besides my usual one. They're looked for too.
+// The searches I keep, by name. The page opens on the oldest, and there's always one.
 export const homeKept = sqliteTable("home_kept", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),

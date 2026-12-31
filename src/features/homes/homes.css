@@ -736,7 +736,6 @@
   /* ---- settings ---- */
   .hm-form { display: grid; gap: var(--space-6); }
   .hm-form section { display: grid; gap: var(--space-3); }
-  .hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: end; }
 }
 
 @keyframes hm-drift { to { mask-position: 24px 0; } }

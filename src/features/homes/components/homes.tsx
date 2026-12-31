@@ -7,6 +7,7 @@ import { useShare } from "@/components/friend-link";
 import { LocalDate } from "@/components/local-date";
 import { Tabs } from "@/components/tabs";
 import { TopBar } from "@/components/top-bar";
+import { changesFrom, placeName } from "@/features/homes/lib/search";
 import { FEATURES, type Feature, type HomeSettings } from "@/features/homes/lib/types";
 import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, sameFilters, SORTS, TABS, viewQuery, type Kept, type Search, type View } from "@/features/homes/lib/view";
 import { api } from "@/lib/api";
@@ -28,14 +29,11 @@ type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBat
 
 export type Change = Partial<Pick<HomeView, "mark" | "been">>;
 
-// what a search is made of, besides its filters
-const SEARCHED = { place: 1, radiusKm: 1, minRent: 1, maxRent: 1, minBeds: 1, minBaths: 1, moveIn: 1 } satisfies Record<keyof Search, 1>;
-
 const LAST = "homes:view"; // the last search, tab and sort, on this device
 
 const Time = ({ iso }: { iso: string }) => <LocalDate value={iso.slice(0, 19).replace("T", " ")} options={{ timeStyle: "short" }} />;
 
-export function Homes({ state, today, owner, places }: { state: Omit<HomesState, "settings" | "usual"> & { settings: Ask; usual: Ask }; today: string; owner: boolean; places: string[] }) {
+export function Homes({ state, today, owner, places }: { state: Omit<HomesState, "settings"> & { settings: Ask }; today: string; owner: boolean; places: string[] }) {
   const router = useRouter();
   const share = useShare();
   const view = readView(useSearchParams());
@@ -45,11 +43,10 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const openedHere = useRef(false); // so closing a home can go back to the list
   const listY = useRef(0); // where the list was before a phone showed the map
   const [loading, load] = useTransition();
-  const { homes, settings: s, usual, kept, checking, looking } = state;
-  // the search this is a version of: a kept one, or my usual
-  const at = kept.find(k => k.id === view.kept) ?? null;
-  const base: Ask = { ...usual, ...at?.search };
-  const baseFilters = at?.filters ?? NO_FILTERS;
+  const { homes, settings: s, kept, checking, looking } = state;
+  // the kept search this is a version of
+  const keptAt = (id: number | null) => kept.find(k => k.id === id) ?? kept[0];
+  const at = keptAt(view.kept);
   // what was just picked shows right away, while the server looks
   const [asked, setAsked] = useOptimistic<Ask>(s);
   const heading = useRef<View | null>(null); // the view being loaded, so quick changes add up
@@ -68,8 +65,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   useEffect(() => {
     if (window.location.search) return;
     const last = readView(new URLSearchParams(stored(LAST) ?? ""));
-    const from = kept.find(k => k.id === last.kept);
-    const query = viewQuery({ ...readView(new URLSearchParams()), ...(from ? settingsOf(from) : { search: last.search }), tab: last.tab, sort: last.sort });
+    const query = viewQuery({ ...readView(new URLSearchParams()), ...settingsOf(keptAt(last.kept)), tab: last.tab, sort: last.sort });
     if (query) router.replace(query, { scroll: false });
     // only on the way in
   }, [router]);
@@ -84,48 +80,54 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
     if (part.tab || part.sort || part.kept) store(LAST, viewQuery(next));
     window.history[how === "push" ? "pushState" : "replaceState"](null, "", viewQuery(next) || window.location.pathname);
   }
-  // what's the same as usual stays out of the address
-  const unusual = (search: Search) => Object.fromEntries(Object.entries(search).filter(([k, v]) => v !== usual[k as keyof Search])) as Search;
-  const settingsOf = (k: Kept | null) => ({ kept: k?.id ?? null, search: unusual(k?.search ?? {}), ...(k?.filters ?? NO_FILTERS) });
-  // the search is the server's to answer
+  // a kept search as it was kept. The first one's number stays out of the address
+  const settingsOf = (k: Kept) => ({ kept: k.id === kept[0].id ? null : k.id, search: {}, ...k.filters });
+  // The search is the server's to answer. What's as it was kept stays out of the address
   function ask(part: Search, how?: "replace") {
     const now = { ...latest(), home: null };
-    startOver({ ...now, search: unusual({ ...now.search, ...part }) }, how);
+    startOver({ ...now, search: changesFrom(keptAt(now.kept).search, { ...now.search, ...part }) }, how);
   }
-  function startOver(next: View, how: "push" | "replace" = "push") {
+  // from: what it starts from, when that was only just kept
+  function startOver(next: View, how: "push" | "replace" = "push", from: Search = keptAt(next.kept).search) {
     store(LAST, viewQuery({ ...next, ...NO_FILTERS, map: false }));
     setPicked([]);
     heading.current = next;
     load(() => {
-      setAsked({ ...usual, ...next.search });
+      setAsked({ ...s, ...from, ...next.search });
       router[how](viewQuery(next) || window.location.pathname, { scroll: false });
     });
   }
-  const pick = (k: Kept | null, how?: "push" | "replace") => startOver({ ...latest(), ...settingsOf(k), home: null }, how);
+  const pick = (k: Kept, how?: "push" | "replace") => startOver({ ...latest(), ...settingsOf(k), home: null }, how);
 
   // the searches I keep
-  const asQuery = () => viewQuery({ ...latest(), kept: null }) || "?";
-  async function keep(name: string, query = asQuery()) {
-    const { id } = await api<{ id: number }>("/api/homes/searches", { method: "POST", body: { name, query } });
-    go({ kept: id });
-    router.refresh();
+  const whole = (v: View) => ({ ...keptAt(v.kept).search, ...v.search });
+  const asQuery = (v: View) => viewQuery({ ...v, kept: null, search: whole(v) });
+  async function keep(name: string) {
+    const now = latest();
+    const { id } = await api<{ id: number }>("/api/homes/searches", { method: "POST", body: { name, query: asQuery(now) } });
+    startOver({ ...now, kept: id, search: {}, home: null }, "push", whole(now));
+    flash(`added ${name}`);
   }
   async function rename(name: string) {
-    await api(`/api/homes/searches/${at!.id}`, { method: "PATCH", body: { name } });
+    await api(`/api/homes/searches/${at.id}`, { method: "PATCH", body: { name } });
     router.refresh();
   }
   async function update() {
-    const { id, name } = at!;
-    const done = await attempt("couldn't save that", () => api(`/api/homes/searches/${id}`, { method: "PATCH", body: { query: asQuery() } }));
-    if (done) flash(`updated ${name}`);
-    router.refresh();
+    const { id, name } = at;
+    const now = latest();
+    const done = await attempt("couldn't save that", () => api(`/api/homes/searches/${id}`, { method: "PATCH", body: { query: asQuery(now) } }));
+    if (!done) return;
+    flash(`saved to ${name}`);
+    if (latest().kept === now.kept) startOver({ ...latest(), search: {} }, "replace", whole(now));
+    else router.refresh();
   }
   async function remove() {
-    const { id, name, search, filters } = at!;
+    const { id, name, search, filters } = at;
     const done = await attempt("couldn't remove that", () => api(`/api/homes/searches/${id}`, { method: "DELETE" }));
     if (!done) return;
     const query = viewQuery({ ...readView(new URLSearchParams()), search, ...filters });
-    pick(null, "replace");
+    const next = kept.find(k => k.id !== id)!; // the first of what's left
+    startOver({ ...latest(), ...next.filters, kept: null, search: {}, home: null }, "replace", next.search);
     flash(`removed ${name}`, {
       ms: 8000,
       action: {
@@ -133,7 +135,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         run: () =>
           void attempt("couldn't bring it back", async () => {
             const back = await api<{ id: number }>("/api/homes/searches", { method: "POST", body: { name, query } });
-            pick({ id: back.id, name, search, filters }, "replace");
+            startOver({ ...latest(), ...filters, kept: back.id, search: {}, home: null }, "replace", search);
           }),
       },
     });
@@ -226,7 +228,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       {state.trouble.length > 0 && <Trouble of={state.trouble} />}
     </p>
   );
-  const changed = !sameFilters(view, baseFilters) || (Object.keys(asked) as (keyof Ask)[]).some(k => k in SEARCHED && asked[k] !== base[k]);
+  const changed = !sameFilters(view, at.filters) || Object.keys(changesFrom(at.search, view.search)).length > 0;
 
   return (
     <>
@@ -240,8 +242,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       </TopBar>
       <main>
         <div className="hm-top">
-          {(owner || kept.length > 0) && <KeptSearches kept={kept} at={at} changed={changed} owner={owner} onPick={k => pick(k)} onKeep={name => keep(name)} onUpdate={update} onRename={rename} onRemove={remove} />}
-          <Afloat asked={asked} usual={base} filters={baseFilters} view={view} places={[usual.place, ...places]} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
+          {(owner || kept.length > 1) && <KeptSearches kept={kept} at={at} changed={changed} owner={owner} onPick={k => pick(k)} onKeep={keep} onUpdate={update} onRename={rename} onRemove={remove} />}
+          <Afloat asked={asked} kept={at} view={view} places={places} owner={owner} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
           <Shore homes={shown} min={asked.minRent} max={asked.maxRent} hot={hot} onPick={(minRent, maxRent) => ask({ minRent, maxRent }, "replace")} onOpen={openHome} onHover={setHot} />
         </div>
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
@@ -261,7 +263,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               {changed && (
                 <span className="hm-mine">
                   <button type="button" className="textlink" onClick={() => pick(at, "replace")}>
-                    start over
+                    undo changes
                   </button>
                 </span>
               )}
@@ -315,7 +317,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       {open && (
         <HomeDetail
           home={open}
-          place={s.place}
+          place={placeName(s.place)}
           moveIn={s.moveIn}
           today={today}
           spot={spot < 0 ? null : `${spot + 1} of ${shown.length}`}
@@ -327,7 +329,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           sheet={state.sheet}
           owner={owner}
           onMark={to => (to.mark === "hidden" && closeHome(), mark(open, to))}
-          onShare={() => share(`/homes${viewQuery({ ...readView(new URLSearchParams()), search: view.search, home: open.id })}`)}
+          onShare={() => share(`/homes${viewQuery({ ...readView(new URLSearchParams()), kept: view.kept, search: view.search, home: open.id })}`)}
         />
       )}
     </>
