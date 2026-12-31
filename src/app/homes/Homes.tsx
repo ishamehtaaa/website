@@ -8,6 +8,7 @@ import { Tabs } from "@/components/Tabs";
 import { TopBar } from "@/components/TopBar";
 import { FEATURE_NAMES, FEATURES, type Feature, type HomeSettings } from "@/homes/types";
 import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SORTS, TABS, viewQuery, type Search, type Sort, type View } from "@/homes/view";
+import { dayText } from "@/lib/dates";
 import { api } from "@/lib/api";
 import { cx, plural } from "@/lib/text";
 import type { HomesState, HomeView } from "@/server/homes";
@@ -136,7 +137,11 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const areas = [...new Set(inTab.map(h => h.hood))].sort();
   const has = FEATURES.filter(f => inTab.some(h => h.features.includes(f)));
   // each move-in choice says how many homes the other filters leave it
-  const whens = matching(homes, { ...view, free: [] }, today).map(h => freeWhen(h, today));
+  const counts = new Map<string, number>();
+  for (const home of matching(homes, { ...view, free: [] }, today)) {
+    const when = freeWhen(home, today);
+    counts.set(when, (counts.get(when) ?? 0) + 1);
+  }
   const frees = [...new Set([...inTab.map(h => freeWhen(h, today)), ...view.free])].sort(byFree);
   const flipFree = (f: string) => change({ free: view.free.includes(f) ? view.free.filter(x => x !== f) : [...view.free, f].sort(byFree) });
   const withPicked = <T,>(list: T[], v: T | null) => (v === null || list.includes(v) ? list : [...list, v]);
@@ -151,6 +156,18 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   return (
     <>
       <TopBar title="homes">
+        <p className="hint hm-status">
+          {s.paused ? "checks are paused" : checking ? "checking now" : state.checkedAt ? <>checked <Time iso={state.checkedAt} /></> : "not checked yet"}
+          {looking && ", looking for more"}
+          {owner && !checking && (
+            <>
+              {" · "}
+              <button type="button" className="textlink hm-check" onClick={check}>
+                check now
+              </button>
+            </>
+          )}
+        </p>
         {owner && (
           <a className="btn" href="/homes/settings">
             settings
@@ -171,40 +188,28 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
             )}
           </p>
         )}
-        <p className="hint">
-          {s.paused ? "checks are paused" : checking ? "checking now" : state.checkedAt ? <>checked <Time iso={state.checkedAt} /></> : "not checked yet"}
-          {looking && ", looking for more"}
-          {owner && !checking && (
-            <>
-              {" · "}
-              <button type="button" className="textlink hm-check" onClick={check}>
-                check now
-              </button>
-            </>
-          )}
-        </p>
-        {state.trouble.map(t => (
-          <p key={t.source} className="hint hm-trouble">
-            {t.source} {t.error}
-            {t.waitUntil && <>, trying again after <Time iso={t.waitUntil} /></>}
-          </p>
-        ))}
-
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
           <div className="hm-free" role="group" aria-label="move-in date">
-            <span className="hm-free-label">move in</span>
+            <span className="hm-free-label">available</span>
             <button type="button" className="chip" aria-pressed={!view.free.length} onClick={() => change({ free: [] })}>
               any time
             </button>
             {frees.map(f => (
               <button key={f} type="button" className="chip" aria-pressed={view.free.includes(f)} onClick={() => flipFree(f)}>
-                {freeName(f)} <span className="hint">{whens.filter(w => w === f).length}</span>
+                {freeName(f)} <span className="hint">{counts.get(f) ?? 0}</span>
               </button>
             ))}
-            <label className="hm-by-day">
-              no later than
-              <DateInput className="hm-choice" key={s.moveIn} defaultValue={s.moveIn ?? ""} onBlur={e => e.target.value !== (s.moveIn ?? "") && ask({ moveIn: e.target.value || null })} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} />
-            </label>
+            {state.trouble.length > 0 && (
+              <details className="hm-trouble">
+                <summary>{state.trouble.map(t => t.source).join(", ")} unavailable</summary>
+                {state.trouble.map(t => (
+                  <p key={t.source} className="hint">
+                    {t.source} {t.error}
+                    {t.waitUntil && <>, trying again after <Time iso={t.waitUntil} /></>}
+                  </p>
+                ))}
+              </details>
+            )}
           </div>
           <div className="hm-bar">
             <div className="hm-tabs">
@@ -227,14 +232,16 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
               <Choice label="sort" value={view.sort} on={view.sort !== SORTS[0]} onPick={v => change({ sort: v as Sort })} options={SORTS.map(o => [o, o])} />
               <Choice label="area" value={view.area} onPick={v => change({ area: v || null })} options={[["", "any area"], ...withPicked(areas, view.area).map(a => [a, a] as const)]} />
               <Choice label="has" value={view.has} onPick={v => change({ has: (v || null) as Feature | null })} options={[["", "any extras"], ...withPicked(has, view.has).map(f => [f, FEATURE_NAMES[f]] as const)]} />
-              <button type="button" className="chip" aria-pressed={view.fresh} onClick={() => change({ fresh: !view.fresh })}>
-                new today
-              </button>
-              {filtered(view) && (
-                <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
-                  clear
+              <div className="hm-actions">
+                <button type="button" className="chip" aria-pressed={view.fresh} onClick={() => change({ fresh: !view.fresh })}>
+                  new today
                 </button>
-              )}
+                {filtered(view) && (
+                  <button type="button" className="textlink hm-clear" onClick={() => change(NO_FILTERS)}>
+                    clear
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -285,6 +292,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
 
 // The search, one control for each part.
 function SearchFields({ ask: s, usual, places, onPick }: { ask: Ask; usual: Ask; places: string[]; onPick: (part: Search) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const field = (label: string, key: "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm", steps: number[], show: (n: number) => string) => (
     <label>
       <span className="label">{label}</span>
@@ -299,17 +307,37 @@ function SearchFields({ ask: s, usual, places, onPick }: { ask: Ask; usual: Ask;
   );
   const rents = Array.from({ length: 21 }, (_, i) => i * 500);
   return (
-    <div className="hm-search" role="group" aria-label="search">
-      {field("bedrooms", "minBeds", [1, 2, 3, 4, 5], n => `${n}+`)}
-      {field("bathrooms", "minBaths", [1, 1.5, 2, 2.5, 3, 4], n => `${n}+`)}
-      {field("rent from", "minRent", rents.filter(r => r < s.maxRent), dollars)}
-      {field("rent up to", "maxRent", rents.filter(r => r > s.minRent), dollars)}
-      {field("within", "radiusKm", [1, 2, 3, 5, 8, 10, 15, 25], n => `${n} km`)}
-      <label>
-        <span className="label">of</span>
-        <Choice label="of" value={s.place} on={s.place !== usual.place} onPick={place => onPick({ place })} options={[...new Set([usual.place, s.place, ...places])].map(p => [p, p] as const)} />
-      </label>
-    </div>
+    <>
+      <button type="button" className="hm-summary" aria-expanded={expanded} aria-controls="home-search" onClick={() => setExpanded(!expanded)}>
+        <span>
+          {s.minBeds}+ bed · {s.minBaths}+ bath · {dollars(s.minRent)}–{dollars(s.maxRent)}
+          <br />
+          within {s.radiusKm} km of {s.place}{s.moveIn && ` · by ${dayText(s.moveIn)}`}
+        </span>
+        <span className="textlink">{expanded ? "done" : "edit"}</span>
+      </button>
+      <div id="home-search" className="hm-search" role="group" aria-label="search">
+        {field("bedrooms", "minBeds", [1, 2, 3, 4, 5], n => `${n}+`)}
+        {field("bathrooms", "minBaths", [1, 1.5, 2, 2.5, 3, 4], n => `${n}+`)}
+        {field("rent from", "minRent", rents.filter(r => r < s.maxRent), dollars)}
+        {field("rent up to", "maxRent", rents.filter(r => r > s.minRent), dollars)}
+        {field("radius", "radiusKm", [1, 2, 3, 5, 8, 10, 15, 25], n => `${n} km`)}
+        <label>
+          <span className="label">near</span>
+          <Choice label="near" value={s.place} on={s.place !== usual.place} onPick={place => onPick({ place })} options={[...new Set([usual.place, s.place, ...places])].map(p => [p, p] as const)} />
+        </label>
+        <label className="hm-by-day">
+          <span className="label">move in by</span>
+          <DateInput
+            className={cx("hm-choice", s.moveIn !== usual.moveIn && "on")}
+            key={s.moveIn}
+            defaultValue={s.moveIn ?? ""}
+            onBlur={e => e.target.value !== (s.moveIn ?? "") && onPick({ moveIn: e.target.value || null })}
+            onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()}
+          />
+        </label>
+      </div>
+    </>
   );
 }
 
