@@ -13,9 +13,11 @@ import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SO
 import { api } from "@/lib/api";
 import { PHONE, usePopover } from "@/lib/hooks";
 import { flip } from "@/lib/lists";
+import { toContact } from "@/features/homes/lib/contact";
 import { cx, plural } from "@/lib/text";
 import { store, stored } from "@/lib/storage";
 import type { HomesState, HomeView } from "@/features/homes/server/homes";
+import { ContactDrop } from "./contact";
 import { Facts, Icon, MoveIn, RentGap } from "./facts";
 import { FilterSheet } from "./filter-sheet";
 import { HomeDetail } from "./home-detail";
@@ -159,7 +161,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const ranks = new Map(view.tab === "best" ? homesIn(homes, { ...view, sort: SORTS[0] }, now).map((h, i) => [h.id, i + 1]) : []);
   const at = open ? shown.findIndex(h => h.id === open.id) : -1;
   const card = (h: HomeView) => (
-    <Card key={h.id} home={h} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} has={view.has} onHas={flipHas} />
+    <Card key={h.id} home={h} today={today} moveIn={s.moveIn} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} has={view.has} onHas={flipHas} />
   );
 
   const status = (
@@ -339,6 +341,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
         <HomeDetail
           home={open}
           place={s.place}
+          moveIn={s.moveIn}
           today={today}
           spot={at < 0 ? null : `${at + 1} of ${shown.length}`}
           onStep={at < 0 ? null : by => shown[at + by] && go({ home: shown[at + by].id })}
@@ -420,6 +423,7 @@ function Word({
 function Card({
   home: h,
   today,
+  moveIn,
   rank,
   lit,
   onOpen,
@@ -431,6 +435,7 @@ function Card({
 }: {
   home: HomeView;
   today: string;
+  moveIn: string | null;
   rank: number | null; // among the best
   lit: boolean;
   onOpen: () => void;
@@ -472,6 +477,7 @@ function Card({
         <Marks home={h} owner={owner} onMark={onMark} />
       </div>
       <MoveIn home={h} today={today} />
+      {toContact(h.sheet) && <ContactDrop home={h} moveIn={moveIn} today={today} />}
     </li>
   );
 }

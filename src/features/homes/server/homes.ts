@@ -143,6 +143,7 @@ export type HomeView = Compared & {
   gone: boolean; // no longer listed (only saved ones and ones we've been to stay on the page)
   links: { name: string; url: string; price: number | null }[];
   sheet: SheetNotes | null; // its row in the rental sheet
+  called: string | null; // what the sheet calls it
   passed: boolean; // crossed off there
 };
 
@@ -231,6 +232,7 @@ export function homesState(search: Search): HomesState {
         .filter(g => g.url && (g.source !== "sheet" || !posts.some(p => p.url === g.url)))
         .map(g => ({ name: g.source === "sheet" ? new URL(g.url).hostname.replace(/^www\./, "") : g.source, url: g.url, price: g.price })),
       sheet: row?.sheet ?? null,
+      called: row?.title ?? null,
       passed: passedOn(row?.sheet ?? null),
     };
   });

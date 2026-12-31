@@ -547,6 +547,24 @@
   .hm-posting-title { color: var(--strong); font-weight: 500; }
   .hm-about { margin-top: var(--space-2); white-space: pre-line; overflow-wrap: anywhere; }
 
+  /* who to ask, under a home that's still to contact */
+  .hm-contact {
+    position: relative;  /* over the card's own link */
+    grid-column: 1 / -1;
+    width: fit-content;
+    max-width: 100%;
+    color: var(--accent);
+    summary { width: fit-content; padding-block: 8px; cursor: pointer; }
+    .hint { margin-top: var(--space-1); }
+  }
+  .hm-ways {
+    color: var(--fg);
+    font-size: var(--text-sm);
+    p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
+    span { overflow-wrap: anywhere; }
+    .textlink { padding-block: 10px; color: var(--accent); }
+  }
+
   /* a row of the sheet: what it is, then what it says */
   .hm-notes {
     display: grid;

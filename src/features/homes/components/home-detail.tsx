@@ -4,6 +4,7 @@ import { Out } from "@/components/out";
 import { FEATURE_NAMES } from "@/features/homes/lib/types";
 import type { HomeView } from "@/features/homes/server/homes";
 import { Marks, type Change } from "./homes";
+import { ContactWays } from "./contact";
 import { Facts, MoveIn, RentGap } from "./facts";
 import { NOTES, type SheetNotes } from "@/features/homes/lib/sheet";
 import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
@@ -14,6 +15,7 @@ import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
 export function HomeDetail({
   home: h,
   place,
+  moveIn,
   today,
   spot,
   hasPrev,
@@ -28,6 +30,7 @@ export function HomeDetail({
 }: {
   home: HomeView;
   place: string;
+  moveIn: string | null;
   today: string;
   spot: string | null; // "3 of 10"
   hasPrev: boolean;
@@ -149,13 +152,21 @@ export function HomeDetail({
               </button>
             </div>
 
+            {h.sheet && !h.passed && (
+              <section>
+                <h2 className="shead">get in touch</h2>
+                <ContactWays home={h} moveIn={moveIn} today={today} />
+              </section>
+            )}
+
             {h.sheet && (
               <section>
                 <h2 className="shead">from the sheet</h2>
                 <dl className="hm-notes">
                   {(Object.keys(NOTES) as (keyof SheetNotes)[]).map(
                     k =>
-                      h.sheet![k] && (
+                      h.sheet![k] &&
+                      (h.passed || !["contact", "phone", "email"].includes(k)) && (
                         <div key={k}>
                           <dt>{NOTES[k]}</dt>
                           <dd>{h.sheet![k]}</dd>
