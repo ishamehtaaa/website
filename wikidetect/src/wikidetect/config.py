@@ -22,8 +22,8 @@ MANIFESTS = ROOT / "manifests"           # committed: corpus manifests + blockli
 # The rewriter (its prompts, evals and stance vocabulary) is the rest of the
 # website, around this folder.
 WEBSITE = ROOT.parent
-EXEMPLARS = WEBSITE / "src" / "wiki" / "exemplars.json"
-STANCE = WEBSITE / "src" / "wiki" / "stance.json"
+EXEMPLARS = WEBSITE / "src" / "features" / "wiki" / "lib" / "rewrite" / "exemplars.json"
+STANCE = WEBSITE / "src" / "features" / "wiki" / "lib" / "rewrite" / "stance.json"
 
 # --- date cutoffs (the two distinct concepts, one definition each) ----------
 # An article CREATED on/after this date whose whole body is tagged

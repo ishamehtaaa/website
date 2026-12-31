@@ -8,7 +8,7 @@ corpus, and a LoRA training pipeline to eventually beat the frozen baseline.
 It lives inside the website because the rewriter it serves is the rest of
 the website (`/wiki` on ishamehta.ca, behind its login): the prompts, the
 two-pass pipeline, the evals and the stance vocabulary are all in
-`../src/wiki/`. In production this folder builds the `detector` service
+`../src/features/wiki/lib/rewrite/`. In production this folder builds the `detector` service
 (`Dockerfile`, build context `wikidetect/`), which the website calls on the
 private network at `WIKIDETECT_URL`. The website's own image ignores this
 folder.
@@ -20,12 +20,12 @@ and writes in the website around it:
 wikidetect sweep ──► wikidetect/artifacts/sweeps/*.jsonl  (ranked findings: full text + revid)
                 │  npm run wiki:promote  (in the website; human triage)
                 ▼
-        src/wiki/evals/cases/*.json ──► failing case? fix rules.ts BY PRINCIPLE
+        src/features/wiki/lib/rewrite/evals/cases/*.json ──► failing case? fix rules.ts BY PRINCIPLE
                 │                         (or grow stance.json — that tightens
                 ▼                          assertions, never the prompt)
         npm run wiki:evals  ── assertions + critic + detector p(AI) gate
                 ▲
-wikidetect exemplars ──► src/wiki/exemplars.json (register calibration in the prompt;
+wikidetect exemplars ──► src/features/wiki/lib/rewrite/exemplars.json (register calibration in the prompt;
                  every regeneration is a prompt change — evals gate it)
 ```
 
@@ -48,7 +48,7 @@ Or run it in Docker: `docker compose -f docker-compose.dev.yml up --build`.
 ### Register exemplars
 
 Known-good human prose is embedded in the rewriter's prompt as register
-calibration (the website's `src/wiki/exemplars.json`). Regenerate with:
+calibration (the website's `src/features/wiki/lib/rewrite/exemplars.json`). Regenerate with:
 
 ```bash
 cd wikidetect

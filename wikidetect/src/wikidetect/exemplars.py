@@ -1,6 +1,6 @@
 """Harvest known-good, HUMAN-written Wikipedia prose into
-the website's src/wiki/exemplars.json, which the rewriter prompt
-(src/wiki/rules.ts) embeds as register calibration. Like every prompt change,
+the website's src/features/wiki/lib/rewrite/exemplars.json, which the rewriter prompt
+(src/features/wiki/lib/rewrite/rules.ts) embeds as register calibration. Like every prompt change,
 a regenerated exemplars.json must be validated with `npm run wiki:evals`
 (in the website) before committing.
 

@@ -1,5 +1,5 @@
-"""Python view of the website's src/wiki/stance.json — the same vocabulary
-its eval harness compiles (src/wiki/stance.ts). Data is shared; the ~15 lines of
+"""Python view of the website's src/features/wiki/lib/rewrite/stance.json — the same vocabulary
+its eval harness compiles (src/features/wiki/lib/rewrite/stance.ts). Data is shared; the ~15 lines of
 compile logic are duplicated per language by design (no cross-language
 imports)."""
 
