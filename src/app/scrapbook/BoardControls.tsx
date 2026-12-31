@@ -71,6 +71,14 @@ export function BoardControls({
       window.location.reload();
     });
 
+  async function makeMain() {
+    if (!(await confirm(`show “${board.title}” at /scrapbook? the previous board stays public at its own link.`, "make main"))) return;
+    await attempt("couldn't change the main board", async () => {
+      await api(`/api/boards/${board.slug}`, { method: "PATCH", body: { isDefault: true } });
+      window.location.href = "/scrapbook";
+    });
+  }
+
   async function deleteBoard() {
     if (!(await confirm(`delete "${board.title}" and everything on it?`, "delete"))) return;
     await attempt("couldn't delete that board", async () => {
@@ -126,6 +134,9 @@ export function BoardControls({
         </button>
         {!board.isDefault && (
           <>
+            {board.visibility === "public" && (
+              <button type="button" onClick={pick(makeMain)}>make main</button>
+            )}
             {VISIBILITIES.filter(v => v !== board.visibility).map(v => (
               <button key={v} type="button" onClick={pick(() => setVisibility(v))}>
                 {MAKE[v]}

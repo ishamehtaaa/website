@@ -1,15 +1,18 @@
 import type { Board } from "@/db/schema";
 import { isVisibility } from "@/lib/types";
-import { ownedBoard, summary, updateBoard } from "@/server/boards";
-import { HttpError, readJson, requiredText, route } from "@/server/http";
+import { ownerRoute } from "@/server/auth";
+import { findBoard, makeMain, ownedBoard, summary, updateBoard } from "@/server/boards";
+import { HttpError, notFound, readJson, requiredText, route } from "@/server/http";
 import { deleteBoardAndItems } from "@/server/scrapbook";
 
 type Params = { slug: string };
 
-// Rename or change visibility: PATCH { title?, visibility? }.
-export const PATCH = route<Params>(async (req, { slug }) => {
-  const board = await ownedBoard(slug);
+// Switching the main board is separate from publishing one.
+export const PATCH = ownerRoute<Params>(async (req, { slug }) => {
   const body = await readJson(req, 10_000);
+  const board = findBoard(slug);
+  if (!board) throw notFound();
+  if (body.isDefault === true) return Response.json(summary(makeMain(board.id)));
   const changes: Partial<Pick<Board, "title" | "visibility">> = {};
   if (body.title != null) changes.title = requiredText(body.title, 60, "a name");
   if (isVisibility(body.visibility)) {

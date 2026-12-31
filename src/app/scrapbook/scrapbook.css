@@ -164,7 +164,7 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
   }
 
   /* × remove */
-  .item .del {
+  .item :is(.del, .turn) {
     position: absolute;
     top: -11px;
     left: -11px;
@@ -183,6 +183,14 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.12s;
+  }
+  .item .turn {
+    top: auto;
+    bottom: -12px;
+    touch-action: none;
+    cursor: grab;
+    font-size: 18px;
+    &:active { cursor: grabbing; }
   }
   /* edit, mine only: the other top corner */
   .item .edit {
@@ -205,11 +213,11 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
   }
   /* on touch, both get a ~44px hit area */
   @media (hover: none) {
-    .item :is(.del, .edit)::before { content: ""; position: absolute; inset: -10px; }
+    .item :is(.del, .edit, .turn)::before { content: ""; position: absolute; inset: -10px; }
   }
-  .item:is(.selected, :focus-visible) :is(.del, .edit) { opacity: 1; pointer-events: auto; }
+  .item:is(.selected, :focus-within) :is(.del, .edit, .turn) { opacity: 1; pointer-events: auto; }
   @media (hover: hover) {
-    .item:hover :is(.del, .edit) { opacity: 1; pointer-events: auto; }
+    .item:hover :is(.del, .edit, .turn) { opacity: 1; pointer-events: auto; }
     .item .del:hover { color: var(--danger); border-color: var(--danger); }
   }
 
@@ -355,4 +363,59 @@ body:has(.scrapbook-page) { overflow: auto; overscroll-behavior: none; }
 @keyframes photo-peek {
   0%, 18%, 100% { clip-path: inset(100% 0 0); }
   3%, 15% { clip-path: inset(0); }
+}
+
+.scrapbook-page {
+  .caption-preview, .photo-preview canvas {
+    display: block;
+    max-width: 100%;
+    max-height: min(36dvh, 320px);
+    margin-inline: auto;
+  }
+  .caption-preview { margin-bottom: var(--space-3); }
+  .photo-preview {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin: auto;
+    overflow: hidden;
+    .crop-box {
+      position: absolute;
+      box-shadow: 0 0 0 500px rgb(0 0 0 / 65%);
+      &:has(button) { outline: 1px solid white; outline-offset: -1px; }
+      button {
+        position: absolute;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        touch-action: none;
+        cursor: nwse-resize;
+        &::before {
+          content: "";
+          position: absolute;
+          inset: 3px;
+          border: solid white;
+          border-width: 4px 0 0 4px;
+          filter: drop-shadow(0 1px 2px #222);
+        }
+        &.top { top: 0; }
+        &.bottom { bottom: 0; }
+        &.left { left: 0; }
+        &.right { right: 0; }
+        &.top.right { rotate: 90deg; cursor: nesw-resize; }
+        &.bottom.left { rotate: -90deg; cursor: nesw-resize; }
+        &.bottom.right { rotate: 180deg; }
+        &:focus-visible { outline-offset: -4px; }
+      }
+    }
+  }
+  .photo-tools {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    margin: var(--space-3) 0;
+  }
 }

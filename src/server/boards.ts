@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import type { Board } from "@/db/schema";
 import type { Access, BoardSummary, Visibility } from "@/lib/types";
@@ -31,9 +31,19 @@ export function findBoard(slug: string): Board | undefined {
   return getDb().select().from(t.boards).where(eq(t.boards.slug, slug)).get();
 }
 
-// the original scrapbook, at /scrapbook
+// The public board at /scrapbook. Each board also keeps its slug URL.
 export function mainBoard(): Board | undefined {
   return getDb().select().from(t.boards).where(eq(t.boards.isDefault, true)).get();
+}
+
+export function makeMain(id: number): Board {
+  return getDb().transaction(tx => {
+    const board = tx.select().from(t.boards).where(eq(t.boards.id, id)).get();
+    if (!board) throw notFound();
+    if (board.visibility !== "public") throw new HttpError(400, "only a public board can be main");
+    tx.update(t.boards).set({ isDefault: false }).where(eq(t.boards.isDefault, true)).run();
+    return tx.update(t.boards).set({ isDefault: true }).where(eq(t.boards.id, id)).returning().get()!;
+  });
 }
 
 export function boardById(id: number | null): Board | undefined {
@@ -62,7 +72,7 @@ export async function ownedBoard(slug: string): Promise<Board> {
 // Boards the switcher lists: all of them for the owner, public and friends
 // boards for a friend, public ones otherwise.
 export async function listBoards(): Promise<Board[]> {
-  const query = getDb().select().from(t.boards).orderBy(asc(t.boards.id));
+  const query = getDb().select().from(t.boards).orderBy(desc(t.boards.isDefault), asc(t.boards.id));
   const who = await viewer();
   if (who === "owner") return query.all();
   const shown: Visibility[] = who === "friend" ? ["public", "friends"] : ["public"];

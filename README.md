@@ -59,9 +59,14 @@ The main board (`/scrapbook`) is public: anyone can add, move and remove things 
 
 Friends and private boards both have **share link**, which makes a view-only link (`/share/…`) to that one board. **new link** turns the old link off, and **stop sharing** turns sharing off entirely.
 
+To switch the board at `/scrapbook`, open another public board and choose **board ⋯ → make main**. The old board stays public at its own address. The original board's address is `/scrapbook/main`.
+
+Pick, paste or drop photos to preview them one at a time. Choose **crop** and drag a corner or use its arrow keys. **rotate** turns the photo a quarter turn. Only the finished picture is uploaded.
+
 Moving things:
 - **mouse**: drag to move, drag the corner dot to resize.
-- **phone**: hold, then drag. Pinch or drag the corner dot to resize.
+- **phone**: hold, then drag. Pinch or drag the corner dot to resize. Twist with two fingers to turn it.
+- **rotation**: drag ↻ to tilt an item or press it to straighten. With the button focused, use the left and right arrows for one-degree changes.
 - **removing**: hover (or tap) for the ×. **undo** shows for a few seconds. After that it's in the trash.
 - **editing** (only me): hover or tap for **edit**, or double-click. It changes a note's words, a link or a caption.
 - **keyboard**: tab to something, then arrows move it, `Enter` edits and `Delete` removes.

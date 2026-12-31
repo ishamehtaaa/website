@@ -6,9 +6,11 @@ import { cx } from "@/lib/text";
 import { MAX_SCALE, MIN_SCALE, type Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 
-export type Pos = { x: number; y: number; scale: number };
+export type Pos = { x: number; y: number; scale: number; rotation: number };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+const tilt = (degrees: number) => Math.abs(degrees) < 2 ? 0 : clamp(Math.round(degrees * 10) / 10, -45, 45);
 
 // One thing on the board. While it's being moved or resized its position lives
 // here, so only this item re-renders on each frame; the board hears about it
@@ -67,6 +69,7 @@ export function ItemView({
       x: Math.max(0, d.x0 + d.dx + window.scrollX - d.sx0),
       y: Math.max(0, d.y0 + d.dy + window.scrollY - d.sy0),
       scale: shown.scale,
+      rotation: shown.rotation,
     };
   };
 
@@ -90,9 +93,10 @@ export function ItemView({
   const bind = useGesture(
     {
       onDrag: ({ first, last, pinching, movement: [dx, dy], xy: [px, py], event, cancel }) => {
+        if (pinching) return;
         if (first) {
           // the grip and the buttons have their own jobs
-          if (pinching || (event.target as Element).closest(".handle, button")) return cancel();
+          if ((event.target as Element).closest(".handle, button")) return cancel();
           drag.current = { x0: shown.x, y0: shown.y, sx0: window.scrollX, sy0: window.scrollY, dx: 0, dy: 0, vx: 0, vy: 0, raf: 0 };
           setDragging(true);
           navigator.vibrate?.(10); // a pickup tick, on Android
@@ -125,9 +129,16 @@ export function ItemView({
           setLive(dragPos());
         }
       },
-      onPinch: ({ first, last, offset: [scale] }) => {
-        if (first) onLift(item.id);
-        const next = { x: shown.x, y: shown.y, scale };
+      onPinch: ({ first, last, offset: [scale, angle] }) => {
+        if (first) {
+          if (drag.current) cancelAnimationFrame(drag.current.raf);
+          drag.current = null;
+          moved.current = true;
+          onLift(item.id);
+          onSelect(item.id);
+          setDragging(false);
+        }
+        const next = { ...shown, scale, rotation: tilt(angle) };
         if (last) finish(next);
         else setLive(next);
       },
@@ -142,7 +153,7 @@ export function ItemView({
       },
       pinch: {
         scaleBounds: { min: MIN_SCALE, max: MAX_SCALE },
-        from: () => [shown.scale, 0],
+        from: () => [shown.scale, shown.rotation],
       },
     },
   );
@@ -162,12 +173,34 @@ export function ItemView({
         onSelect(item.id);
       }
       const scale = clamp((g.s0 * Math.hypot(px - g.cx, py - g.cy)) / g.d0, MIN_SCALE, MAX_SCALE);
-      const next = { x: shown.x, y: shown.y, scale };
+      const next = { ...shown, scale };
       if (last) finish(next);
       else setLive(next);
     },
     { enabled: editable },
   );
+
+  // Rotate about the centre. The shortest angular delta stays continuous
+  // when the pointer crosses the left side of the item.
+  const turn = useRef({ x: 0, y: 0, start: 0, initial: 0 });
+  const bindTurn = useDrag(({ first, last, xy: [x, y], initial: [startX, startY] }) => {
+    const t = turn.current;
+    if (first) {
+      const rect = el.current!.getBoundingClientRect();
+      t.x = rect.left + rect.width / 2;
+      t.y = rect.top + rect.height / 2;
+      t.start = Math.atan2(startY - t.y, startX - t.x);
+      t.initial = shown.rotation;
+      moved.current = true;
+      onLift(item.id);
+      onSelect(item.id);
+    }
+    const delta = Math.atan2(y - t.y, x - t.x) - t.start;
+    const angle = Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI;
+    const next = { ...shown, rotation: tilt(t.initial + angle) };
+    if (last) finish(next);
+    else setLive(next);
+  }, { enabled: editable, threshold: 3, pointer: { keys: false } });
 
   const className = cx("item", item.type, selected && "selected", dragging && "dragging");
 
@@ -200,8 +233,8 @@ export function ItemView({
         left: shown.x,
         top: shown.y,
         zIndex: item.z,
-        // the trailing scale(var(--lift)) lets CSS "pick up" a dragging item
-        transform: `rotate(${item.rotation}deg) scale(${shown.scale}) scale(var(--lift, 1))`,
+        // Scale from the saved corner, then rotate and lift around the centre.
+        transform: `scale(${shown.scale}) translate(50%, 50%) rotate(${shown.rotation}deg) scale(var(--lift, 1)) translate(-50%, -50%)`,
       }}
       onClick={e => {
         if (!editable || (e.target as Element).closest("a, .handle, button")) return;
@@ -215,6 +248,22 @@ export function ItemView({
       {editable && (
         <>
           <div {...bindHandle()} className="handle" aria-hidden="true" />
+          <button
+            {...bindTurn()}
+            type="button"
+            className="turn"
+            aria-label={`rotate, ${shown.rotation} degrees. drag or use left and right arrows. press to straighten`}
+            title="drag to rotate · click to straighten"
+            onKeyDown={e => {
+              e.stopPropagation();
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              finish({ ...shown, rotation: clamp(shown.rotation + (e.key === "ArrowLeft" ? -1 : 1), -45, 45) });
+            }}
+            onClick={() => finish({ ...shown, rotation: 0 })}
+          >
+            ↻
+          </button>
           <button type="button" className="del" aria-label="remove from board" onClick={() => onDelete(item.id)}>
             ×
           </button>

@@ -10,7 +10,7 @@ import type { Access, BoardSummary, Item } from "@/lib/types";
 import { isHttpUrl } from "@/lib/url";
 import { BoardControls } from "./BoardControls";
 import { ItemView, type Pos } from "./ItemView";
-import { downscale } from "@/lib/photos";
+import { PhotoEditor } from "./PhotoEditor";
 
 type Point = { x: number; y: number };
 
@@ -77,9 +77,10 @@ export function Scrapbook({
   }, [phone, items, imagesLoaded]);
 
   const posOf = (it: Item): Pos => {
-    if (!phone) return { x: it.x, y: it.y, scale: it.scale };
-    if (it.mx != null && it.my != null) return { x: it.mx, y: it.my, scale: it.mscale ?? 1 };
-    return { ...(flow[it.id] ?? { x: it.x, y: it.y }), scale: it.scale };
+    const rotation = it.rotation;
+    if (!phone) return { x: it.x, y: it.y, scale: it.scale, rotation };
+    if (it.mx != null && it.my != null) return { x: it.mx, y: it.my, scale: it.mscale ?? 1, rotation };
+    return { ...(flow[it.id] ?? { x: it.x, y: it.y }), scale: it.scale, rotation };
   };
 
   // The board is at least the screen, and grows to take in every item so
@@ -132,12 +133,14 @@ export function Scrapbook({
 
   // Phones save to the phone layout only; rotation and stacking are shared.
   function place(id: number, pos: Pos) {
-    const coords = phone
+    const layout = phone
       ? { mx: Math.round(pos.x), my: Math.round(pos.y), mscale: pos.scale }
       : { x: Math.round(pos.x), y: Math.round(pos.y), scale: pos.scale };
+    const coords = { ...layout, rotation: pos.rotation };
     setItems(list => list.map(it => (it.id === id ? { ...it, ...coords } : it)));
-    const z = items.find(it => it.id === id)?.z;
-    api(`/api/items/${id}`, { method: "PATCH", body: { ...coords, z } }).catch(err => flash(errorMessage(err, "couldn't save that move")));
+    const previous = items.find(it => it.id === id);
+    const rotation = pos.rotation === previous?.rotation ? undefined : pos.rotation;
+    api(`/api/items/${id}`, { method: "PATCH", body: { ...layout, rotation, z: previous?.z } }).catch(err => flash(errorMessage(err, "couldn't save that move")));
   }
 
   // Gone from the board at once, but only deleted when its undo runs out (or I
@@ -203,6 +206,7 @@ export function Scrapbook({
           done({ content: item.type === "link" && content ? withScheme(content) : content, caption: text("caption") });
         }}
       >
+        {item.type === "image" && <img className="caption-preview" src={item.content} alt={item.caption || "photo preview"} />}
         {item.type === "note" && (
           <Field label="note">
             <textarea name="content" defaultValue={item.content} maxLength={2000} required />
@@ -245,11 +249,12 @@ export function Scrapbook({
     return phone ? { x, y, rotation, mx: x, my: y } : { x, y, rotation };
   }
 
-  const addItem = (body: Record<string, unknown>) =>
-    attempt("couldn't add that", async () => {
-      const item = await api<Item>(`/api/boards/${board.slug}/items`, { body });
-      setItems(list => [...list, item]);
-    });
+  async function postItem(body: Record<string, unknown>) {
+    const item = await api<Item>(`/api/boards/${board.slug}/items`, { body });
+    setItems(list => [...list, item]);
+  }
+
+  const addItem = (body: Record<string, unknown>) => attempt("couldn't add that", () => postItem(body));
 
   // a lone URL becomes a link card; anything else is a note
   function addText(raw: string, at?: Point) {
@@ -288,32 +293,17 @@ export function Scrapbook({
     addItem({ type: "link", content: withScheme(link.url), caption: link.caption, ...freshPlacement() });
   }
 
-  // One photo from the button asks for a caption; several at once, or a paste
-  // or drop, go straight on the board, fanned out from the drop point.
-  async function addPhotos(files: FileList | File[], at?: Point, quiet = false) {
+  // Picker, paste and drop all go through the same preview before upload.
+  async function addPhotos(files: FileList | File[], at?: Point) {
     const images = [...files].filter(f => f.type.startsWith("image/"));
-    if (!images.length) return;
-    let caption = "";
-    if (images.length === 1 && !quiet) {
-      const answer = await ask<string>(done => (
-        <Modal title="new photo" onCancel={() => done(null)} onSubmit={f => done(String(f.get("caption") ?? ""))}>
-          <Field label="caption (optional)">
-            <input name="caption" placeholder="say something…" maxLength={200} />
-          </Field>
-        </Modal>
-      ));
-      if (answer === null) return;
-      caption = answer;
-    }
-    if (images.length > 1) flash(`adding ${images.length} photos…`);
     for (const [i, file] of images.entries()) {
-      const content = await downscale(file);
-      if (!content) {
-        flash(`couldn't read ${file.name || "that photo"}`);
-        continue;
-      }
+      const title = images.length === 1 ? "new photo" : `photo ${i + 1} of ${images.length}`;
       const point = at && { x: at.x + i * 30, y: at.y + i * 30 };
-      await addItem({ type: "image", content, caption, ...freshPlacement(point) });
+      const added = await ask<true>(done => (
+        <PhotoEditor key={i} file={file} title={title} done={done}
+          upload={photo => postItem({ type: "image", ...photo, ...freshPlacement(point) })} />
+      ));
+      if (!added) break;
     }
   }
 
@@ -328,6 +318,7 @@ export function Scrapbook({
   const handlers = useLatest({ addNote, addLink, choosePhotos, addText, addPhotos });
 
   useEffect(() => {
+    if (dialog) return;
     if (!access.edit) {
       const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
       document.addEventListener("keydown", onKey);
@@ -352,7 +343,7 @@ export function Scrapbook({
       if (!data || typingIn(e)) return;
       if ([...data.files].some(f => f.type.startsWith("image/"))) {
         e.preventDefault();
-        handlers.current.addPhotos(data.files, undefined, true);
+        handlers.current.addPhotos(data.files);
       } else if (data.getData("text/plain").trim()) {
         e.preventDefault();
         handlers.current.addText(data.getData("text/plain"));
@@ -385,7 +376,7 @@ export function Scrapbook({
       e.preventDefault();
       const at = { x: e.clientX, y: e.clientY };
       const dt = e.dataTransfer;
-      if (dt.files.length) return void handlers.current.addPhotos(dt.files, at, true);
+      if (dt.files.length) return void handlers.current.addPhotos(dt.files, at);
       // uri-list can hold several lines and # comments; take the first URL
       const uri = dt.getData("text/uri-list").split(/\r?\n/).find(l => l && !l.startsWith("#"));
       handlers.current.addText(uri || dt.getData("text/plain"), at);
@@ -405,7 +396,7 @@ export function Scrapbook({
     return () => {
       for (const [target, type, fn] of listeners) target.removeEventListener(type, fn);
     };
-  }, [access.edit, handlers]);
+  }, [access.edit, handlers, dialog]);
 
   // the first time there's something to move here on a touchscreen, say how
   const some = items.length > 0;
@@ -418,7 +409,7 @@ export function Scrapbook({
       } catch {
         return;
       }
-      flash("hold something to move it, tap it to remove or resize", { ms: 7000 });
+      flash("hold something to move it, tap it to turn, resize or remove", { ms: 7000 });
     }, 600);
     return () => clearTimeout(timer);
   }, [access.edit, some]);
@@ -447,7 +438,7 @@ export function Scrapbook({
           <nav className="boards tabs" aria-label="boards">
             {boards.map(b => (
               <a key={b.slug} href={boardHref(b)} className="tab" aria-current={b.slug === board.slug ? "page" : undefined}>
-                {b.isDefault ? "main" : b.title}
+                {b.title}{b.isDefault && " · main"}
                 {b.visibility === "private" && " 🔒"}
                 {b.visibility === "friends" && " 👥"}
               </a>
