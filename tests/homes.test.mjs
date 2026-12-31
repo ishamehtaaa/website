@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { covers, withSearch } from "../src/homes/search.ts";
 import { freeFrom, shortTerm } from "../src/homes/words.ts";
-import { fits, groupSame, rate } from "../src/homes/match.ts";
+import { comparer, fits, groupSame } from "../src/homes/match.ts";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "../src/homes/places.ts";
 import { craigslistSearch, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "../src/homes/read.ts";
 import { DEFAULTS } from "../src/homes/types.ts";
@@ -75,27 +75,28 @@ describe("what the words say", () => {
 });
 
 describe("best picks", () => {
-  const good = { price: 3000, km: 1, sqft: 2000, features: ["laundry", "parking"] };
-  const poor = { price: 5900, km: 4.8, sqft: null, features: [] };
-  test("a cheaper, closer, bigger home with more in it comes first, and shows where from", () => {
-    assert.ok(rate(good, DEFAULTS).score > rate(poor, DEFAULTS).score);
-    const { score, on } = rate(good, DEFAULTS);
-    assert.deepEqual(Object.keys(on), ["rent", "close", "space", "extras"]);
-    assert.ok(Math.abs(on.close - 0.8) < 1e-9 && Math.abs(on.extras - 2 / 3) < 1e-9);
-    assert.ok(Math.abs(score - (on.rent + on.close + on.space + on.extras) / 4) < 1e-9);
-    assert.equal(rate(poor, DEFAULTS).on.space, 0.4); // doesn't say
+  const h = (price, km, sqft, features = [], beds = 3) => ({ price, km, sqft, features, beds });
+  const others = [h(3000, 1, 2400, ["laundry", "parking"]), h(4800, 2, 1500), h(5000, 3, null, ["laundry"]), h(5000, 4, 1200), h(5200, 4.5, 1000), h(5900, 4.8, 1100), h(5500, 2.5, null, [], 7)];
+  const all = ["rent", "close", "space", "extras"];
+  test("a tick for each thing it does better on than most", () => {
+    const compare = comparer(others, all);
+    assert.deepEqual(compare(others[0]), { usual: 5000, ticks: all });
+    assert.deepEqual(compare(others[1]).ticks, ["close"]); // rent is about the usual
+    assert.deepEqual(compare(others[2]).ticks, []); // one extra, and no size given
   });
-  test("only what I said matters counts", () => {
-    const cheapFar = { ...poor, price: 2000 };
-    const dearNear = { ...poor, km: 0.5 };
-    assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["rent"] }).score > rate(dearNear, { ...DEFAULTS, bestBy: ["rent"] }).score);
-    assert.ok(rate(cheapFar, { ...DEFAULTS, bestBy: ["close"] }).score < rate(dearNear, { ...DEFAULTS, bestBy: ["close"] }).score);
+  test("a size there are few of has no usual rent", () => {
+    assert.deepEqual(comparer(others, all)(others[6]), { usual: null, ticks: [] });
+  });
+  test("only what I said matters gets a tick, and one home alone has nothing to beat", () => {
+    assert.deepEqual(comparer(others, ["close"])(others[0]).ticks, ["close"]);
+    assert.deepEqual(comparer([others[3]], all)(others[3]).ticks, []);
+    assert.deepEqual(comparer([], all)(others[3]).ticks, []);
   });
 });
 
 describe("what the page shows", () => {
-  const h = (id, part) => ({ id, price: 5000, beds: 3, km: 2, sqft: null, score: 0.5, hood: "Kitsilano", firstSeen: "2027-01-01", isNew: false, gone: false, availableOn: null, features: [], mark: null, ...part });
-  const homes = [h(1, { score: 0.9, availableOn: "2026-12-01" }), h(2, { availableOn: "2027-01-15", features: ["parking"], price: 3500, beds: 4, sqft: 1500 }), h(3, { hood: "Fairview", isNew: true, mark: "saved" }), h(4, { mark: "hidden" })];
+  const h = (id, part) => ({ id, price: 5000, beds: 3, km: 2, sqft: null, ticks: [], hood: "Kitsilano", firstSeen: "2027-01-01", isNew: false, gone: false, availableOn: null, features: [], mark: null, ...part });
+  const homes = [h(1, { ticks: ["rent"], availableOn: "2026-12-01" }), h(2, { availableOn: "2027-01-15", features: ["parking"], price: 3500, beds: 4, sqft: 1500 }), h(3, { hood: "Fairview", isNew: true, mark: "saved" }), h(4, { mark: "hidden" })];
   const ids = query => homesIn(homes, readView(new URLSearchParams(query)), { today: "2026-12-30", picks: 1 }).map(x => x.id);
   test("tabs, filters and sorts", () => {
     assert.deepEqual(ids(""), [1]);

@@ -5,7 +5,7 @@ import { FEATURES, type Feature, type HomeSettings } from "./types.ts";
 
 export const TABS = ["best", "all", "saved", "hidden"] as const;
 export type Tab = (typeof TABS)[number];
-export const SORTS = ["top score", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
+export const SORTS = ["best first", "move-in", "newest", "cheapest", "closest", "biggest"] as const;
 export type Sort = (typeof SORTS)[number];
 
 // The parts of the search anyone can change for themselves. What's missing is
@@ -108,7 +108,7 @@ const IN_TAB: Record<Tab, (h: HomeView) => boolean> = {
   hidden: h => h.mark === "hidden",
 };
 const ORDER: Record<Sort, (a: HomeView, b: HomeView) => number> = {
-  "top score": (a, b) => b.score - a.score || a.id - b.id,
+  "best first": (a, b) => b.ticks.length - a.ticks.length || a.price - b.price || a.id - b.id,
   "move-in": (a, b) => (a.availableOn ?? "9999").localeCompare(b.availableOn ?? "9999"),
   newest: (a, b) => b.firstSeen.localeCompare(a.firstSeen),
   cheapest: (a, b) => a.price - b.price,
@@ -128,10 +128,10 @@ export function matching(homes: HomeView[], v: View, today: string, tab: Tab = v
     .filter(h => !v.fresh || h.isNew);
 }
 
-// What a tab lists. The best are the top scores of what's left after the
-// filters, so narrowing it down never empties the list of picks.
+// What a tab lists. The best have the most ticks, then the lowest rent,
+// of what's left after the filters, so narrowing it down never empties the list of picks.
 export function homesIn(homes: HomeView[], v: View, { today, picks }: Now, tab: Tab = v.tab): HomeView[] {
   const list = matching(homes, v, today, tab);
-  const kept = tab === "best" ? list.sort(ORDER["top score"]).slice(0, picks) : list;
+  const kept = tab === "best" ? list.sort(ORDER["best first"]).slice(0, picks) : list;
   return kept.sort(ORDER[v.sort]);
 }

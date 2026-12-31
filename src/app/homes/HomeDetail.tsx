@@ -4,7 +4,7 @@ import { Out } from "@/components/Out";
 import { FEATURE_NAMES } from "@/homes/types";
 import type { HomeView } from "@/server/homes";
 import { Marks } from "./Homes";
-import { Scores, ScoreHouse, type Counts } from "./Scores";
+import { Compare } from "./Compare";
 import { dollars, freeOn, googleMap, rooms } from "./say";
 
 // One home, over the list: every photo, everything the posting says, and
@@ -14,7 +14,6 @@ export function HomeDetail({
   home: h,
   place,
   today,
-  counts,
   spot,
   hasPrev,
   hasNext,
@@ -26,7 +25,6 @@ export function HomeDetail({
   home: HomeView;
   place: string;
   today: string;
-  counts: Counts;
   spot: string | null; // "3 of 10"
   hasPrev: boolean;
   hasNext: boolean;
@@ -158,11 +156,8 @@ export function HomeDetail({
             </section>
 
             <section>
-              <h2 className="shead">its score</h2>
-              <div className="hm-scored">
-                <ScoreHouse home={h} />
-                <Scores home={h} counts={counts} />
-              </div>
+              <h2 className="shead">next to the others</h2>
+              <Compare home={h} />
             </section>
 
             {h.features.length > 0 && (

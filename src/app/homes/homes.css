@@ -120,50 +120,44 @@
   .hm-rooms { color: var(--strong); font-weight: 500; }
   .hm-how { max-width: 60ch; }
 
-  /* ---- the score, and where it comes from ---- */
-  .hm-house {
-    flex: none;
-    align-self: center;
+  /* ---- how it compares: a tick where it beats most of the others ---- */
+  .hm-compare {
     display: grid;
-    place-items: end center;
-    width: 44px;
-    height: 42px;
-    margin-left: auto;
-    padding-bottom: 5px;
-    clip-path: polygon(50% 0, 100% 38%, 100% 100%, 0 100%, 0 38%);
-    background: linear-gradient(to top, color-mix(in srgb, var(--accent) 38%, var(--bg)) var(--n), var(--line) var(--n));
-    color: var(--strong);
-    font-size: var(--text-md, 16px);
-    font-weight: 600;
-    line-height: 1;
-  }
-  .hm-scores {
-    display: grid;
-    grid-template-columns: auto minmax(40px, 96px) minmax(0, 1fr);
-    gap: 3px var(--space-2);
+    gap: 2px;
     margin: var(--space-2) 0;
     padding: 0;
     list-style: none;
     color: var(--muted);
-    font-size: var(--text-sm);
-    li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+    li { position: relative; padding-left: 20px; }
     .good { color: var(--strong); }
+    .good::before {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 0.25em;
+      width: 5px;
+      height: 10px;
+      border: solid var(--accent);
+      border-width: 0 2.5px 2.5px 0;
+      rotate: 40deg;
+    }
   }
-  .hm-by { color: var(--muted); }
-  .hm-meter {
-    appearance: none;
-    width: 100%;
-    height: 6px;
-    border: none;
-    border-radius: 99px;
-    background: var(--line);
-    overflow: hidden;
-    &::-webkit-meter-inner-element { display: block; height: 100%; }
-    &::-webkit-meter-bar { height: 100%; border: none; border-radius: 99px; background: var(--line); }
-    &::-webkit-meter-optimum-value { border-radius: 99px; background: var(--accent); }
-    &::-moz-meter-bar { border-radius: 99px; background: var(--accent); }
+  /* a best pick's place, on a house number plate */
+  .hm-plate {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    min-width: 32px;
+    padding: 5px 7px;
+    border: 1.5px solid #fff;
+    border-radius: 5px;
+    outline: 2.5px solid #1f4f7a;
+    background: #1f4f7a;
+    color: #fff;
+    font-size: var(--text-xl);
+    line-height: 1;
+    text-align: center;
   }
-  .hm-scored { display: flex; align-items: center; gap: var(--space-4); .hm-house { margin: 0; } .hm-scores { flex: 1; } }
   .hm-marks { position: relative; display: flex; gap: 6px; width: fit-content; margin-top: auto; padding-top: var(--space-1); .chip { min-height: 36px; } }
 
   /* ---- the map ---- */

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb, t } from "@/db";
-import { fits, groupSame, hasMusts, rate } from "@/homes/match";
+import { fits, groupSame, hasMusts, comparer, type Compared } from "@/homes/match";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
 import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/homes/read";
 import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type BestBy, type Feature, type Found, type HomeSettings, type Source } from "@/homes/types";
@@ -111,7 +111,7 @@ function remember(search: Search): boolean {
 
 // ---- the page ----
 
-export type HomeView = {
+export type HomeView = Compared & {
   id: number;
   ids: number[]; // every posting of it
   title: string;
@@ -130,8 +130,6 @@ export type HomeView = {
   features: Feature[];
   photos: string[];
   about: string; // the posting's own words
-  score: number; // how good a pick, 0 to 1
-  on: Record<BestBy, number>; // the same for each thing that can count
   mark: "saved" | "hidden" | null;
   firstSeen: string;
   isNew: boolean; // first seen in the last day
@@ -178,7 +176,7 @@ export function homesState(search: Search): HomesState {
   all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
   // one posting saying it's short term is enough to drop the home
   const kept = groupSame(all).filter(g => g.some(l => l.mark === "saved") || !g.some(l => shortTerm(l.title, l.body, l.firstSeen.slice(0, 10))));
-  const homes = kept.map((group): HomeView => {
+  const found = kept.map((group): Omit<HomeView, keyof Compared> => {
     const [l] = group;
     // the postings fill in each other's blanks. The rent is the lowest one still up
     const up = group.some(listed) ? group.filter(listed) : group;
@@ -207,7 +205,6 @@ export function homesState(search: Search): HomesState {
       features,
       photos: l.photos,
       about: l.body,
-      ...rate({ price: Number.isFinite(price) ? price : s.maxRent, km, sqft, features }, s),
       mark: marks.includes("saved") ? "saved" : marks.includes("hidden") ? "hidden" : null,
       firstSeen: group.map(g => g.firstSeen).sort()[0],
       isNew: group.every(g => Date.now() - Date.parse(g.firstSeen) < DAY),
@@ -216,6 +213,8 @@ export function homesState(search: Search): HomesState {
       links: group.map(g => ({ source: g.source, url: g.url, price: g.price })),
     };
   });
+  const compare = comparer(found.filter(h => h.price > 0 && !h.gone && h.mark !== "hidden"), s.bestBy);
+  const homes = found.map(h => ({ ...h, ...compare(h) }));
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
     homes,

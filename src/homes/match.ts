@@ -1,5 +1,5 @@
 import { kmBetween } from "./places.ts";
-import { EXTRAS, type BestBy, type Feature, type Found, type HomeSettings } from "./types.ts";
+import { BEST_BY, EXTRAS, type BestBy, type Feature, type Found, type HomeSettings } from "./types.ts";
 
 // Is this listing what I asked for, going by what it says? Something it
 // doesn't say never counts against it, except a must-have.
@@ -47,20 +47,36 @@ export function groupSame<T extends Place>(list: T[]): T[][] {
   return groups;
 }
 
-const share = (n: number) => Math.min(1, Math.max(0, n));
+export type Compared = {
+  usual: number | null; // the middle rent of homes with as many bedrooms. null: too few to say
+  ticks: BestBy[]; // what it does better on than most
+};
+type Facts = { price: number; beds: number | null; km: number; sqft: number | null; features: Feature[] };
 
-// How good a home is on each thing that can make it a best pick, from 0 to 1,
-// and the average of the ones I said matter. A size the posting leaves out
-// counts a little under the middle.
-export function rate(
-  h: { price: number; km: number; sqft: number | null; features: Feature[] },
-  s: Pick<HomeSettings, "minRent" | "maxRent" | "radiusKm" | "bestBy">,
-): { score: number; on: Record<BestBy, number> } {
-  const on: Record<BestBy, number> = {
-    rent: share((s.maxRent - h.price) / Math.max(1, s.maxRent - s.minRent)),
-    close: share(1 - h.km / s.radiusKm),
-    space: h.sqft && h.sqft > 0 ? share((h.sqft - 800) / 1700) : 0.4,
-    extras: EXTRAS.filter(f => h.features.includes(f)).length / EXTRAS.length,
+const ENOUGH = 4; // homes of one size, to say what's usual for it
+const inOrder = (list: number[]) => list.sort((a, b) => a - b);
+const at = (sorted: number[], part: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * part))];
+function middle(list: number[]): number {
+  const s = inOrder(list);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+
+// What makes a home a best pick: a tick for each thing I said matters that it
+// does better on than most of the others. Rent is a tenth or more under the
+// usual for its bedrooms, distance and size are in the best third, and extras
+// means two or more.
+export function comparer(others: Facts[], bestBy: BestBy[]): (h: Facts) => Compared {
+  const near = at(inOrder(others.map(o => o.km)), 1 / 3) ?? -1;
+  const big = at(inOrder(others.flatMap(o => (o.sqft && o.sqft > 0 ? [o.sqft] : []))), 2 / 3) ?? Infinity;
+  return h => {
+    const sameSize = h.beds === null ? [] : others.filter(o => o.beds === h.beds);
+    const usual = sameSize.length >= ENOUGH ? Math.round(middle(sameSize.map(o => o.price))) : null;
+    const good: Record<BestBy, boolean> = {
+      rent: usual !== null && h.price <= usual * 0.9,
+      close: h.km < near,
+      space: (h.sqft ?? 0) > big,
+      extras: EXTRAS.filter(f => h.features.includes(f)).length >= 2,
+    };
+    return { usual, ticks: BEST_BY.filter(b => bestBy.includes(b) && good[b]) };
   };
-  return { score: s.bestBy.length ? s.bestBy.reduce((sum, b) => sum + on[b], 0) / s.bestBy.length : 0, on };
 }

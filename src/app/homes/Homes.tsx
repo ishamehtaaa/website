@@ -11,9 +11,9 @@ import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, SO
 import { api } from "@/lib/api";
 import { cx, plural } from "@/lib/text";
 import type { HomesState, HomeView } from "@/server/homes";
+import { Compare, TICK_FOR } from "./Compare";
 import { HomeDetail } from "./HomeDetail";
 import { HomesMap } from "./HomesMap";
-import { SCORE_NAMES, ScoreHouse, Scores, type Counts } from "./Scores";
 import { dollars, freeName, freeOn, rooms } from "./say";
 
 type Ask = Pick<HomeSettings, "bestBy" | "picks" | "place" | "minBeds" | "minBaths" | "minRent" | "maxRent" | "radiusKm" | "moveIn" | "paused" | "lat" | "lon">;
@@ -141,9 +141,11 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const flipFree = (f: string) => change({ free: view.free.includes(f) ? view.free.filter(x => x !== f) : [...view.free, f].sort(byFree) });
   const withPicked = <T,>(list: T[], v: T | null) => (v === null || list.includes(v) ? list : [...list, v]);
 
+  // a best pick keeps its number however the list is sorted
+  const ranks = new Map(view.tab === "best" ? homesIn(homes, { ...view, sort: SORTS[0] }, now).map((h, i) => [h.id, i + 1]) : []);
   const at = open ? shown.findIndex(h => h.id === open.id) : -1;
   const card = (h: HomeView) => (
-    <Card key={h.id} home={h} place={s.place} today={today} counts={s} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} onMark={owner ? to => mark(h, to) : null} />
+    <Card key={h.id} home={h} place={s.place} today={today} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} onMark={owner ? to => mark(h, to) : null} />
   );
 
   return (
@@ -241,8 +243,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           <div className="hm-results">
             {view.tab === "best" && shown.length > 0 && (
               <p className="meta hm-how">
-                the top {shown.length} of {matching(homes, view, today).length} homes{filtered(view) && " that match"}, by score out of 100. The score is the average of {s.bestBy.map(b => SCORE_NAMES[b]).join(", ")}. A fuller bar is better.
-                {owner && <> <a className="textlink" href="/homes/settings">change what counts</a></>}
+                the {shown.length} best of {matching(homes, view, today).length}, by ticks. A home gets one for {s.bestBy.map(b => TICK_FOR[b]).join(", ")}. On a tie, the cheaper one wins.
+                {owner && <> <a className="textlink" href="/homes/settings">change what gets a tick</a></>}
               </p>
             )}
             {shown.length ? (
@@ -276,7 +278,6 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           home={open}
           place={s.place}
           today={today}
-          counts={s}
           spot={at < 0 ? null : `${at + 1} of ${shown.length}`}
           onStep={at < 0 ? null : by => shown[at + by] && go({ home: shown[at + by].id })}
           hasPrev={at > 0}
@@ -350,7 +351,7 @@ function Card({
   home: h,
   place,
   today,
-  counts,
+  rank,
   lit,
   onOpen,
   onHover,
@@ -359,7 +360,7 @@ function Card({
   home: HomeView;
   place: string;
   today: string;
-  counts: Counts;
+  rank: number | null; // among the best
   lit: boolean;
   onOpen: () => void;
   onHover: (on: boolean) => void;
@@ -369,6 +370,7 @@ function Card({
     <li className={cx("hm-home", lit && "lit")} onPointerEnter={e => e.pointerType === "mouse" && onHover(true)} onPointerLeave={() => onHover(false)}>
       <div className="hm-thumb">
         <img src={h.photos[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        {rank && <b className="hm-plate" aria-label={`best pick number ${rank}`}>{rank}</b>}
         <span>{plural(h.photos.length, "photo")}</span>
       </div>
       <div className="hm-text">
@@ -385,13 +387,12 @@ function Card({
             {dollars(h.price)}
           </a>
           {(h.gone || h.isNew) && <span className="tag">{h.gone ? "no longer listed" : "new"}</span>}
-          <ScoreHouse home={h} />
         </p>
         <p className="hm-rooms">{freeOn(h, today)}</p>
         <p title={`${h.km.toFixed(1)} km from ${place}`}>
           {rooms({ ...h, sqft: null })} in {h.hood}
         </p>
-        <Scores home={h} counts={counts} />
+        <Compare home={h} />
         {onMark ? <Marks home={h} onMark={onMark} /> : h.mark === "saved" && <p className="meta">saved</p>}
       </div>
     </li>
