@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { fits, groupSame, hasMusts, comparer, type Compared } from "@/homes/match";
 import { addressIn, findPlace, kmBetween, neighbourhood, wayFrom } from "@/homes/places";
@@ -154,18 +154,22 @@ export function homesState(search: Search): HomesState {
   const s = withSearch(usual, search);
   const looking = !s.paused && !covers(usual, s) && remember(search);
   const sites = sourceRows();
-  const listed = (l: Listing) => {
-    const okAt = sites.get(l.source)?.okAt;
-    return !okAt || Date.parse(l.lastSeen) >= Date.parse(okAt) - KEEP[l.source];
+  // a listing the site hasn't shown since this is no longer up. "": it's never been checked
+  const upSince = (source: Source) => {
+    const okAt = sites.get(source)?.okAt;
+    return okAt ? new Date(Date.parse(okAt) - KEEP[source]).toISOString() : "";
   };
-  // a date left out of the form is often in the words
-  const rows = getDb().select().from(t.homeListings).all()
-    .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }));
-  const all = rows.filter(l => {
-    if (l.mark === "saved") return true; // whatever else changes
-    if (!s.sources.includes(l.source) || !listed(l) || !fits(l, s)) return false;
-    return l.complete && hasMusts(l, s) && l.photos.length >= s.minPhotos;
-  });
+  const listed = (l: Listing) => l.lastSeen >= upSince(l.source);
+  // Old listings are never deleted, so the database leaves out what it can
+  // before the rest get their words read. Saved ones stay whatever else changes.
+  const col = t.homeListings;
+  const up = and(inArray(col.source, s.sources), or(...s.sources.map(source => and(eq(col.source, source), gte(col.lastSeen, upSince(source))))));
+  const all = getDb().select().from(col)
+    .where(or(eq(col.mark, "saved"), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
+    .all()
+    // a date left out of the form is often in the words
+    .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }))
+    .filter(l => l.mark === "saved" || (fits(l, s) && hasMusts(l, s) && l.photos.length >= s.minPhotos));
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || a.id - b.id);
   // one posting saying it's short term is enough to drop the home
