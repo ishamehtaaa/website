@@ -11,7 +11,7 @@ import { PlacePicker } from "@/features/flights/components/settings/place-picker
 export type PlaceTab = { code: string; name: string; price?: string; deal?: boolean; panel: ReactNode };
 
 // A trip's places side by side, cheapest first, with one shown underneath. For
-// me, "+ place" at the end ticks places on and off, saved when it closes.
+// me, "change places" at the end ticks places on and off, saved when it closes.
 export function TripPlaces({ tabs, depart, editable }: { tabs: PlaceTab[]; depart: string; editable: boolean }) {
   const [picked, setPicked] = useState(tabs[0]?.code);
   // the one picked may since have been taken off the trip
@@ -66,7 +66,7 @@ function ChangePlaces({ depart, now }: { depart: string; now: PlaceTab[] }) {
 
   return (
     <PlacePicker
-      label="+ place"
+      label="change places"
       many
       places={[...(mine?.settings.destinations.curated ?? now.map(({ code, name }) => ({ code, name }))), ...added]}
       chosen={chosen}

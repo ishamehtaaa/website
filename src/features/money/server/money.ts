@@ -168,16 +168,24 @@ export function deleteDocument(id: number) {
   });
 }
 
-export function addFriend(body: Record<string, unknown>): MoneyFriend {
-  const name = requiredText(body.name, 60, "name");
-  const db = getDb();
-  const same = db
+// A name no other friend has.
+function friendName(value: unknown, id?: number): string {
+  const name = requiredText(value, 60, "name");
+  const same = getDb()
     .select({ id: t.moneyFriends.id, name: t.moneyFriends.name })
     .from(t.moneyFriends)
     .where(sql`lower(${t.moneyFriends.name}) = lower(${name})`)
     .get();
-  if (same) throw new HttpError(409, `${same.name} is already a friend`);
-  return db.insert(t.moneyFriends).values({ name }).returning(friendFields).get();
+  if (same && same.id !== id) throw new HttpError(409, `${same.name} is already a friend`);
+  return name;
+}
+
+export const addFriend = (body: Record<string, unknown>): MoneyFriend =>
+  getDb().insert(t.moneyFriends).values({ name: friendName(body.name) }).returning(friendFields).get();
+
+export function renameFriend(id: number, body: Record<string, unknown>) {
+  const done = getDb().update(t.moneyFriends).set({ name: friendName(body.name, id) }).where(eq(t.moneyFriends.id, id)).run();
+  if (!done.changes) throw notFound();
 }
 
 // A friend and every share of theirs, settled or not. Expenses they paid

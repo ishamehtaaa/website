@@ -46,24 +46,31 @@ export const Transactions = memo(function Transactions({
   // the list catches up when typing pauses
   const q = useDeferredValue(query.trim().toLowerCase());
 
+  // one friend: what's split with them, and the transfers they paid back with
+  const between = useMemo(
+    () =>
+      friendId === null
+        ? transactions
+        : transactions.filter(tx => sharesOf.get(tx.id)?.some(s => s.friendId === friendId) || settledBy.get(tx.id) === friendId),
+    [transactions, sharesOf, settledBy, friendId],
+  );
+
   const counts = useMemo(() => {
-    const visible = transactions.filter(tx => !tx.hidden);
+    const visible = between.filter(tx => !tx.hidden || friendId !== null);
     const shared = visible.filter(tx => sharesOf.has(tx.id)).length;
-    return { all: visible.length, shared, unshared: visible.length - shared, hidden: transactions.length - visible.length };
-  }, [transactions, sharesOf]);
+    return { all: visible.length, shared, unshared: visible.length - shared, hidden: between.filter(tx => tx.hidden).length };
+  }, [between, sharesOf, friendId]);
 
   const list = useMemo(
     () =>
-      transactions.filter(tx => {
+      between.filter(tx => {
         const shares = sharesOf.get(tx.id);
         if (show === "hidden" ? !tx.hidden : tx.hidden && friendId === null) return false;
         if (show === "shared" && !shares) return false;
         if (show === "unshared" && shares) return false;
-        // one friend: what's split with them, and the transfers they paid back with
-        if (friendId !== null && !shares?.some(s => s.friendId === friendId) && settledBy.get(tx.id) !== friendId) return false;
         return !q || tx.description.toLowerCase().includes(q);
       }),
-    [transactions, sharesOf, settledBy, show, friendId, q],
+    [between, sharesOf, show, friendId, q],
   );
 
   // newest first, as the server sorts them. Totals are over the whole filtered
@@ -121,7 +128,7 @@ export const Transactions = memo(function Transactions({
         )}
       </div>
 
-      {!list.length && <p className="note">nothing matches.</p>}
+      {!list.length && <p className="note">{friendId !== null && !between.length ? "nothing split with them yet" : "nothing matches."}</p>}
       {[...months].map(([ym, txs]) => {
         const rows = txs.slice(0, Math.max(0, room));
         room -= txs.length;

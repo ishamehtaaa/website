@@ -1,13 +1,9 @@
 "use client";
 
-import { flash } from "@/components/flash";
-import { copyText } from "@/components/share-link";
+import { useShare } from "@/components/friend-link";
 
+// Mine is the friend link, so whoever gets it can open the recipe.
 export function ShareRecipe({ id }: { id: string }) {
-  async function share() {
-    const copied = await copyText(`${window.location.origin}/recipes/${encodeURIComponent(id)}`);
-    flash(copied ? "recipe link copied" : "couldn’t copy the link. use the recipe URL in your address bar.");
-  }
-
-  return <button type="button" className="btn" onClick={share}>share</button>;
+  const share = useShare();
+  return <button type="button" className="btn" onClick={() => share(`/recipes/${encodeURIComponent(id)}`)}>share</button>;
 }

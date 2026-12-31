@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 
 type Search = Record<string, string | string[] | undefined>;
 const filterValue = (value: Search[string]) => typeof value === "string" ? value.trim().slice(0, 100) : "";
+// for finding the ones I still have to fix up
 const quickFilters = [
   { value: "", label: "all" },
   { value: "needs-work", label: "needs work" },
@@ -26,7 +27,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const owner = who === "owner";
   const filters = await searchParams;
   const query = filterValue(filters.q);
-  const work = quickFilters.find(filter => filter.value === filters.work)?.value || undefined;
+  const work = (owner && quickFilters.find(filter => filter.value === filters.work)?.value) || undefined;
   const archived = owner && filters.view === "archived";
   const filtered = Boolean(query || work);
   const recipes = listRecipes(query, work, archived);
@@ -49,7 +50,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         <RecipeSearch query={query} work={work} archived={archived} />
         <div className="recipe-views">
           <nav className="tabs" aria-label="recipe completeness">
-            {quickFilters.map(({ value, label }) => {
+            {owner && quickFilters.map(({ value, label }) => {
               const current = value === (work ?? "");
               return (
                 <Link key={value} className="tab" href={filterHref(value)}

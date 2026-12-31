@@ -28,7 +28,8 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="recipes-page shell">
-      <TopBar title={recipe.title} parent={{ href: collectionHref, label: archived ? "archive" : "recipes" }} friends={!archived}>
+      <TopBar title={recipe.title} parent={{ href: collectionHref, label: archived ? "archive" : "recipes" }} friends={false}>
+        {!archived && <ShareRecipe id={recipe.id} />}
         {owner && <Link className="btn" href={`/recipes/${recipe.id}/edit`}>edit</Link>}
       </TopBar>
       <main className="recipe column">
@@ -42,10 +43,9 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
           {!recipe.hasMethod && <>see the original {instagram ? "post" : "recipe"} for directions: </>}
           <a className="textlink" href={source.href}>{instagram ? "original Instagram post" : "original recipe"}</a>
         </p>}
-        {(!archived || owner) && (
+        {owner && (
           <div className="form-actions">
-            {!archived && <ShareRecipe id={recipe.id} />}
-            {owner && <ArchiveRecipe key={String(archived)} id={recipe.id} archived={archived} />}
+            <ArchiveRecipe key={String(archived)} id={recipe.id} archived={archived} />
           </div>
         )}
       </main>

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { attempt, flash } from "@/components/flash";
-import { useDialogs } from "@/components/modal";
+import { Field, Modal, useDialogs } from "@/components/modal";
 import { askAboutLink } from "@/components/share-link";
 import { TopBar } from "@/components/top-bar";
 import { api } from "@/lib/api";
@@ -143,6 +143,18 @@ export function Money({ initial }: { initial: MoneyState }) {
       flash("unlinked: those are open again");
     });
 
+  async function renameFriend(f: MoneyFriend) {
+    const name = await ask<string>(done => (
+      <Modal title={`rename ${f.name}`} okLabel="save" look="primary plank" onSubmit={d => done(String(d.get("name")).trim())} onCancel={() => done(null)}>
+        <Field label="name">
+          <input name="name" defaultValue={f.name} maxLength={60} required />
+        </Field>
+      </Modal>
+    ));
+    if (!name || name === f.name) return;
+    await attempt("couldn't rename them", async () => setState(await api<MoneyState>(`/api/money/friends/${f.id}`, { method: "PATCH", body: { name } })));
+  }
+
   async function removeFriend(f: MoneyFriend) {
     const o = owed.get(f.id);
     const warn = !o?.cents ? "" : o.cents > 0 ? ` they still owe you ${formatMoney(o.cents)}.` : ` you still owe them ${formatMoney(-o.cents)}.`;
@@ -262,6 +274,9 @@ export function Money({ initial }: { initial: MoneyState }) {
                 )}
                 <button type="button" className="btn" onClick={() => showReport(picked)}>
                   share report
+                </button>
+                <button type="button" className="btn" onClick={() => renameFriend(picked)}>
+                  rename
                 </button>
                 <button type="button" className="btn" onClick={() => removeFriend(picked)}>
                   remove

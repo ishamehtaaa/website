@@ -28,13 +28,14 @@ export function useShare() {
   };
 }
 
-// The friend link to this page, for me to hand out.
+// The friend link to this page as it is now (its search and filters too), for
+// me to hand out.
 export function FriendLinkButton({ path }: { path?: string }) {
   const share = useShare();
   if (!useContext(LinkContext)) return null;
 
   return (
-    <button type="button" className="btn" onClick={() => share(path ?? window.location.pathname)} title="share this page with a friend">
+    <button type="button" className="btn" onClick={() => share(path ?? window.location.pathname + window.location.search)} title="share this page with a friend">
       friend link
     </button>
   );

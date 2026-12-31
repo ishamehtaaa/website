@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Chip } from "@/components/chips";
 import { ConfirmButton } from "@/components/confirm-button";
 import { flash } from "@/components/flash";
 import { LocalDate } from "@/components/local-date";
@@ -15,13 +16,16 @@ import { clip } from "@/lib/text";
 import { isHttpUrl } from "@/lib/url";
 import { BookForm, clearDraft, loadDraft } from "./book-form";
 
-type Filter = "favorites" | "queue" | (typeof BOOK_CATEGORIES)[number];
+// "#…" is a tag, picked on an open entry
+type Filter = "favorites" | "queue" | (typeof BOOK_CATEGORIES)[number] | `#${string}`;
 const FILTERS: Filter[] = ["favorites", "queue", ...BOOK_CATEGORIES];
 
 const isQueue = (b: Book) => b.status === "queue";
 
+const tagsOf = (b: Book) => [...new Set((b.tags ?? "").split(",").map(t => t.trim()).filter(Boolean))];
+
 const matches = (b: Book, f: Filter) =>
-  f === "queue" ? isQueue(b) : f === "favorites" ? b.favorite : b.category === f;
+  f.startsWith("#") ? tagsOf(b).some(t => t.toLowerCase() === f.slice(1).toLowerCase()) : f === "queue" ? isQueue(b) : f === "favorites" ? b.favorite : b.category === f;
 
 // What's open, at most one thing: the add form at the top (`key` remounts it
 // fresh for each new add), or one entry, maybe being edited.
@@ -123,6 +127,7 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
     const count = books.filter(b => matches(b, f)).length;
     return f === filter || (count > 0 && count < books.length);
   });
+  if (filter?.startsWith("#")) filters.push(filter);
 
   return (
     <>
@@ -185,6 +190,8 @@ export function Bookshelf({ initial, owner, shared }: { initial: Book[]; owner: 
                   open={b.id === entry?.id}
                   owner={owner}
                   onToggle={() => toggle(b.id)}
+                  tag={filter?.startsWith("#") ? filter.slice(1).toLowerCase() : null}
+                  onTag={t => setFilter(f => (f?.toLowerCase() === `#${t}`.toLowerCase() ? null : `#${t}`))}
                   onMarkRead={() => markRead(b.id)}
                   onDelete={() => remove(b.id)}
                   onEdit={() => setPanel({ kind: "entry", id: b.id, editing: true })}
@@ -220,6 +227,8 @@ function Entry({
   book: b,
   open,
   owner,
+  tag,
+  onTag,
   onToggle,
   onMarkRead,
   onEdit,
@@ -229,6 +238,8 @@ function Entry({
   book: Book;
   open: boolean;
   owner: boolean;
+  tag: string | null; // the one the list is filtered by
+  onTag: (tag: string) => void;
   onToggle: () => void;
   onMarkRead: () => void;
   onEdit: () => void;
@@ -261,7 +272,7 @@ function Entry({
         (open && (
           <div className="panel">
             <div className="panel-top">
-              {!queued && <span className="love">♥ {b.love}</span>}
+              {!queued && b.love > 0 && <span className="love">♥ {b.love}</span>}
               {b.readingTime && <span>{b.readingTime}m read</span>}
               {b.url && isHttpUrl(b.url) && (
                 <Out className="textlink" href={b.url}>
@@ -269,7 +280,15 @@ function Entry({
                 </Out>
               )}
             </div>
-            <Tags tags={b.tags} />
+            {tagsOf(b).length > 0 && (
+              <div className="tags" role="group" aria-label="tags">
+                {tagsOf(b).map(t => (
+                  <Chip key={t} on={t.toLowerCase() === tag} title={`only things tagged ${t}`} onClick={() => onTag(t)}>
+                    {t}
+                  </Chip>
+                ))}
+              </div>
+            )}
             {b.writeup && (
               <div className="writeup column">
                 <Linkified text={b.writeup} />
@@ -296,23 +315,6 @@ function Entry({
 
 // the notes' opening, on one line under a closed entry
 const preview = (text: string) => clip(text.replace(/\s+/g, " ").trim(), 160);
-
-function Tags({ tags }: { tags: string | null }) {
-  const list = (tags || "")
-    .split(",")
-    .map(t => t.trim())
-    .filter(Boolean);
-  if (!list.length) return null;
-  return (
-    <div className="tags">
-      {list.map((t, i) => (
-        <span key={i} className="tag">
-          {t}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 // Text with its bare http(s) URLs turned into links.
 function Linkified({ text }: { text: string }) {
