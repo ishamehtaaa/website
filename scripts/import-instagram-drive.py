@@ -65,10 +65,6 @@ def find_drive_exports(remote):
         parts = PurePosixPath(entry["Path"]).parts
         if len(parts) >= 5 and META_FOLDER.fullmatch(parts[0]) and parts[-3:] == SAVED_POSTS:
             exports.append(entry)
-
-    folders = [PurePosixPath(entry["Path"]).parts[0] for entry in exports]
-    if len(folders) != len(set(folders)):
-        raise ValueError("A Meta export contains multiple Instagram saved-post files. Import it separately.")
     return sorted(exports, key=lambda entry: entry["ModTime"], reverse=True)
 
 
@@ -115,7 +111,8 @@ def sync_library(remote, extractor, ssh_host, weekly):
             fingerprint = [entry.get("ID"), entry["Size"], entry["ModTime"]]
             if destination.get(path) == fingerprint:
                 continue
-            folder = PurePosixPath(path).parts[0]
+            # Meta adds each scheduled export to the same meta-* folder.
+            folder = PurePosixPath(path).parts[-4]
             print(f"Processing {folder}.", flush=True)
             import_saved_posts(f"{remote}:{path}", extractor, DATA / "instagram-reviews" / f"{folder}.md")
             destination[path] = fingerprint
@@ -157,9 +154,10 @@ def main():
         text=True, timeout=120,
     ).splitlines()
     posts = [path for path in paths if PurePosixPath(path).parts[-3:] == SAVED_POSTS]
-    if len(posts) != 1:
-        parser.error(f"expected one Instagram saved-post file in {args.folder}; found {len(posts)}")
-    import_saved_posts(f"{source}/{posts[0]}", args.extractor)
+    if not posts:
+        parser.error(f"no Instagram saved-post files in {args.folder}")
+    for path in posts:
+        import_saved_posts(f"{source}/{path}", args.extractor)
 
 
 if __name__ == "__main__":

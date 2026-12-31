@@ -140,7 +140,7 @@ node scripts/import-recipes.mjs ../instagram/output
 python3 scripts/import-instagram-drive.py meta-2026-Dec-15-16-02-46
 ```
 
-The Drive command uses the local `instagram:` rclone remote and runs on the Mac that has authorized it. It downloads the single saved-post JSON to a temporary directory, generates Markdown there, and imports that batch into the local website database. The same import can run again safely. Run `node scripts/import-recipes.mjs --backfill` to populate measurements on previously imported recipes without reimporting them.
+The Drive command uses the local `instagram:` rclone remote and runs on the Mac that has authorized it. It downloads each saved-post JSON in the folder to a temporary directory, generates Markdown there, and imports each batch into the local website database. The same import can run again safely. Run `node scripts/import-recipes.mjs --backfill` to populate measurements on previously imported recipes without reimporting them.
 
 The production website has a separate SQLite database. To sync from the Mac now, run:
 
@@ -150,7 +150,7 @@ python3 scripts/import-instagram-drive.py --sync
 
 The full sync finds new or changed saved-post exports on the `instagram:` Drive remote, processes them locally, and sends the resulting recipe records to the `website` container over the `server` SSH alias. Existing website recipes and edits are preserved. Drive credentials, raw captions, the local database, and posts awaiting review stay on the Mac.
 
-The Mac's `ca.ishamehta.instagram-recipes-sync` LaunchAgent calls the same command with `--weekly`. It checks the schedule each hour and syncs once per Tuesday at 7 p.m. in Vancouver. If the Mac is unavailable or the run fails, the next hourly check after it is available retries the missed run. The activity log is `data/instagram-sync.log` and posts that need review are in `data/instagram-reviews/`.
+The Mac's `ca.ishamehta.instagram-recipes-sync` LaunchAgent calls the same command with `--weekly`. It runs on Tuesdays at 7 p.m. in Vancouver. If the Mac is asleep then, it runs on wake. Logging in also catches up a missed or failed run. To retry sooner, run the `--sync` command above. The activity log is `data/instagram-sync.log` and posts that need review are in `data/instagram-reviews/`.
 
 ## Utils
 
