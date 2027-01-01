@@ -151,6 +151,7 @@
     min-width: 0;
     .hm-slide {
       height: 136px;
+      container-type: inline-size;
       @media (max-width: 640px) { height: 126px; }
       /* the sea, brighter between the boats */
       &::before, &::after { bottom: 34px; height: 8px; border-radius: 0; mask: var(--wave-1) 0 0 / 24px 8px repeat-x; }
@@ -168,11 +169,14 @@
     .hm-end {
       bottom: 26px;
       b { position: absolute; top: 100%; rotate: calc(var(--lean) * -12deg); color: var(--strong); font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      /* apart, however close the boats get */
-      &:nth-of-type(1) b { right: 0; }
-      &:nth-of-type(2) b { left: 0; }
+      /* under its boat, and pushed apart when the boats get close */
+      b { --push: max(0px, (50px - (var(--to) - var(--from)) * (100cqw - 2 * var(--in))) / 2); left: 50%; }
+      &:nth-of-type(1) b { translate: calc(-50% - var(--push)) 0; }
+      &:nth-of-type(2) b { translate: calc(-50% + var(--push)) 0; }
     }
   }
+  /* stacked among themselves, so the boats sail in front */
+  .hm-houses { position: absolute; inset: 0; z-index: 1; }
   .hm-sun {
     position: absolute;
     right: 6%;
@@ -323,16 +327,16 @@
       margin: 0;
       appearance: none;
       background: none;
-      outline: none;
+      opacity: 0;  /* iPhones draw a white card for the thumb whatever it's told */
       pointer-events: none;
       touch-action: pan-y;
       &::-webkit-slider-runnable-track { height: 100%; background: none; }
       &::-webkit-slider-thumb { appearance: none; width: 44px; height: 48px; border: 0; background: none; border-radius: var(--radius-md); pointer-events: auto; cursor: grab; }
       &::-moz-range-track { background: none; }
       &::-moz-range-thumb { width: 44px; height: 48px; border: 0; background: none; border-radius: var(--radius-md); pointer-events: auto; cursor: grab; }
-      &:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); }
-      &:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); }
     }
+    &:has(input:nth-of-type(1):focus-visible) .hm-end:nth-of-type(1),
+    &:has(input:nth-of-type(2):focus-visible) .hm-end:nth-of-type(2) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
   }
   .hm-end {
     position: absolute;
