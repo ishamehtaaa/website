@@ -189,7 +189,7 @@
   .pbody { padding-bottom: var(--space-4); }
 
   /* the panel for a trip: trip-edit.tsx */
-  .tdates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; .field + .field { margin-top: 0; } }
+  .tdates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; .field + .field { margin-top: 0; } }
   /* "copy from a trip…": a plain select dressed as a chip */
   .form .chips .dcopy {
     width: auto;
@@ -243,7 +243,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-8);
-    margin: var(--space-4) 0 0;
+    margin: var(--space-4) 0 var(--space-6);
     dt { font-size: var(--text-xs); color: var(--muted); }
     dd { margin: 0; color: var(--strong); font-weight: 500; }
   }
