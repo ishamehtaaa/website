@@ -12,6 +12,7 @@ const SIZE_LABEL = { main: "main airport", big: "big", small: "small" } as const
 // (else picking it would add it twice).
 export function PlacePicker({
   label = "+ place",
+  title,
   many,
   places,
   known = places.map(p => p.code),
@@ -21,6 +22,7 @@ export function PlacePicker({
   onNew,
 }: {
   label?: string;
+  title?: string;
   many?: boolean;
   places: Destination[];
   known?: string[];
@@ -30,7 +32,7 @@ export function PlacePicker({
   onNew: (a: Airport) => void;
 }) {
   return (
-    <Picker label={label} many={many}>
+    <Picker label={label} title={title} many={many}>
       {({ needle, airports, err, picked }) => {
         const mine = places
           .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))
@@ -53,6 +55,7 @@ export function PlacePicker({
             })}
             {others.map(a => (
               <button key={a.iata} type="button" onClick={() => { onNew(a); picked(); }}>
+                {many && <b className="tick" aria-hidden="true" />}
                 {placeName(a)} <i>{a.iata}</i>
                 {a.size && <b className={`tag ${a.size}`}>{SIZE_LABEL[a.size]}</b>}
                 <span>{[a.city !== placeName(a) && a.city, a.region, a.country].filter(Boolean).join(", ")}</span>

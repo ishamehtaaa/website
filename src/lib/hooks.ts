@@ -103,22 +103,46 @@ export function submitOnModEnter(e: KeyboardEvent<HTMLFormElement>) {
   }
 }
 
-// The on-screen keyboard shrinks only the visual viewport, so anything pinned
-// to the bottom of the screen would sit under the keys. Lift it by the
-// overlap while it's mounted. Returns the cleanup.
-export function liftAboveKeyboard(el: HTMLElement): () => void {
+// The on-screen keyboard shrinks only the visual viewport. This says how much
+// of the screen's bottom it covers, and how tall what's left is, now and on
+// every change. Returns the cleanup.
+function watchKeyboard(onChange: (covered: number, left: number) => void): () => void {
   const vv = window.visualViewport;
   if (!vv) return () => {};
-  const lift = () => {
-    const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    el.style.transform = gap ? `translateY(${-gap}px)` : "";
-  };
-  lift();
-  vv.addEventListener("resize", lift);
-  vv.addEventListener("scroll", lift);
+  const look = () => onChange(Math.max(0, window.innerHeight - vv.height - vv.offsetTop), vv.height);
+  look();
+  vv.addEventListener("resize", look);
+  vv.addEventListener("scroll", look);
   return () => {
-    vv.removeEventListener("resize", lift);
-    vv.removeEventListener("scroll", lift);
+    vv.removeEventListener("resize", look);
+    vv.removeEventListener("scroll", look);
+  };
+}
+
+// Anything pinned to the bottom of the screen would sit under the keys. Lift
+// it by the overlap while it's mounted, no taller than what's left, so its top
+// stays on the screen.
+export function liftAboveKeyboard(el: HTMLElement): () => void {
+  let up = false;
+  const stop = watchKeyboard((covered, left) => {
+    el.style.transform = covered ? `translateY(${-covered}px)` : "";
+    el.style.maxHeight = covered ? `${left - 12}px` : "";
+    // it just got shorter: keep the field being typed in in sight
+    if (covered && !up && el.contains(document.activeElement)) document.activeElement!.scrollIntoView({ block: "center" });
+    up = covered > 0;
+  });
+  return () => {
+    stop();
     el.style.transform = "";
+    el.style.maxHeight = "";
+  };
+}
+
+// For a panel that fills the screen: --keys is how far up it should end.
+export function endAtKeyboard(el: HTMLElement): () => void {
+  const stop = watchKeyboard(covered => el.style.setProperty("--keys", `${covered}px`));
+  return () => {
+    stop();
+    el.style.removeProperty("--keys");
   };
 }

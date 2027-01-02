@@ -79,6 +79,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
   // the trip as of its last good dates, for carrying the day marks over
   const [marked, setMarked] = useState(initial);
   const [added, setAdded] = useState<Destination[]>([]);
+  const [gone, setGone] = useState<string | null>(null); // the last place taken off, to put back
   const [error, setError] = useState("");
   useUnsaved(JSON.stringify(w) !== JSON.stringify(initial));
 
@@ -154,14 +155,27 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
         <span>where</span>
         <div className="chips">
           {w.destinations.length > 0 && (
-            <ul className="epicked">
+            <ul className="chips">
               {w.destinations.map(code => (
-                <li key={code}>{nameOf(code)}</li>
+                <li key={code} className="chip place">
+                  {nameOf(code)}
+                  <button
+                    type="button"
+                    aria-label={`take ${nameOf(code)} off`}
+                    onClick={() => {
+                      setPlaces(w.destinations.filter(c => c !== code));
+                      setGone(code);
+                    }}
+                  >
+                    ×
+                  </button>
+                </li>
               ))}
             </ul>
           )}
           <PlacePicker
-            label={w.destinations.length ? "change" : "+ place"}
+            label="+ add places"
+            title="add places"
             many
             places={places}
             chosen={w.destinations}
@@ -172,6 +186,11 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
               setPlaces([...w.destinations, a.iata]);
             }}
           />
+          {gone && !w.destinations.includes(gone) && (
+            <button type="button" className="textlink" onClick={() => setPlaces([...w.destinations, gone])}>
+              put {nameOf(gone)} back
+            </button>
+          )}
           {!old && <CopyPlaces trips={others} chosen={w.destinations} nameOf={nameOf} onCopy={codes => setPlaces([...w.destinations, ...codes])} />}
         </div>
       </div>
