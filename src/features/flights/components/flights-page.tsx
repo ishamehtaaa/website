@@ -11,6 +11,7 @@ import { LEVEL_AT, LEVEL_LABEL, md, mdRange, wd, wmd } from "@/features/flights/
 import { DayPrices, type DayPoint } from "./day-prices";
 import { EditTrip, NewTrip } from "./trip-edit";
 import { HideFare } from "./hide-fare";
+import { BookedIt, NotBooked } from "./trip-booked";
 import { AddPlace, TripPlaces } from "./trip-places";
 import { shortName } from "@/features/flights/lib/hauls";
 import { OpenOnHash } from "./open-on-hash";
@@ -299,10 +300,11 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
         </span>
         <span className="r-meta twhen">{mdRange(w.depart, w.return)}</span>
         <span className="r-meta tfull">
+          {w.booked && `booked, ${shortName(places[0].name)}, `}
           {wmd(w.depart)} to {wmd(w.return)}
           {w.pto.length > 0 && `, ${w.pto.length} pto`}
         </span>
-        {best && <span className="r-meta twhere">{places[0].name}</span>}
+        {(best || w.booked) && <span className="r-meta twhere">{places[0].name}</span>}
         {best ? (
           <span className={cx("amount tprice", best.is_deal && "in")}>{best.price}</span>
         ) : (
@@ -312,17 +314,21 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
 
       <div className="tbody">
         {mine && <EditTrip depart={w.depart} />}
-        <TripPlaces
-          depart={w.depart}
-          editable={mine}
-          tabs={places.map(p => ({
-            code: p.code,
-            name: shortName(p.name),
-            price: p.best?.price,
-            deal: p.best?.is_deal,
-            panel: <PlacePanel trip={w} place={p} />,
-          }))}
-        />
+        {w.booked ? (
+          <PlacePanel trip={w} place={places[0]} mine={mine} />
+        ) : (
+          <TripPlaces
+            depart={w.depart}
+            editable={mine}
+            tabs={places.map(p => ({
+              code: p.code,
+              name: shortName(p.name),
+              price: p.best?.price,
+              deal: p.best?.is_deal,
+              panel: <PlacePanel trip={w} place={p} mine={mine} />,
+            }))}
+          />
+        )}
         {/* places I didn't pick that Google says are well under their usual price */}
         {surprises.length > 0 && (
           <details className="fold">
@@ -335,7 +341,7 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
   );
 }
 
-function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
+function PlacePanel({ trip: w, place: p, mine }: { trip: Trip; place: PlaceInfo; mine: boolean }) {
   const hasPlan = briefsEnabled() || briefFor(w, p.code).status !== "none";
   const stays = (["hotel", "rental"] as const).flatMap(kind => p.stays.find(g => g.kind === kind && g.items.length) ?? []);
   const plan = hasPlan && (
@@ -343,9 +349,19 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
       plan
     </Link>
   );
+  const place = mine ? { code: p.code, name: shortName(p.name) } : undefined;
   return (
     <div className="pbody">
-      {p.best ? <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} /> : plan}
+      {p.best ? (
+        <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} place={place} />
+      ) : (
+        <div className="pacts">
+          {plan}
+          {w.booked
+            ? mine && <NotBooked trip={w.depart} />
+            : place && <BookedIt trip={w.depart} {...place} depart={w.depart} return_on={w.return} />}
+        </div>
+      )}
       {stays.length > 0 && (
         <div className="pmore">
           {stays.map(g => (
@@ -353,7 +369,7 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
           ))}
         </div>
       )}
-      {!p.best && !stays.length && !hasPlan && <p className="hint">nothing found here yet</p>}
+      {!p.best && !stays.length && !hasPlan && !w.booked && <p className="hint">nothing found here yet</p>}
     </div>
   );
 }

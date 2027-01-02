@@ -22,6 +22,7 @@
   /* each verdict's colour, for whatever wears it (calendar days,
      swatches, the settings toggles) */
   :where(.d) { --c: var(--faint); }
+  .booked { --c: var(--sun); }
   .book { --c: var(--book); }
   .soon { --c: var(--soon); }
   .watch { --c: var(--watch); }
@@ -177,6 +178,7 @@
   /* "+ place" is one of the row, not a pill */
   .spots .chip { border: 0; padding: var(--space-1) 0; font-size: var(--text-lg); line-height: 1.3; color: var(--faint); }
   .pbody { padding-bottom: var(--space-4); }
+  .pacts { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
 
   /* the panel for a trip: trip-edit.tsx */
   .tdates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-3) 0; .field + .field { margin-top: 0; } }
@@ -224,7 +226,7 @@
     .dwhen { color: var(--strong); font-weight: 500; }
   }
   .dbuy { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1); }
-  .dact { display: flex; align-items: baseline; gap: var(--space-3); @media (min-width: 641px) { margin-left: var(--space-3); } }
+  .dact { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); @media (min-width: 641px) { margin-left: var(--space-3); } }
   .deal { color: var(--positive); font-weight: 500; }
 
   /* its prices, as a tide */

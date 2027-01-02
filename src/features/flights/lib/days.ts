@@ -29,6 +29,7 @@ export function versusUsual(p: { price_num: number; usual?: string | null; is_de
 }
 
 export const LEVEL_LABEL: Record<Level, string> = {
+  booked: "booked",
   book: "book",
   soon: "decide soon",
   watch: "watch",
@@ -38,8 +39,9 @@ export const LEVEL_LABEL: Record<Level, string> = {
 
 // each verdict as a time of day: not on sale yet is before dawn, watching is
 // sunrise, book now is noon, decide soon is sunset (time's nearly up), and no
-// prices is a cloud
+// prices is a cloud. Booked is done, so the sun's down on that too
 export const LEVEL_AT: Record<Level, SunAt> = {
+  booked: "set",
   book: "noon",
   soon: "set",
   watch: "rise",

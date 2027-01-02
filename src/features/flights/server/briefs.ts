@@ -26,7 +26,8 @@ import { HttpError } from "@/server/http";
 //              no searching of its own.
 //
 // Every place gets a guide, but I only go to one per trip, so events and plans
-// are made for a trip's few cheapest places (PLANS_PER_TRIP) and any I open.
+// are made for a trip's few cheapest places (PLANS_PER_TRIP) and any I open. Once
+// a trip is booked, only the booked place gets any of it.
 //
 // A plan isn't redone on a timer. Every page view checks what it was made
 // from (dates, work days, interests, the guide, what's on) and re-plans only
@@ -210,6 +211,7 @@ function cheapest(trip: Trip, code: string): number {
 // opened ones still without a plan, then by price. Places planned already keep
 // their spots, so prices moving about doesn't buy new plans every day.
 function plannedCodes(trip: Trip): string[] {
+  if (trip.booked) return [trip.booked];
   const rows = getDb().select().from(t.travelTripBriefs).where(eq(t.travelTripBriefs.tripId, trip.id)).all();
   const places = tripPlaces(trip)
     .map(({ code }) => {

@@ -28,12 +28,12 @@ const withPlaces = (s: FlightSettings, added: Destination[]): Partial<FlightSett
 };
 
 /** Trips never overlap, so the day one leaves says which it is. */
-export async function changeTrip(depart: string, make: (w: TravelWindow) => TravelWindow, added: Destination[] = []) {
+export async function changeTrip(depart: string, make: (w: TravelWindow) => TravelWindow, added: Destination[] = [], said = "saved, new prices soon") {
   await change(s => {
     if (!s.travel_windows.some(w => w.depart === depart)) throw new Error("that trip has moved");
     return { ...withPlaces(s, added), travel_windows: s.travel_windows.map(w => (w.depart === depart ? make(w) : w)) };
   });
-  flash("saved, new prices soon");
+  flash(said);
 }
 
 export async function addTrip(trip: TravelWindow, added: Destination[]) {

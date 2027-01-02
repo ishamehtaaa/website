@@ -26,7 +26,7 @@ const NEXT_USE: Record<DayUse, DayUse> = { pto: "wfh", wfh: "off", off: "pto" };
 // What the panel needs: my settings as they are now, and my pto by year.
 type Loaded = { mine: SettingsPayload; years: PtoYear[] };
 
-function useTripPanel() {
+export function useTripPanel() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const open = () =>
     attempt("couldn't open that", async () => {
@@ -130,7 +130,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
     if (!ok) return setError("a trip is 1 to 60 nights");
     if (!w.destinations.length) return setError("pick at least one place");
     return send(
-      () => (old ? changeTrip(old.depart, () => next) : addTrip(next, added.filter(p => w.destinations.includes(p.code)))),
+      () => (old ? changeTrip(old.depart, () => next, [], next.booked ? "saved" : undefined) : addTrip(next, added.filter(p => w.destinations.includes(p.code)))),
       `#w-${w.depart}`,
     );
   }
@@ -175,23 +175,27 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
         <Field label="come home">
           <DateInput value={w.return_on} onChange={e => e.target.value && setDates(w.depart, e.target.value)} />
         </Field>
-        <Field label="flexible">
-          <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>
-            <option value={0}>no, these dates</option>
-            {[1, 2, 3, 4, 5, 6, 7].map(n => (
-              <option key={n} value={n}>
-                {plural(n, "day")} either way
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="stops">
-          <select value={w.max_stops} onChange={e => setW({ ...w, max_stops: Number(e.target.value) })}>
-            <option value={0}>nonstop only</option>
-            <option value={1}>up to 1</option>
-            <option value={2}>up to 2</option>
-          </select>
-        </Field>
+        {!w.booked && (
+          <>
+            <Field label="flexible">
+              <select value={w.flex_days} onChange={e => setW({ ...w, flex_days: Number(e.target.value) })}>
+                <option value={0}>no, these dates</option>
+                {[1, 2, 3, 4, 5, 6, 7].map(n => (
+                  <option key={n} value={n}>
+                    {plural(n, "day")} either way
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="stops">
+              <select value={w.max_stops} onChange={e => setW({ ...w, max_stops: Number(e.target.value) })}>
+                <option value={0}>nonstop only</option>
+                <option value={1}>up to 1</option>
+                <option value={2}>up to 2</option>
+              </select>
+            </Field>
+          </>
+        )}
       </div>
       {ok && (
         <div className="field">

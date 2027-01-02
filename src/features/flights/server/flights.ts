@@ -10,7 +10,7 @@ import { HttpError } from "@/server/http";
 // Production: FLIGHTS_DATA_URL, default http://flight-deals:8080/data.json.
 // Local dev:  FLIGHTS_DATA_PATH=../airplane/var/dashboard.json reads the file.
 
-export type Level = "book" | "watch" | "soon" | "closed" | "none";
+export type Level = "booked" | "book" | "watch" | "soon" | "closed" | "none";
 export type Haul = "short" | "medium" | "long";
 
 export type Country = { code: string; name: string };
@@ -86,6 +86,8 @@ export type Trip = {
   wfh: string[];
   flex_days: number;
   level: Level;
+  /** the place I have flights to: the only one the trip still lists, unpriced */
+  booked?: string | null;
   booking: { sweet_from: string; sweet_to: string; opens: string };
   /** cheapest cell in the whole grid: any destination, any flex day */
   cheapest: (FlexPoint & { dest: string; dest_name: string }) | null;
@@ -160,6 +162,8 @@ export type TravelWindow = {
   flex_days: number;
   pto: string[];
   wfh: string[];
+  /** the place I have flights to; the dates are then the flights' own */
+  booked?: string | null;
 };
 
 export type Range = { min: number; max: number };

@@ -5,6 +5,7 @@ import { Out } from "@/components/out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/features/flights/server/flights";
 import { addDays } from "@/lib/dates";
+import { BookedIt } from "./trip-booked";
 import { fmt, offBy, versusUsual, wd, wmd } from "@/features/flights/lib/days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
@@ -31,12 +32,15 @@ export function DayPrices({
   points,
   best,
   plan,
+  place,
 }: {
   depart: string;
   flex: number;
   points: DayPoint[];
   best: DayPoint;
   plan: ReactNode;
+  /** when it's mine to say I've booked it */
+  place?: { code: string; name: string };
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(best.shift);
@@ -86,6 +90,7 @@ export function DayPrices({
               book
             </Out>
             {plan}
+            {place && <BookedIt key={picked.shift} trip={depart} {...place} depart={picked.depart} return_on={picked.return} />}
           </span>
         </div>
         <p>
