@@ -2,6 +2,7 @@
 import type { LayerGroup, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
+import { creatureOf, type Place } from "@/features/homes/lib/trips";
 import { cx } from "@/lib/text";
 import type { HomeView } from "@/features/homes/server/homes";
 
@@ -11,9 +12,11 @@ type Point = { lat: number; lon: number };
 const LABELS_FROM = 13; // zoomed in this far, pins say the rent. Further out they're dots
 
 // Every home on the page as a pin, with the circle I'm searching. Homes at the
-// same spot share a pin, and a press on one picks them all.
+// same spot share a pin, and a press on one picks them all. Where people need to
+// get to is marked with their creature, for me.
 export function HomesMap({
   homes,
+  places,
   middle,
   radiusKm,
   picked,
@@ -21,6 +24,7 @@ export function HomesMap({
   onPick,
 }: {
   homes: HomeView[];
+  places: Place[];
   middle: Point;
   radiusKm: number;
   picked: number[];
@@ -101,6 +105,24 @@ export function HomesMap({
         .addTo(pins);
     }
   }, [on, homes, picked, hot, onPick]);
+
+  useEffect(() => {
+    if (!on) return;
+    const { L, map } = on;
+    const marks = places.flatMap(p =>
+      p.point
+        ? [
+            L.marker([p.point.lat, p.point.lon], {
+              title: `${p.who}: ${p.what}`,
+              interactive: false,
+              keyboard: false,
+              icon: L.divIcon({ className: "hm-goal", html: `<i class="hm-creature ${creatureOf(p.who, places)}"></i>`, iconSize: [0, 0] }),
+            }).addTo(map),
+          ]
+        : [],
+    );
+    return () => marks.forEach(m => m.remove());
+  }, [on, places]);
 
   // "show on the map" brings its pin into view
   useEffect(() => {

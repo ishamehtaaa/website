@@ -33,7 +33,7 @@ function askingAbout(h: HomeView) {
 function Ways({ home: h, moveIn, today }: Props) {
   const { contact, phone, email } = h.sheet ?? {};
   const link = h.links[0];
-  const message = firstMessage({ ...askingAbout(h), sheet: h.sheet, url: link?.url ?? null }, moveIn, today);
+  const message = firstMessage({ ...askingAbout(h), sheet: h.sheet, url: link?.url ?? null, asks: h.asks }, moveIn, today);
   const copy = async (then: string) => flash((await copyText(message.body)) ? `message copied${then}` : "couldn't copy the message");
   const own = { phones: phonesIn(phone), emails: emailsIn(email) };
   const phones = once([...own.phones, ...h.reach.phones]);

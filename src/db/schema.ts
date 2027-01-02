@@ -1,4 +1,6 @@
 import type { SheetNotes } from "../features/homes/lib/sheet.ts";
+import type { Fact, Form } from "../features/homes/lib/reading.ts";
+import type { GetBy } from "../features/homes/lib/trips.ts";
 import type { Feature, From, HomeSettings } from "../features/homes/lib/types.ts";
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -329,6 +331,9 @@ export const homeListings = sqliteTable(
     photos: text("photos", { mode: "json" }).$type<string[]>().notNull(),
     body: text("body").notNull(),
     complete: integer("complete", { mode: "boolean" }).notNull(), // its own page has been read, or didn't need to be
+    full: integer("full", { mode: "boolean" }).notNull().default(false), // `body` is all of it, off its own page
+    form: text("form", { mode: "json" }).$type<Form>(), // what else the site's form says (features/homes/lib/reading.ts)
+    answers: text("answers", { mode: "json" }).$type<{ of: string; facts: Fact[]; tries: number; at: string }>(), // what Claude made of what's unclear in it
     openTries: integer("open_tries").notNull().default(0),
     mark: text("mark", { enum: ["saved", "hidden"] }),
     been: integer("been", { mode: "boolean" }).notNull().default(false), // one of us went to see it
@@ -353,6 +358,17 @@ export const homeKept = sqliteTable("home_kept", {
   name: text("name").notNull(),
   query: text("query").notNull(), // everything it's set to, as in the page's address
   searchedAt: text("searched_at"), // null until a check has looked for it
+});
+
+// Where the people who'd live there need to get to.
+export const homePlaces = sqliteTable("home_places", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  who: text("who").notNull(),
+  what: text("what").notNull(), // "work"
+  place: text("place").notNull(), // as it was found: an address, a neighbourhood or a point
+  lat: real("lat").notNull(),
+  lon: real("lon").notNull(),
+  by: text("by").$type<GetBy>().notNull(),
 });
 
 // How each site's last check went.

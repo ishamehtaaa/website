@@ -1,4 +1,6 @@
+import type { Form } from "./reading.ts";
 import type { Feature, Found, HomeSettings } from "./types.ts";
+import { freeFrom } from "./words.ts";
 
 // Reading listings out of each site's pages. Every reader throws when the page
 // isn't the shape it knows, so a redesign shows up as an error on the page
@@ -17,7 +19,11 @@ const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[$,\s]/g, "")) : NaN;
   return Number.isFinite(n) ? n : null;
 };
-const day = (v: unknown): string | null => (typeof v === "string" && /^\d{4}-\d\d-\d\d/.test(v) ? v.slice(0, 10) : null);
+const day = (v: unknown): string | null => (typeof v === "string" && /^\d{4}[-/]\d\d[-/]\d\d/.test(v) ? v.slice(0, 10).replaceAll("/", "-") : null);
+const BODY = 12_000; // letters of a posting worth keeping
+// what a listing's own page adds to its search result
+export type Page = Partial<Pick<Found, "beds" | "baths" | "sqft" | "availableOn" | "features" | "photos" | "body" | "complete" | "form">>;
+const filled = (form: Form) => Object.fromEntries(Object.entries(form).filter(([, v]) => v)) as Form;
 
 // ---- craigslist ----
 
@@ -62,14 +68,13 @@ export function readCraigslistSearch(html: string): Found[] {
       photos: [],
       body: "",
       complete: false,
+      form: null,
     };
   });
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
 // What the listing's own page adds to its search result.
-export function readCraigslistListing(html: string): Partial<Found> {
+export function readCraigslistListing(html: string, today: string): Page {
   const attrs = [...html.matchAll(/<(span|div) class="attr[ "][\s\S]*?<\/\1>/g)].map(m => plain(m[0]).toLowerCase());
   if (!attrs.length || !html.includes('id="postingbody"')) throw new Error("craigslist's listing page has changed");
   const has = (re: RegExp) => attrs.some(a => re.test(a));
@@ -80,19 +85,27 @@ export function readCraigslistListing(html: string): Partial<Found> {
   if (has(/(cats|dogs) are ok/)) features.push("pets");
   if (has(/^furnished$/)) features.push("furnished");
   if (has(/^air conditioning$/)) features.push("ac");
-  const free = found(/available (\w{3})\w* (\d{1,2}),? (\d{4})/);
-  const month = free ? MONTHS.indexOf(free[1]) + 1 : 0;
+  // "available now", "available feb 1"
+  const free = attrs.find(a => /^available\b/.test(a));
+  const kind = [[/^in-law$/, "basement"], [/^(cottage\/cabin|laneway|coach house)$/, "coach"], [/^house$/, "house"], [/^townhouse$/, "townhouse"], [/^duplex$/, "duplex"], [/^(apartment|condo|flat|loft)$/, "apartment"]] as const;
   const pictures = html.match(/var imgList = (\[[\s\S]*?\]);/);
   const body = html.match(/id="postingbody">([\s\S]*?)<\/section>/)?.[1] ?? "";
   return {
     beds: num(found(/(\d+)\s*br\b/)?.[1]) ?? undefined,
     baths: num(found(/([\d.]+)\s*ba\b/)?.[1]) ?? undefined,
     sqft: num(found(/([\d,]+)\s*ft/)?.[1]),
-    availableOn: free && month ? `${free[3]}-${String(month).padStart(2, "0")}-${free[2].padStart(2, "0")}` : null,
+    availableOn: free ? freeFrom(free, today) : null,
     features,
     photos: pictures ? (JSON.parse(pictures[1]) as { url: string }[]).map(p => p.url.replace("_600x450", "_1200x900")) : [],
-    body: plain(body.replace(/<div class="print-information[\s\S]*?<\/div>\s*<\/div>/, "")).slice(0, 4000),
+    body: plain(body.replace(/<div class="print-information[\s\S]*?<\/div>\s*<\/div>/, "")).slice(0, BODY),
     complete: true,
+    form: filled({
+      kind: kind.find(([re]) => has(re))?.[1],
+      laundry: has(/w\/d in unit/) ? "suite" : has(/laundry (in bldg|on site)/) ? "shared" : has(/no laundry|w\/d hookups/) ? "none" : undefined,
+      parking: has(/garage|carport|off-street parking|valet parking/) ? "included" : has(/street parking/) ? "street" : has(/^no parking$/) ? "none" : undefined,
+      pets: has(/(cats|dogs) are ok/) ? "ok" : undefined,
+      furnished: has(/^furnished$/) ? "yes" : undefined,
+    }),
   };
 }
 
@@ -140,7 +153,14 @@ type ZumperListing = {
   amenity_tags: string[] | null;
   building_amenity_tags: string[] | null;
   short_description: string | null;
+  min_lease_days: number | null;
 };
+const zumperForm = (l: Pick<ZumperListing, "min_lease_days">, features: Feature[]) =>
+  filled({
+    lease: l.min_lease_days && l.min_lease_days >= 28 ? String(Math.round(l.min_lease_days / 30.4)) : undefined,
+    laundry: features.includes("laundry") ? "suite" : undefined,
+    furnished: features.includes("furnished") ? "yes" : undefined,
+  });
 
 export function readZumper(html: string): Found[] {
   const start = html.match(/__PRELOADED_STATE__\s*=\s*(?=\{)/);
@@ -175,8 +195,20 @@ export function readZumper(html: string): Found[] {
       photos: (l.image_ids ?? []).map(id => `https://img.zumpercdn.com/${id}/1280x960`),
       body: l.short_description ?? "",
       complete: true,
+      form: zumperForm(l, features),
     };
   });
+}
+
+// The results cut the description short. Its own page has it all, or its
+// building's page does.
+export function readZumperListing(html: string, id: string): Page {
+  const start = html.match(/__PRELOADED_STATE__\s*=\s*(?=\{)/);
+  const data = start && JSON.parse(objectAt(html, start.index! + start[0].length)).detail?.entity?.data;
+  if (!data) throw new Error("zumper's listing page has changed");
+  const own = [data, ...(data.floorplan_listings ?? [])].find(l => String(l.listing_id) === id);
+  const body = [own?.description, own === data ? null : data.description].filter(Boolean).join("\n\n");
+  return { ...(body && { body: plain(body).slice(0, BODY) }), ...(own?.date_available && { availableOn: day(own.date_available) }) };
 }
 
 // ---- kijiji ----
@@ -210,6 +242,9 @@ export function readKijiji(html: string): Found[] {
       const at = l.location?.coordinates;
       if (!at) return [];
       const attr = new Map(l.attributes.all.map(a => [a.canonicalName, a.canonicalValues[0]]));
+      // 0 is also what it says when nobody filled it in, so only a 1 counts
+      const bills = ["hydro", "heat", "water"].filter(k => attr.get(k) === "1").length;
+      const kind = { "basement-apartment": "basement", house: "house", townhouse: "townhouse", "duplex-triplex": "duplex", apartment: "apartment", condo: "apartment" }[attr.get("unittype") ?? ""];
       const features: Feature[] = [];
       if (attr.get("laundryinunit") === "1") features.push("laundry");
       if (Number(attr.get("numberparkingspots")) > 0) features.push("parking");
@@ -235,6 +270,25 @@ export function readKijiji(html: string): Found[] {
         photos: (l.imageUrls ?? []).map(u => u.replace("kijijica-200-jpg", "kijijica-1600-webp")),
         body: l.description ?? "",
         complete: true,
+        form: filled({
+          kind,
+          utilities: bills === 3 ? "all" : bills ? "some" : undefined,
+          laundry: features.includes("laundry") ? "suite" : attr.get("laundryinbuilding") === "1" ? "shared" : undefined,
+          parking: features.includes("parking") ? "included" : undefined,
+          pets: { "1": "ok", limited: "ask", "0": "no" }[attr.get("petsallowed") ?? ""],
+          furnished: features.includes("furnished") ? "yes" : undefined,
+          lease: { "one-year": "12", "month-to-month": "1" }[attr.get("agreementtype") ?? ""],
+        }),
       };
     });
+}
+
+// The results cut the description short here too.
+export function readKijijiListing(html: string, id: string): Page {
+  const data = html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  const state = data && JSON.parse(data[1]).props?.pageProps?.__APOLLO_STATE__;
+  const own = (state as Record<string, KijijiListing> | null)?.[`RealEstateListing:${id}`];
+  if (!own) throw new Error("kijiji's listing page has changed");
+  // realtor.ca's small print
+  return { body: plain(own.description ?? "").replace(/\s*The trademarks MLS®[\s\S]*$/, "").slice(0, BODY) };
 }

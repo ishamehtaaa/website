@@ -43,21 +43,23 @@ export function reachIn(text: string): Reach {
 }
 export const once = (phones: Phone[]) => phones.filter((p, i) => phones.findIndex(o => o.shown === p.shown) === i);
 
-type Home = { called: string; sheet: SheetNotes | null; url: string | null; subject?: string };
+type Home = { called: string; sheet: SheetNotes | null; url: string | null; subject?: string; asks: string[] };
 
 // The place as you'd say it: no unit notes, no "XXXX" for a number.
 const placeOf = (called: string) => called.replace(/\([^)]*\)/g, " ").replace(/^\s*(?:near|x{2,})\s+/i, "").replace(/\s+/g, " ").trim();
 
-export function firstMessage({ called, sheet, url, subject }: Home, moveIn: string | null, today: string) {
+export function firstMessage({ called, sheet, url, subject, asks }: Home, moveIn: string | null, today: string) {
   const place = placeOf(called);
   const name = firstName(sheet?.contact);
   const when = moveIn && moveIn > today ? new Date(`${moveIn}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : null;
   const ask = `I saw your listing for ${place} and I'm interested. Is it still available? If it is, when could we come see it?`;
   const move = when && `We're hoping to move in by ${when}.`;
+  // what the posting leaves out
+  const more = asks.length > 0 && `${asks.length === 1 ? "One quick question" : "A few quick questions"}: ${asks.join(" ")}`;
   return {
     subject: subject ?? `Rental at ${place}`,
-    body: [name ? `Hi ${name},` : "Hi,", ask, move, url, "Thanks!"].filter(Boolean).join("\n\n"),
-    short: [name ? `Hi ${name}!` : "Hi!", ask, move].filter(Boolean).join(" "),
+    body: [name ? `Hi ${name},` : "Hi,", ask, move, more, url, "Thanks!"].filter(Boolean).join("\n\n"),
+    short: [name ? `Hi ${name}!` : "Hi!", ask, move, more].filter(Boolean).join(" "),
   };
 }
 

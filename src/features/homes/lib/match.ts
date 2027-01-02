@@ -1,16 +1,17 @@
 import { kmBetween } from "./places.ts";
 import { isRough } from "./sheet.ts";
-import { BEST_BY, EXTRAS, type BestBy, type Feature, type Found, type From, type HomeSettings } from "./types.ts";
+import { BEST_BY, EXTRAS, type Avoid, type BestBy, type Feature, type Found, type From, type HomeSettings } from "./types.ts";
 
 // Is this listing what I asked for, going by what it says? Something it
-// doesn't say never counts against it.
-export function fits(l: Omit<Found, "source" | "sourceId" | "url" | "photos" | "complete">, s: HomeSettings): boolean {
+// doesn't say never counts against it. `is` is what its words say about it, by
+// rule: nothing Claude reads can hide a home.
+export function fits(l: Omit<Found, "source" | "sourceId" | "url" | "photos" | "complete" | "form"> & { is?: Avoid[] }, s: HomeSettings): boolean {
   if (l.price === null || l.price < s.minRent || l.price > s.maxRent) return false;
   if (l.beds !== null && l.beds < s.minBeds) return false;
   if (l.baths !== null && l.baths < s.minBaths) return false;
   if (kmBetween(l, s) > s.radiusKm) return false;
   if (s.moveIn && l.availableOn && l.availableOn > s.moveIn) return false;
-  if (s.avoid.some(f => l.features.includes(f))) return false;
+  if (s.avoid.some(f => l.features.includes(f as Feature) || l.is?.includes(f))) return false;
   const words = `${l.title} ${l.body}`.toLowerCase();
   return !s.hideWords.some(w => words.includes(w.toLowerCase()));
 }
@@ -56,7 +57,8 @@ export type Compared = {
   usual: number | null; // the middle rent of homes with as many bedrooms. null: too few to say
   ticks: BestBy[]; // what it does better on than most
 };
-type Facts = { price: number; beds: number | null; km: number; sqft: number | null; features: Feature[] };
+// far: minutes for whoever has the longest trip, or just km when there are no places to get to
+type Facts = { price: number; beds: number | null; far: number; sqft: number | null; features: Feature[] };
 
 const ENOUGH = 4; // homes of one size, to say what's usual for it
 const inOrder = (list: number[]) => list.sort((a, b) => a - b);
@@ -71,14 +73,14 @@ function middle(list: number[]): number {
 // usual for its bedrooms, distance and size are in the best third, and extras
 // means two or more.
 export function comparer(others: Facts[], bestBy: BestBy[]): (h: Facts) => Compared {
-  const near = at(inOrder(others.map(o => o.km)), 1 / 3) ?? -1;
+  const near = at(inOrder(others.map(o => o.far)), 1 / 3) ?? -1;
   const big = at(inOrder(others.flatMap(o => (o.sqft && o.sqft > 0 ? [o.sqft] : []))), 2 / 3) ?? Infinity;
   return h => {
     const sameSize = h.beds === null ? [] : others.filter(o => o.beds === h.beds);
     const usual = h.price > 0 && sameSize.length >= ENOUGH ? Math.round(middle(sameSize.map(o => o.price))) : null;
     const good: Record<BestBy, boolean> = {
       rent: usual !== null && h.price <= usual * 0.9,
-      close: h.km < near,
+      close: h.far < near,
       space: (h.sqft ?? 0) > big,
       extras: EXTRAS.filter(f => h.features.includes(f)).length >= 2,
     };

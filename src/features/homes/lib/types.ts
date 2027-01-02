@@ -1,3 +1,5 @@
+import type { Form } from "./reading.ts";
+
 // The home finder's shapes and settings, shared by the page, the server and
 // the tests (plain TS, Node runs it).
 
@@ -28,6 +30,12 @@ export const BEST_BY_NAMES: Record<BestBy, string> = {
   extras: "laundry, parking, ac",
 };
 
+// What can be left out of every search: an extra, or something the posting's
+// own words say (reading.ts).
+export const AVOIDS = [...FEATURES, "basement", "nogroups"] as const;
+export type Avoid = (typeof AVOIDS)[number];
+export const AVOID_NAMES: Record<Avoid, string> = { ...FEATURE_NAMES, basement: "basement suites", nogroups: "no groups allowed" };
+
 // Where, and what: each search I keep has its own.
 export type HomeSearch = {
   place: string; // a neighbourhood, a map link or "lat, lon"
@@ -43,7 +51,7 @@ export type HomeSearch = {
 
 // The same for every search.
 export type HomeRules = {
-  avoid: Feature[]; // no listings that say they have it
+  avoid: Avoid[]; // no listings that say they have it
   hideWords: string[]; // in the title or description
   minPhotos: number;
   sources: Source[];
@@ -97,4 +105,5 @@ export type Found = {
   // false until the listing's own page has been read (craigslist's search
   // results have no photos)
   complete: boolean;
+  form: Form | null; // what else the site's own form says
 };

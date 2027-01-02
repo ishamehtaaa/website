@@ -50,7 +50,7 @@ export const Icon = ({ of }: { of: keyof typeof DRAWINGS }) => (
   </svg>
 );
 
-// How far, how big, and what's in it. Filled in where it beats most homes.
+// How far (until there are trips to show), how big, and what's in it. Filled in where it beats most homes.
 // On a card, pressing an extra keeps only the homes that have it.
 export function Facts({ home: h, has = [], onHas }: { home: HomeView; has?: Feature[]; onHas?: (f: Feature) => void }) {
   const close = h.ticks.includes("close");
@@ -58,10 +58,12 @@ export function Facts({ home: h, has = [], onHas }: { home: HomeView; has?: Feat
   const good = cx(h.ticks.includes("extras") && "good");
   return (
     <ul className="hm-facts">
-      <li className={cx(close && "good")} title={close ? "closer than most" : "distance"}>
-        <Icon of="close" />
-        {h.km.toFixed(1)} km
-      </li>
+      {!h.trips.length && (
+        <li className={cx(close && "good")} title={close ? "closer than most" : "distance"}>
+          <Icon of="close" />
+          {h.km.toFixed(1)} km
+        </li>
+      )}
       {h.sqft !== null && h.sqft > 0 && (
         <li className={cx(space && "good")} title={space ? "bigger than most" : "size"}>
           <Icon of="space" />

@@ -14,7 +14,8 @@ import { HttpError, route, YEAR, type Handler } from "./http";
 // Friends get in with a link instead: /friend/<FRIEND_KEY> sets a signed
 // friend cookie (keyed off FRIEND_KEY, so changing it signs every friend out).
 // Friends can look at every page but money and the ones for changing things,
-// and use the utils. All they can change is "been there" on a home.
+// and use the utils. All they can change is "been there" on a home, and where
+// people need to get to from one.
 
 export const SESSION_COOKIE = "session";
 

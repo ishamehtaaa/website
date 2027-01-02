@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Out } from "@/components/out";
-import { FEATURE_NAMES } from "@/features/homes/lib/types";
+import type { Place } from "@/features/homes/lib/trips";
 import type { HomeView } from "@/features/homes/server/homes";
 import { Marks, type Change } from "./homes";
 import { canReach, GetInTouch } from "./contact";
 import { Facts, MoveIn, RentGap } from "./facts";
+import { PostingSays, TripTable, WorthChecking } from "./places";
 import { NOTES, type SheetNotes } from "@/features/homes/lib/sheet";
 import { dollars, googleMap, rentOf, rooms } from "@/features/homes/lib/say";
 
@@ -33,7 +34,8 @@ function withContactLink({ about, links }: HomeView) {
 // list stays put underneath.
 export function HomeDetail({
   home: h,
-  place,
+  places,
+  near,
   moveIn,
   today,
   spot,
@@ -48,7 +50,8 @@ export function HomeDetail({
   onShare,
 }: {
   home: HomeView;
-  place: string;
+  places: Place[]; // where people need to get to
+  near: string; // the middle of the search
   moveIn: string | null;
   today: string;
   spot: string | null; // "3 of 10"
@@ -155,6 +158,9 @@ export function HomeDetail({
             </div>
             <Marks home={h} owner={owner} onMark={onMark} />
 
+            <WorthChecking home={h} />
+            <TripTable home={h} places={places} />
+
             {canReach(h) && <GetInTouch home={h} moveIn={moveIn} today={today} />}
 
             <div className="hm-links">
@@ -199,7 +205,7 @@ export function HomeDetail({
             <section>
               <h2 className="shead">where</h2>
               <p>
-                <b>{h.hood}</b>, {h.km < 0.3 ? `right by ${place}` : `${h.km.toFixed(1)} km ${h.way} of ${place}`}
+                <b>{h.hood}</b>, {h.km < 0.3 ? `right by ${near}` : `${h.km.toFixed(1)} km ${h.way} of ${near}`}
               </p>
               {h.address && <p>{h.address}</p>}
               {h.rough && <p className="hint">approximate</p>}
@@ -213,12 +219,7 @@ export function HomeDetail({
               </div>
             </section>
 
-            {h.features.length > 0 && (
-              <section>
-                <h2 className="shead">what it has</h2>
-                <p>{h.features.map(f => FEATURE_NAMES[f]).join(", ")}</p>
-              </section>
-            )}
+            <PostingSays home={h} />
 
             {h.about && (
               <section>

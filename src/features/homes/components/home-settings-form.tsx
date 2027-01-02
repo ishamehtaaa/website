@@ -2,7 +2,7 @@
 import { Chips } from "@/components/chips";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { BEST_BY, BEST_BY_NAMES, FEATURE_NAMES, FEATURES, SOURCES, type HomeRules } from "@/features/homes/lib/types";
+import { AVOID_NAMES, AVOIDS, BEST_BY, BEST_BY_NAMES, SOURCES, type HomeRules } from "@/features/homes/lib/types";
 import { api } from "@/lib/api";
 import { submitOnModEnter, useSave } from "@/lib/hooks";
 import { flip } from "@/lib/lists";
@@ -59,10 +59,10 @@ export function HomeSettingsForm({ initial }: { initial: HomeRules }) {
       <p className="note">these count for every search. where, rent and rooms are on the homes page</p>
       <section>
         <h2 className="shead">leave out</h2>
-        {chips("homes with", FEATURES, draft.avoid, avoid => set({ avoid }), f => FEATURE_NAMES[f])}
+        {chips("homes with", AVOIDS, draft.avoid, avoid => set({ avoid }), f => AVOID_NAMES[f])}
         <label>
           <span className="label">hide listings that say</span>
-          <input value={words} placeholder="basement, short term" onChange={e => setWords(e.target.value)} />
+          <input value={words} placeholder="shared kitchen, short term" onChange={e => setWords(e.target.value)} />
           <span className="hint">words with commas between</span>
         </label>
         {num("minPhotos", "homes with fewer photos than")}

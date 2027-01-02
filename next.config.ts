@@ -8,6 +8,8 @@ const config: NextConfig = {
   serverExternalPackages: ["better-sqlite3"],
   // the database lives in a volume; never copy a local one into the build
   outputFileTracingExcludes: { "*": ["data/**"] },
+  // the homes page reads its street map and timetable from disk
+  outputFileTracingIncludes: { "/homes": ["src/features/homes/maps/*"] },
 
   async headers() {
     return [

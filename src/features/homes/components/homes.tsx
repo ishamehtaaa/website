@@ -9,6 +9,7 @@ import { Tabs } from "@/components/tabs";
 import { TopBar } from "@/components/top-bar";
 import { changesFrom, placeName } from "@/features/homes/lib/search";
 import { FEATURES, type Feature, type HomeSettings } from "@/features/homes/lib/types";
+import type { Place } from "@/features/homes/lib/trips";
 import { byFree, filtered, freeWhen, homesIn, matching, NO_FILTERS, readView, sameFilters, SORTS, TABS, viewQuery, type Kept, type Search, type View } from "@/features/homes/lib/view";
 import { api } from "@/lib/api";
 import { PHONE, usePopover } from "@/lib/hooks";
@@ -22,6 +23,7 @@ import { Facts, MoveIn, RentGap } from "./facts";
 import { HomeDetail } from "./home-detail";
 import { HomesMap } from "./homes-map";
 import { KeptSearches } from "./kept";
+import { Checks, PlacesToGo, Trips } from "./places";
 import { Shore } from "./shore";
 import { dollars, freeOn, rentOf, rooms } from "@/features/homes/lib/say";
 
@@ -210,7 +212,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
   const ranks = new Map(view.tab === "best" ? homesIn(homes, { ...view, sort: SORTS[0] }, now).map((h, i) => [h.id, i + 1]) : []);
   const spot = open ? shown.findIndex(h => h.id === open.id) : -1;
   const card = (h: HomeView) => (
-    <Card key={h.id} home={h} today={today} moveIn={s.moveIn} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} has={view.has} onHas={flipHas} />
+    <Card key={h.id} home={h} places={state.places} today={today} moveIn={s.moveIn} rank={ranks.get(h.id) ?? null} lit={picked.includes(h.id)} onOpen={() => openHome(h.id)} onHover={on => setHot(on ? h.id : null)} owner={owner} onMark={to => mark(h, to)} has={view.has} onHas={flipHas} />
   );
 
   const status = (
@@ -243,7 +245,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       <main>
         <div className="hm-top">
           {(owner || kept.length > 1) && <KeptSearches kept={kept} at={at} changed={changed} owner={owner} onPick={k => pick(k)} onKeep={keep} onUpdate={update} onRename={rename} onRemove={remove} />}
-          <Afloat asked={asked} kept={at} view={view} places={places} owner={owner} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
+          <PlacesToGo places={state.places} owner={owner} onChange={() => router.refresh()} />
+          <Afloat asked={asked} kept={at} view={view} places={places} owner={owner} trips={state.places.length > 0} areas={withPicked(areas, view.area)} has={has} frees={frees} counts={counts} onAsk={part => ask(part, "replace")} onChange={change} />
           <Shore homes={shown} min={asked.minRent} max={asked.maxRent} hot={hot} onPick={(minRent, maxRent) => ask({ minRent, maxRent }, "replace")} onOpen={openHome} onHover={setHot} />
         </div>
         <div className="hm-body" ref={body} data-map={view.map || undefined} aria-busy={loading}>
@@ -267,7 +270,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
                   </button>
                 </span>
               )}
-              <SortBy value={view.sort} onPick={sort => change({ sort })} />
+              <SortBy value={view.sort} trips={state.places.length > 0} onPick={sort => change({ sort })} />
               <button type="button" className="chip hm-switch" onClick={() => (setPicked([]), go({ map: !view.map }, "push"))}>
                 {view.map ? "list" : "map"}
               </button>
@@ -298,7 +301,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
           </div>
 
           <div className="hm-where">
-            <HomesMap homes={shown} middle={s} radiusKm={s.radiusKm} picked={picked} hot={hot} onPick={setPicked} />
+            <HomesMap homes={shown} places={state.places} middle={s} radiusKm={s.radiusKm} picked={picked} hot={hot} onPick={setPicked} />
             {picked.length > 0 && (
               <div className="hm-picked">
                 <div className="hm-picked-head">
@@ -317,7 +320,8 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
       {open && (
         <HomeDetail
           home={open}
-          place={placeName(s.place)}
+          places={state.places}
+          near={placeName(s.place)}
           moveIn={s.moveIn}
           today={today}
           spot={spot < 0 ? null : `${spot + 1} of ${shown.length}`}
@@ -339,6 +343,7 @@ export function Homes({ state, today, owner, places }: { state: Omit<HomesState,
 // The whole card opens the home. Its marks sit on top of that.
 function Card({
   home: h,
+  places,
   today,
   moveIn,
   rank,
@@ -351,6 +356,7 @@ function Card({
   onHas,
 }: {
   home: HomeView;
+  places: Place[];
   today: string;
   moveIn: string | null;
   rank: number | null; // among the best
@@ -388,8 +394,10 @@ function Card({
         </p>
         <p className="hm-rooms">{rooms({ ...h, sqft: null })}</p>
         <p>{(h.sheet && h.address) || h.hood}</p>
+        <Checks home={h} />
         <Stage home={h} moveIn={moveIn} today={today} />
         <p className="hm-free">{freeOn(h, today)}</p>
+        <Trips home={h} places={places} />
         <Facts home={h} has={has} onHas={onHas} />
         <Marks home={h} owner={owner} onMark={onMark} />
       </div>

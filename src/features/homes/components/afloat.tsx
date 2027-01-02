@@ -5,6 +5,7 @@ import { DateInput } from "@/components/date-input";
 import { freeName, freeShort } from "@/features/homes/lib/say";
 import { placeAt, placeName } from "@/features/homes/lib/search";
 import { FEATURES, type Feature } from "@/features/homes/lib/types";
+import { WITHIN } from "@/features/homes/lib/trips";
 import { byFree, SORTS, type Kept, type Search, type Sort, type View } from "@/features/homes/lib/view";
 import { dayText } from "@/lib/dates";
 import { flip } from "@/lib/lists";
@@ -19,7 +20,7 @@ const BATHS = [1, 1.5, 2, 2.5, 3, 4];
 const FAR = [1, 2, 3, 5, 8, 10, 15, 25];
 const upTo = (steps: number[], ...own: number[]) => [...new Set([...steps, ...own])].sort((a, b) => a - b);
 
-const SORTED: Record<Sort, string> = { "best first": "best first", "move-in": "soonest first", newest: "newest first", cheapest: "cheapest first", closest: "closest first", biggest: "biggest first" };
+const SORTED: Record<Sort, string> = { "best first": "best first", "move-in": "soonest first", newest: "newest first", cheapest: "cheapest first", closest: "closest first", "shortest trips": "shortest trips", biggest: "biggest first" };
 
 // When it has to be free, and what to call that.
 function whenOf(s: Asked, v: View): [string, string] {
@@ -37,6 +38,7 @@ export function Afloat({
   view,
   places,
   owner,
+  trips,
   areas,
   has,
   frees,
@@ -49,6 +51,7 @@ export function Afloat({
   view: View;
   places: string[];
   owner: boolean;
+  trips: boolean; // there's somewhere to get to
   areas: string[];
   has: Feature[]; // the extras worth offering
   frees: string[]; // and the move-in months
@@ -69,7 +72,7 @@ export function Afloat({
       <Thing label="baths" art={<Tub />} says={`${s.minBaths}+`} note="baths" on={changed("minBaths")}>
         <Perch label="bathrooms" who="whale" value={s.minBaths} options={upTo(BATHS, s.minBaths)} onPick={minBaths => onAsk({ minBaths })} />
       </Thing>
-      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : `${s.radiusKm} km`} note={view.area ?? placeName(s.place)} on={view.area !== filters.area || changed("radiusKm", "place")}>
+      <Thing label="where" art={<i className="hm-turtle" />} says={view.area ? "only" : view.within ? `${view.within} min` : `${s.radiusKm} km`} note={view.area ?? (view.within ? "trips at most" : placeName(s.place))} on={view.area !== filters.area || view.within !== filters.within || changed("radiusKm", "place")}>
         <Slide label="distance" names={["how far"]} show={([i]) => `within ${far[i]} km`} value={[far.indexOf(s.radiusKm)]} max={far.length - 1} step={1} onPick={([i]) => onAsk({ radiusKm: far[i] })}>
           <span className="hm-turtle" />
         </Slide>
@@ -93,6 +96,21 @@ export function Afloat({
             ))}
           </select>
         </label>
+        {(trips || view.within !== null) && (
+          <div className="hm-row" role="group" aria-label="trips at most">
+            <p>trips at most</p>
+            <div className="chips">
+              <Chip on={view.within === null} onClick={() => onChange({ within: null })}>
+                any
+              </Chip>
+              {WITHIN.map(m => (
+                <Chip key={m} on={view.within === m} onClick={() => onChange({ within: m })}>
+                  {m} min
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
       </Thing>
       <Thing label="move-in" art={<Buoy />} says={when} note={whenNote} on={String(view.free) !== String(filters.free) || changed("moveIn")}>
         <label className="hm-row side">
@@ -167,7 +185,7 @@ const Panel = ({ label, pop, children }: { label: string; pop: ReturnType<typeof
 );
 
 // The list's order, by the tabs. Phones have room for the drawing only.
-export function SortBy({ value, onPick }: { value: Sort; onPick: (sort: Sort) => void }) {
+export function SortBy({ value, trips, onPick }: { value: Sort; trips: boolean; onPick: (sort: Sort) => void }) {
   const pop = usePopover();
   return (
     <>
@@ -179,7 +197,7 @@ export function SortBy({ value, onPick }: { value: Sort; onPick: (sort: Sort) =>
       </button>
       <Panel label="sort" pop={pop}>
         <div className="hm-row chips">
-          {SORTS.map(o => (
+          {SORTS.filter(o => trips || o === value || o !== "shortest trips").map(o => (
             <Chip key={o} on={o === value} onClick={() => onPick(o)}>
               {SORTED[o].replace(" first", "")}
             </Chip>

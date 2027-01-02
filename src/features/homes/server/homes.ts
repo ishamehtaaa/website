@@ -1,26 +1,37 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
+import Anthropic from "@anthropic-ai/sdk";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from "drizzle-orm";
 import { getDb, t } from "@/db";
 import { fits, groupSame, comparer, type Compared } from "@/features/homes/lib/match";
 import { reachIn, type Reach } from "@/features/homes/lib/contact";
 import { addressIn, kmBetween, neighbourhood, wayFrom } from "@/features/homes/lib/places";
-import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readZumper, zumperSearches } from "@/features/homes/lib/read";
+import { craigslistSearch, kijijiSearches, readCraigslistListing, readCraigslistSearch, readKijiji, readKijijiListing, readZumper, readZumperListing, zumperSearches, type Page } from "@/features/homes/lib/read";
+import { inOrder, missingFrom, NO_GROUPS, questionsFor, readPosting, together, type Check, type Fact, type Missing, type Reading } from "@/features/homes/lib/reading";
+import { longest, type Place, type Trip } from "@/features/homes/lib/trips";
 import { isRough, passedOn, readSheet, roughly, sheetCsv, streetIn, type SheetNotes } from "@/features/homes/lib/sheet";
-import { BEST_BY, DEFAULTS, FEATURES, SOURCES, type Feature, type Found, type From, type HomeRules, type HomeSettings, type Source } from "@/features/homes/lib/types";
+import { AVOIDS, BEST_BY, DEFAULTS, FEATURES, SOURCES, type Avoid, type Feature, type Found, type From, type HomeRules, type HomeSettings, type Source } from "@/features/homes/lib/types";
 import { covers, FARTHEST, placeAt, VANCOUVER, withSearch } from "@/features/homes/lib/search";
 import { filtersOf, NAME_LENGTH, readView, searchQuery, viewQuery, type Kept, type Search } from "@/features/homes/lib/view";
 import { freeFrom, shortTerm } from "@/features/homes/lib/words";
+import { lookUp } from "./address";
+import { askAbout, canAsk, hashOf } from "./ask";
 import { photoPrints } from "./home-photos";
+import { keepTimetableFresh, listPlaces, tripsFor } from "./trips";
+import { claudeError } from "@/server/claude";
 import { HttpError, numberIn, optionalText, requiredText } from "@/server/http";
 
 // The home finder: every so often, look at each listing site for homes that
-// fit my settings, read the new ones, and pick out the best. Goes gently: one
+// fit my settings, read the new ones, and pick out the best. Each posting is
+// read by rule (lib/reading.ts). Goes gently: one
 // page at a time with a pause between, only new listings are
 // opened, and a site that says no is left alone for hours.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const OPEN_PER_CHECK = 30; // listings' own pages read in one check
+// listings' own pages read in one check. The other two already say most of it in
+// their results, and turn away anyone who asks for a lot of pages
+const OPEN_PER_CHECK: Record<Source, number> = { craigslist: 30, zumper: 6, kijiji: 6 };
+const ASK_PER_CHECK = 15; // postings Claude is asked about
 const MAX_TRIES = 3; // at opening a listing
 const LEAVE_ALONE = 6 * HOUR; // after a site turns us away
 const SOONEST = 2 * 60_000; // between checks, however often I press the button
@@ -57,7 +68,7 @@ export function saveHomeSettings(changes: Record<string, unknown>): HomeRules {
   if (sheet && !sheetCsv(sheet)) throw new HttpError(400, "that isn't a Google Sheets link");
   const words = Array.isArray(input.hideWords) ? input.hideWords : [];
   const next: HomeRules = {
-    avoid: listOf(input.avoid, FEATURES),
+    avoid: listOf(input.avoid, AVOIDS),
     hideWords: [...new Set(words.map(w => optionalText(w, 60)).filter(w => w !== null))].slice(0, 50),
     minPhotos: Math.round(numberIn(input.minPhotos, 1, 20, "photos")),
     sources: listOf(input.sources, SOURCES),
@@ -153,6 +164,44 @@ function remember(search: HomeSettings): boolean {
 
 // ---- the page ----
 
+// What a posting says, by rule, with Claude's answers where the rules couldn't
+// tell. Kept until the posting changes, since the page asks every few seconds.
+type Known = { l: Listing; said: string; reading: Reading };
+const known = new Map<number, Known>();
+function readingOf(l: Listing): Reading {
+  const said = JSON.stringify([l.price, l.beds, l.baths, l.form, l.answers]);
+  const old = known.get(l.id);
+  if (old && old.said === said && old.l.body === l.body && old.l.title === l.title) return old.reading;
+  // one from before its form was kept still has its extras
+  const extras = Object.fromEntries(l.features.flatMap(f => (f === "ac" ? [] : [[f, { laundry: "suite", parking: "included", pets: "ok", furnished: "yes" }[f]]])));
+  const reading = readPosting({ ...l, form: l.form ?? extras });
+  if (l.answers && l.answers.of === hashOf(l)) {
+    const answered = l.answers.facts.filter(f => reading.open.includes(f.topic));
+    reading.facts = inOrder([...reading.facts, ...answered]);
+    reading.open = reading.open.filter(topic => !answered.some(f => f.topic === topic));
+  }
+  if (known.size > 3000) known.clear();
+  known.set(l.id, { l, said, reading });
+  return reading;
+}
+
+// The posting with what its words say filled in, for matching it to a search.
+// Only the rules count here, so a wrong guess of Claude's can't hide a home.
+type Read = Listing & { reading: Reading; is: Avoid[] };
+function read(l: Listing): Read {
+  const reading = readingOf(l);
+  const says = (topic: Fact["topic"], value: string) => reading.facts.some(f => f.topic === topic && f.value === value && f.by !== "claude");
+  const also: Partial<Record<Feature, boolean>> = { laundry: says("laundry", "suite"), parking: says("parking", "included"), pets: says("pets", "ok"), furnished: says("furnished", "yes") };
+  return {
+    ...l,
+    reading,
+    // a date left out of the form is often in the words
+    availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)),
+    features: FEATURES.filter(f => l.features.includes(f) || also[f]),
+    is: [...(says("kind", "basement") ? (["basement"] as const) : []), ...(reading.who.some(w => NO_GROUPS.includes(w.says)) ? (["nogroups"] as const) : [])],
+  };
+}
+
 export type HomeView = Compared & {
   id: number;
   ids: number[]; // every posting of it
@@ -183,6 +232,12 @@ export type HomeView = Compared & {
   sheet: SheetNotes | null; // its row in the rental sheet
   called: string | null; // what the sheet calls it
   passed: boolean; // crossed off there
+  facts: Fact[]; // what its postings say, and the words that say it
+  who: Check[]; // who they will and won't rent to
+  checks: Check[]; // worth checking
+  missing: Missing[]; // what none of them say, or not clearly
+  asks: string[]; // so what to ask
+  trips: Trip[]; // to everyone's places
 };
 
 export type HomesState = {
@@ -193,6 +248,7 @@ export type HomesState = {
   checkedAt: string | null;
   checking: boolean;
   sheet: string | null; // the link to it
+  places: Place[]; // where people need to get to
   trouble: { source: From; error: string; waitUntil: string | null }[];
 };
 
@@ -221,18 +277,20 @@ export function homesState(id: number | null, search: Search): HomesState {
   const linked = sheetLinks();
   // these stay on the page whatever else changes
   const keeps = (l: Listing) => l.mark === "saved" || l.been || (l.source === "sheet" ? listed(l) : linked.has(l.url));
-  const wanted = (l: Listing) => fits(l, s) && l.photos.length >= s.minPhotos;
+  const wanted = (l: Read) => fits(l, s) && l.photos.length >= s.minPhotos;
   const up = and(inArray(col.source, s.sources), or(...s.sources.map(source => and(eq(col.source, source), gte(col.lastSeen, upSince(source))))));
   const all = getDb().select().from(col)
     .where(or(eq(col.mark, "saved"), eq(col.been, true), inSheet, inArray(col.url, [...linked]), and(up, eq(col.complete, true), gte(col.price, s.minRent), lte(col.price, s.maxRent))))
     .all()
-    // a date left out of the form is often in the words
-    .map(l => ({ ...l, availableOn: l.availableOn ?? freeFrom(`${l.title}\n${l.body}`, l.firstSeen.slice(0, 10)) }))
+    .map(read)
     .filter(l => keeps(l) || wanted(l));
   // the posting with the most photos speaks for its group
   all.sort((a, b) => b.photos.length - a.photos.length || Number(a.source === "sheet") - Number(b.source === "sheet") || a.id - b.id);
   // one posting saying it's short term is enough to drop the home
   const kept = groupSame(all).filter(g => g.some(keeps) || !g.some(l => shortTerm(l.title, l.body, l.firstSeen.slice(0, 10))));
+  const places = listPlaces();
+  const tripsOf = tripsFor(places);
+  const twins = samePhotos(kept);
   const found = kept.map((group): Omit<HomeView, keyof Compared> => {
     const [l] = group;
     const row = group.find(g => g.source === "sheet" && listed(g));
@@ -248,8 +306,11 @@ export function homesState(id: number | null, search: Search): HomesState {
     const beds = l.beds ?? row?.beds ?? null;
     const baths = l.baths ?? row?.baths ?? null;
     const availableOn = group.find(g => g.availableOn)?.availableOn ?? null;
+    const reading = together(posts.map(g => g.reading));
     // a row of the sheet can have no photos or rent, which doesn't count against it
-    const whole = { ...l, price: Number.isFinite(price) ? price : s.minRent, beds, baths, availableOn, features };
+    const twin = twins.get(group);
+    const checks = twin ? [...reading.checks, { says: `the same photos are on another home ${Math.round(twin)} km away`, quote: null }] : reading.checks;
+    const whole = { ...l, is: group.flatMap(g => g.is), price: Number.isFinite(price) ? price : s.minRent, beds, baths, availableOn, features };
     return {
       id: l.id,
       ids: group.map(g => g.id),
@@ -283,10 +344,23 @@ export function homesState(id: number | null, search: Search): HomesState {
       sheet: row?.sheet ?? null,
       called: row?.title ?? null,
       passed: passedOn(row?.sheet ?? null),
+      facts: reading.facts,
+      who: reading.who,
+      checks,
+      missing: posts.length ? missingFrom(reading.facts, posts.flatMap(g => g.reading.open)) : [],
+      asks: posts.length ? questionsFor({ facts: reading.facts, checks, availableOn }) : [],
+      // one that could be anywhere in the city has no trips to speak of
+      trips: isRough(l) && l.lat === VANCOUVER_ROUGHLY.lat && l.lon === VANCOUVER_ROUGHLY.lon ? [] : tripsOf(l),
     };
   });
-  const compare = comparer(found.filter(h => h.inSearch && h.price > 0 && !h.gone && !h.passed && h.mark !== "hidden"), s.bestBy);
-  const homes = found.map(h => ({ ...h, ...compare(h) }));
+  // close means a short trip for everyone, once there's somewhere to get to
+  const far = (h: (typeof found)[number]) => Math.min(longest(h.trips) ?? h.km, 9999);
+  const compare = comparer(found.filter(h => h.inSearch && h.price > 0 && !h.gone && !h.passed && h.mark !== "hidden").map(h => ({ ...h, far: far(h) })), s.bestBy);
+  const homes = found.map(h => {
+    const compared = compare({ ...h, far: far(h) });
+    const cheap = compared.usual !== null && h.price > 0 && h.price < compared.usual * TOO_CHEAP;
+    return { ...h, ...compared, checks: cheap ? [{ says: "much cheaper than the others its size, so see it before paying anything", quote: null }, ...h.checks] : h.checks };
+  });
   const checks = s.sources.map(src => sites.get(src)?.checkedAt).filter(c => c != null);
   return {
     homes,
@@ -299,11 +373,34 @@ export function homesState(id: number | null, search: Search): HomesState {
     checkedAt: checks.sort().at(-1) ?? null,
     checking: !!worker.__homesRun,
     sheet: s.sheet,
+    places,
     trouble: [...s.sources, ...(s.sheet ? (["sheet"] as const) : [])].flatMap(source => {
       const r = sites.get(source);
       return r?.error ? [{ source, error: r.error, waitUntil: r.waitUntil }] : [];
     }),
   };
+}
+
+const TOO_CHEAP = 0.6; // of the usual rent
+// Two or more of the same photos on homes that aren't near each other is how
+// a made-up listing looks. How far the nearest such home is, by group.
+function samePhotos(groups: Read[][]): Map<Read[], number> {
+  const by = new Map<string, Read[][]>();
+  for (const group of groups) {
+    for (const print of new Set(group.flatMap(g => g.prints ?? []))) {
+      // a nearly blank picture looks like any other
+      const bits = BigInt(`0x${print}`).toString(2).replaceAll("0", "").length;
+      if (bits >= 12 && bits <= 52) by.set(print, [...(by.get(print) ?? []), group]);
+    }
+  }
+  const shared = new Map<Read[], Map<Read[], number>>();
+  for (const same of by.values()) for (const a of same) for (const b of same) if (a !== b) shared.set(a, (shared.get(a) ?? new Map()).set(b, (shared.get(a)?.get(b) ?? 0) + 1));
+  return new Map(
+    [...shared].flatMap(([a, others]) => {
+      const km = [...others].filter(([, n]) => n >= 2).map(([b]) => kmBetween(a[0], b[0])).filter(k => k >= 3);
+      return km.length ? [[a, Math.min(...km)] as const] : [];
+    }),
+  );
 }
 
 export function markHomes(ids: unknown, { mark, been }: { mark?: unknown; been?: unknown }) {
@@ -332,7 +429,10 @@ async function page(url: string): Promise<string> {
   if (res.status === 403 || res.status === 429) throw new TurnedAway(`turned this server away (${res.status})`);
   if (res.status === 404 || res.status === 410) throw new Gone("isn't there any more");
   if (!res.ok) throw new Error(`answered with an error (${res.status})`);
-  return res.text();
+  const html = await res.text();
+  // a page that wants to see a browser run its script first
+  if (html.length < 20_000 && /\/_fs-ch-|challenge-platform|captcha/i.test(html)) throw new TurnedAway("turned this server away (it wants to see a browser)");
+  return html;
 }
 
 async function search(source: Source, wanted: HomeSettings[]): Promise<Found[]> {
@@ -382,14 +482,20 @@ function store(found: Found[], wanted: HomeSettings[]) {
       const old = tx.select().from(t.homeListings).where(key).get();
       if (!old) {
         if (fitsAny(l, wanted) || linked.has(l.url)) tx.insert(t.homeListings).values({ ...l, price: l.price && Math.round(l.price), firstSeen: at, lastSeen: at }).run();
-      } else if (l.complete) {
-        tx.update(t.homeListings)
-          .set({ ...l, price: l.price && Math.round(l.price), lastSeen: at })
-          .where(key)
-          .run();
+        continue;
+      }
+      const price = l.price && Math.round(l.price);
+      // one that was changed gets its own page read again
+      const changed = old.full && (old.title !== l.title || old.price !== price);
+      const again = changed ? { full: false, openTries: 0 } : {};
+      if (l.complete) {
+        // its own page had all the words. The results only have the start of them
+        const { body, availableOn, ...rest } = l;
+        const words = old.full ? (availableOn ? { availableOn } : {}) : { body, availableOn };
+        tx.update(t.homeListings).set({ ...rest, ...words, ...again, price, lastSeen: at }).where(key).run();
       } else {
         // the rest came from its own page
-        tx.update(t.homeListings).set({ title: l.title, price: l.price, url: l.url, lastSeen: at }).where(key).run();
+        tx.update(t.homeListings).set({ title: l.title, price, url: l.url, ...again, lastSeen: at }).where(key).run();
       }
     }
   });
@@ -416,28 +522,85 @@ async function checkSource(source: Source, wanted: HomeSettings[]) {
     store(found, wanted);
     note(source, { okAt: started, error: null, waitUntil: null });
     console.log(`homes: ${source}: ${found.length} listings, ${found.filter(l => fitsAny(l, wanted)).length} fit`);
-    if (source === "craigslist") await openListings(wanted, new Set(found.map(l => l.sourceId)));
+    await openListings(source, wanted, new Set(found.map(l => l.sourceId)));
   } catch (err) {
     noteTrouble(source, err);
   }
 }
 
-// Craigslist's search has no photos, so each new listing that fits is opened, once.
-async function openListings(wanted: HomeSettings[], live: Set<string>) {
+const PAGES: Record<Source, (html: string, l: Listing) => Page> = {
+  craigslist: html => readCraigslistListing(html, vancouverToday()),
+  zumper: (html, l) => readZumperListing(html, l.sourceId),
+  kijiji: (html, l) => readKijijiListing(html, l.sourceId),
+};
+
+// Each new listing that fits has its own page opened, once. Craigslist's
+// results have no photos, and the others cut the description short.
+async function openListings(source: Source, wanted: HomeSettings[], live: Set<string>) {
+  if ((shut.get(source) ?? 0) > Date.now()) return;
   const linked = sheetLinks();
   const rows = getDb().select().from(t.homeListings)
-    .where(and(eq(t.homeListings.source, "craigslist"), eq(t.homeListings.complete, false))).all()
+    .where(and(eq(t.homeListings.source, source), eq(t.homeListings.full, false))).all()
     .filter(l => live.has(l.sourceId) && l.openTries < MAX_TRIES && l.mark !== "hidden" && (fitsAny(l, wanted) || linked.has(l.url)))
-    .slice(0, OPEN_PER_CHECK);
+    // ones that don't show until they've been read go first, then the newest
+    .sort((a, b) => Number(a.complete) - Number(b.complete) || b.firstSeen.localeCompare(a.firstSeen))
+    .slice(0, OPEN_PER_CHECK[source]);
   for (const l of rows) {
     const set = (values: Partial<Listing>) => getDb().update(t.homeListings).set(values).where(eq(t.homeListings.id, l.id)).run();
     await pause();
     try {
-      set(readCraigslistListing(await page(l.url)));
+      set({ ...PAGES[source](await page(l.url), l), full: true, openTries: 0 });
     } catch (err) {
-      if (err instanceof TurnedAway) throw err;
+      if (err instanceof TurnedAway) {
+        // craigslist is nothing without its pages. The others' results still do
+        if (source === "craigslist") throw err;
+        shut.set(source, Date.now() + LEAVE_ALONE);
+        console.error(`homes: ${source} won't open its listings for now`);
+        return;
+      }
       set({ openTries: err instanceof Gone ? MAX_TRIES : l.openTries + 1 });
       if (!(err instanceof Gone)) console.error(`homes: couldn't read ${l.url}:`, err);
+    }
+  }
+}
+const shut = new Map<Source, number>(); // sites that turned us away from a listing, until when
+const vancouverToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+
+// The very last step: what the rules couldn't tell from a posting, in the
+// searches I keep. Without Claude the page just says it isn't clear.
+async function askTheRest(kept: HomeSettings[], since: string) {
+  if (!canAsk()) return;
+  const perDay = Number(process.env.HOMES_READS_PER_DAY) || 40;
+  const rows = getDb().select().from(t.homeListings).where(and(ne(t.homeListings.source, "sheet"), eq(t.homeListings.complete, true))).all();
+  const dayAgo = new Date(Date.now() - DAY).toISOString();
+  let left = Math.min(ASK_PER_CHECK, perDay - rows.filter(l => l.answers && l.answers.at > dayAgo).length);
+  const answered = new Map(rows.flatMap(l => (l.answers && !l.answers.tries ? [[l.answers.of, l.answers] as const] : [])));
+  const ask = rows
+    .filter(l => l.full && l.mark !== "hidden" && (l.mark === "saved" || l.lastSeen >= since) && fitsAny(read(l), kept))
+    .sort((a, b) => Number(b.mark === "saved") - Number(a.mark === "saved") || b.firstSeen.localeCompare(a.firstSeen));
+  for (const l of ask) {
+    const of = hashOf(l);
+    const old = l.answers?.of === of ? l.answers : null;
+    if (old && (!old.tries || old.tries >= MAX_TRIES)) continue;
+    const { open } = readPosting(l);
+    if (!open.length) continue;
+    const save = (answers: NonNullable<Listing["answers"]>) => void getDb().update(t.homeListings).set({ answers }).where(eq(t.homeListings.id, l.id)).run();
+    // the same words posted twice are only asked about once
+    const same = answered.get(of);
+    if (same) {
+      save({ ...same, at: "" });
+      continue;
+    }
+    if (left-- <= 0) return;
+    try {
+      const answers = { of, facts: await askAbout(l, open), tries: 0, at: now() };
+      save(answers);
+      answered.set(of, answers);
+    } catch (err) {
+      console.error(`homes: couldn't ask about ${l.url}:`, claudeError(err));
+      // it's Claude that's out, not this posting, so leave the rest for next time
+      if (err instanceof Anthropic.APIError && !(err instanceof Anthropic.BadRequestError)) return;
+      save({ of, facts: [], tries: (old?.tries ?? 0) + 1, at: now() });
     }
   }
 }
@@ -479,7 +642,7 @@ async function readTheSheet() {
 }
 
 function storeSheet(csv: string, at: string) {
-  const rows = readSheet(csv, new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" }));
+  const rows = readSheet(csv, vancouverToday());
   const col = t.homeListings;
   getDb().transaction(tx => {
     const olds = tx.select().from(col).where(eq(col.source, "sheet")).all();
@@ -508,7 +671,8 @@ async function findRows(at: string) {
     let spot: { lat: number; lon: number } | null = null;
     if (street) {
       try {
-        spot = await lookUp(street);
+        const found = await lookUp(street);
+        spot = found && { lat: found.lat, lon: found.lon };
       } catch (err) {
         console.error("homes: couldn't look up an address:", err);
         return; // the rest wait for the next read
@@ -517,16 +681,6 @@ async function findRows(at: string) {
     }
     getDb().update(col).set({ ...spot, openTries: 1 }).where(eq(col.id, l.id)).run();
   }
-}
-
-async function lookUp(street: string): Promise<{ lat: number; lon: number } | null> {
-  const q = new URLSearchParams({ addressString: street, maxResults: "1", outputSRS: "4326" });
-  const res = await fetch(`https://geocoder.api.gov.bc.ca/addresses.json?${q}`, { signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`the address finder answered ${res.status}`);
-  const [best] = ((await res.json()) as { features?: { geometry: { coordinates: [number, number] }; properties: { score: number; matchPrecision: string } }[] }).features ?? [];
-  if (!best || best.properties.score < 60 || /^(STREET|LOCALITY|PROVINCE)$/.test(best.properties.matchPrecision)) return null;
-  const [lon, lat] = best.geometry.coordinates;
-  return kmBetween({ lat, lon }, VANCOUVER) <= FARTHEST ? { lat, lon } : null;
 }
 
 function syncSheet() {
@@ -544,6 +698,7 @@ async function check() {
   const sites = sourceRows();
   if (wanted[0].sources.some(source => (sites.get(source)?.okAt ?? "") >= started)) markSearched(queries, kept);
   await printPhotos(wanted);
+  await askTheRest(kept.map(k => loadHomeSettings(k.query)), started);
 }
 
 // Nothing's been looked for until a site has answered.
@@ -583,6 +738,7 @@ export function checkNow() {
 export function startHomes() {
   worker.__homesTimer ??= setInterval(() => {
     try {
+      keepTimetableFresh();
       const s = loadHomeSettings();
       const age = Date.now() - lastCheck();
       if (!s.paused && !worker.__homesRun && age >= (worker.__homesSoon ? SOONEST : s.everyMinutes * 60_000)) run();

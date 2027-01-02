@@ -48,6 +48,53 @@
     @media (prefers-reduced-motion: reduce) { .hm-pennant { transition: none; } }
   }
   .hm-naming { display: grid; gap: var(--space-4); }
+  /* someone for each person, wherever their trips show up */
+  .hm-creature {
+    flex: none;
+    display: inline-block;
+    width: 22px;
+    height: 16px;
+    background: center / contain no-repeat;
+    &.gull { background-image: var(--critter-gull); }
+    &.crab { background-image: var(--critter-crab); }
+    &.turtle { background-image: var(--critter-turtle); }
+    &.octopus { background-image: var(--critter-octopus); }
+    &.whale { background-image: var(--critter-whale); }
+    &.fish { background-image: var(--critter-fish); }
+  }
+  .hm-by { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  /* who needs to get where */
+  .hm-togo {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-6);
+    font-size: var(--text-sm);
+    @media (min-width: 961px) { padding-bottom: var(--space-4); }
+    > .textlink { min-height: 44px; }
+  }
+  .hm-goer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    > span { display: grid; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+    b { color: var(--strong); font-weight: 600; }
+    small { font-size: var(--text-xs); }
+    .hm-creature { width: 28px; height: 22px; transform-origin: bottom; }
+    &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+    @media (hover: hover) { &:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+    @media (prefers-reduced-motion: no-preference) { &:is(:hover, :focus-visible) .hm-creature { animation: hm-bob 1.4s ease-in-out infinite; } }
+  }
   .hm-afloat {
     --art: 38px;
     position: relative;
@@ -537,6 +584,25 @@
     li:has(.hm-extra) { margin-inline: -3px; }
     svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   }
+  /* how long it takes each person */
+  .hm-trips {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) auto;
+    justify-content: start;
+    gap: 2px var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 22px; }
+    span { overflow: hidden; color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
+    small { color: var(--muted); font-size: inherit; }
+    b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    &.good b { color: var(--accent); }
+  }
+  .hm-checks { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); color: var(--strong); }
+  .hm-pinch { display: flex; align-items: center; gap: 6px; }
+  .hm-checks .hm-pinch { color: var(--warn); .hm-creature { width: 18px; height: 13px; } }
   .hm-extra {
     box-sizing: border-box;
     width: 30px;
@@ -736,6 +802,24 @@
     dt { color: var(--muted); font-size: var(--text-sm); }
     dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
   }
+
+  /* the words an answer came from */
+  :is(.hm-notes, .hm-said) :is(q, small) { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-sm); }
+  .hm-notes .blank dd { color: var(--muted); }
+  .hm-said { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; color: var(--strong); }
+  .hm-triptable {
+    width: 100%;
+    margin-bottom: var(--space-2);
+    border-collapse: collapse;
+    th, td { padding: var(--space-2) 0 var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); font-weight: 400; text-align: right; vertical-align: top; white-space: nowrap; }
+    thead :is(th, td) { padding-top: 0; color: var(--muted); font-size: var(--text-sm); .hm-by { display: inline-block; margin-right: 5px; vertical-align: -4px; } }
+    tbody th { width: 100%; padding-left: 0; color: var(--strong); font-weight: 500; text-align: left; white-space: normal; > div { display: flex; gap: var(--space-2); } .hm-creature { margin-top: 3px; } .textlink { font-size: var(--text-sm); font-weight: 400; } }
+    tbody td { color: var(--muted); font-variant-numeric: tabular-nums; &.theirs { color: var(--strong); font-weight: 600; } }
+    small { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+    .hm-routes { display: block; }
+    @media (max-width: 480px) { thead .hm-by { display: none; } th, td { padding-left: var(--space-2); } }
+  }
+  .hm-goal .hm-creature { position: absolute; width: 34px; height: 26px; translate: -50% -50%; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
 
   /* ---- settings ---- */
   .hm-form { display: grid; gap: var(--space-6); }
