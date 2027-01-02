@@ -138,7 +138,7 @@
     grid-template-columns: 1fr;
     grid-template-areas: "name" "full";
     padding-right: 48px;
-    .tfull { display: block; grid-area: full; }
+    .tfull { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); grid-area: full; }
     :is(.twhen, .twhere, .tprice) { display: none; }
   }
   .tedit { position: absolute; top: var(--space-4); right: 0; padding: 2px 0; color: var(--muted); font-size: var(--text-sm); }
@@ -236,6 +236,17 @@
   .dbuy { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1); }
   .dact { display: flex; align-items: baseline; gap: var(--space-3); @media (min-width: 641px) { margin-left: var(--space-3); } }
   .deal { color: var(--positive); font-weight: 500; }
+  /* separate facts on a line: space between them, never commas */
+  .apart { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+  /* a booked trip's facts, each under its name */
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-8);
+    margin: var(--space-4) 0 0;
+    dt { font-size: var(--text-xs); color: var(--muted); }
+    dd { margin: 0; color: var(--strong); font-weight: 500; }
+  }
 
   /* its prices, as a tide */
   .dsea {

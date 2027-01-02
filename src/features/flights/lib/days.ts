@@ -8,6 +8,7 @@ export const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
 export const md = dayText; // Mar 14, 2026
 export const wd = (iso: string) => fmt(iso, { weekday: "short" }); // Sat
 export const wmd = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric", year: "numeric" }); // Sat, Mar 14, 2026
+export const wday = (iso: string) => `${wd(iso)} ${fmt(iso, { month: "short", day: "numeric" })}`; // Sat Mar 14
 
 // Nov 10 to 15, 2026, Jun 30 to Jul 5, 2026, Dec 28, 2026 to Jan 3, 2027
 export function mdRange(a: string, b: string): string {

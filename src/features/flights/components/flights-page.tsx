@@ -7,7 +7,7 @@ import { requireApp } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp } from "@/features/flights/server/briefs";
 import { loadFlights, type Fare, type FlightsData, type Health, type Level, type Stay, type StayGroup, type Trip } from "@/features/flights/server/flights";
 import { DAY, isoOf, dayMs } from "@/lib/dates";
-import { LEVEL_AT, LEVEL_LABEL, md, mdRange, wd, wmd } from "@/features/flights/lib/days";
+import { LEVEL_AT, LEVEL_LABEL, md, mdRange, wd, wday } from "@/features/flights/lib/days";
 import { DayPrices, type DayPoint } from "./day-prices";
 import { EditTrip, NewTrip } from "./trip-edit";
 import { HideFare } from "./hide-fare";
@@ -298,11 +298,14 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
           {now && <Status at={LEVEL_AT[w.level]}>{now}</Status>}
         </span>
         <span className="r-meta twhen">{mdRange(w.depart, w.return)}</span>
-        <span className="r-meta tfull">
-          {w.booked && `booked, ${shortName(places[0].name)}, `}
-          {wmd(w.depart)} to {wmd(w.return)}
-          {w.pto.length > 0 && `, ${w.pto.length} pto`}
-        </span>
+        {!w.booked && (
+          <span className="r-meta tfull">
+            <span>
+              {wday(w.depart)} to {wday(w.return)}
+            </span>
+            {w.pto.length > 0 && <span>{w.pto.length} pto</span>}
+          </span>
+        )}
         {(best || w.booked) && <span className="r-meta twhere">{places[0].name}</span>}
         {best ? (
           <span className={cx("amount tprice", best.is_deal && "in")}>{best.price}</span>
@@ -342,13 +345,19 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
   const hasPlan = briefsEnabled() || briefFor(w, p.code).status !== "none";
   const stays = (["hotel", "rental"] as const).flatMap(kind => p.stays.find(g => g.kind === kind && g.items.length) ?? []);
   const plan = hasPlan && (
-    <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className="btn">
+    <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className={w.booked ? "btn primary" : "btn"}>
       plan
     </Link>
   );
   return (
     <div className="pbody">
-      {p.best ? <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} /> : plan}
+      {w.booked ? (
+        <Going trip={w} name={shortName(p.name)} plan={plan} />
+      ) : p.best ? (
+        <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} />
+      ) : (
+        plan
+      )}
       {stays.length > 0 && (
         <div className="pmore">
           {stays.map(g => (
@@ -357,6 +366,33 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
         </div>
       )}
       {!p.best && !stays.length && !hasPlan && !w.booked && <p className="hint">nothing found here yet</p>}
+    </div>
+  );
+}
+
+// A booked trip: where, big as a price would be, then when and what it costs in
+// days off, each under its own name.
+function Going({ trip: w, name, plan }: { trip: Trip; name: string; plan: React.ReactNode }) {
+  const facts = [
+    ["leave", wday(w.depart)],
+    ["come home", wday(w.return)],
+    ["pto", w.pto.length ? plural(w.pto.length, "day") : "none"],
+  ];
+  return (
+    <div className="dpick">
+      <div className="dbuy">
+        <b className="amount">{name}</b>
+        <span className="deal">booked</span>
+        <span className="dact">{plan}</span>
+      </div>
+      <dl className="facts">
+        {facts.map(([what, value]) => (
+          <div key={what}>
+            <dt>{what}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

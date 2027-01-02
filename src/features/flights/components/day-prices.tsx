@@ -5,7 +5,7 @@ import { Out } from "@/components/out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/features/flights/server/flights";
 import { addDays } from "@/lib/dates";
-import { fmt, versusUsual, wd, wmd } from "@/features/flights/lib/days";
+import { fmt, versusUsual, wd, wday, wmd } from "@/features/flights/lib/days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
 export type DayPoint = FlexPoint & { from?: string };
@@ -87,11 +87,11 @@ export function DayPrices({
             {plan}
           </span>
         </div>
-        <p>
+        <p className="apart">
           <span className="dwhen">
-            {wmd(picked.depart)} to {wmd(picked.return)}
+            {wday(picked.depart)} to {wday(picked.return)}
           </span>
-          {picked.from && `, from ${picked.from}`}
+          {picked.from && <span>from {picked.from}</span>}
         </p>
         {!at.has(0) && <p>no price found for your dates</p>}
       </div>

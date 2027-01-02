@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Out } from "@/components/out";
 import { TopBar } from "@/components/top-bar";
+import { plural } from "@/lib/text";
 import { requireApp } from "@/server/auth";
 import { briefFor, briefsEnabled, topUp, tripPlaces, type Category, type Events, type Guide, type GuideItem, type Itinerary, type Source } from "@/features/flights/server/briefs";
 import { loadFlights } from "@/features/flights/server/flights";
@@ -51,8 +52,9 @@ export async function BriefPage({ params }: { params: Promise<{ trip: string; co
     <div className="flights-page shell">
       <TopBar title={place.name} parent={{ href: `/flights#${trip.id}`, label: "flights" }} />
       <main className="brief column">
-        <p className="sub">
-          {mdRange(trip.depart, trip.return)}, {trip.nights} nights
+        <p className="sub apart">
+          <span>{mdRange(trip.depart, trip.return)}</span>
+          <span>{plural(trip.nights, "night")}</span>
         </p>
 
         {!briefsEnabled() && b.status === "none" && (
