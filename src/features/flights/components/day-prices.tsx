@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HaulIcon } from "@/components/haul-icon";
 import { Out } from "@/components/out";
 import { cx } from "@/lib/text";
@@ -22,21 +22,19 @@ const FULL_SWELL = 0.25;
 // One place's prices as a tide: a day you could leave every so often along the
 // shore (same number of nights), the water as high as its price. Cheap is low
 // tide. The boat is on the day that's picked, the cheapest to begin with, and
-// the lines above say how good its price is and which days those are, with where
-// to buy it and the plan beside. A price is only
+// its price, how good that is and which days those are sit above, each under its
+// own name, with where to buy it at the end. A price is only
 // written on the shore where it changes.
 export function DayPrices({
   depart,
   flex,
   points,
   best,
-  plan,
 }: {
   depart: string;
   flex: number;
   points: DayPoint[];
   best: DayPoint;
-  plan: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(best.shift);
@@ -68,32 +66,35 @@ export function DayPrices({
     return () => seen.disconnect();
   }, []);
 
-  const versus = versusUsual(picked);
 
   return (
     <div>
       <div className="dpick" aria-live="polite">
-        <div className="dbuy">
-          <b className="amount">{picked.price}</b>
-          {versus && (
-            <span className={picked.is_deal ? "deal" : undefined} title={picked.usual ? `usually ${picked.usual}` : undefined}>
-              {versus}
-            </span>
+        <dl className="facts">
+          <div className="fbig">
+            <dt className={cx(picked.is_deal && "deal")} title={picked.usual ? `usually ${picked.usual}` : undefined}>
+              {versusUsual(picked) || "flights"}
+            </dt>
+            <dd className="amount">{picked.price}</dd>
+          </div>
+          <div>
+            <dt>leave</dt>
+            <dd>{wday(picked.depart)}</dd>
+          </div>
+          <div>
+            <dt>come home</dt>
+            <dd>{wday(picked.return)}</dd>
+          </div>
+          {picked.from && (
+            <div>
+              <dt>from</dt>
+              <dd>{picked.from}</dd>
+            </div>
           )}
-          <span className="dact">
-            <Out className="btn primary" href={picked.link} title="on Google Flights">
-              book
-            </Out>
-            {plan}
-          </span>
-        </div>
-        <p className="apart">
-          <span className="dwhen">
-            {wday(picked.depart)} to {wday(picked.return)}
-          </span>
-          {picked.from && <span>from {picked.from}</span>}
-        </p>
-        {!at.has(0) && <p>no price found for your dates</p>}
+        </dl>
+        <Out className="btn primary" href={picked.link} title="on Google Flights">
+          book
+        </Out>
       </div>
       <div className="dsea" ref={box} role="group" aria-label="day you leave">
         <div className="dwater" style={{ "--days": days, height: DEEP } as React.CSSProperties}>
@@ -119,7 +120,14 @@ export function DayPrices({
             if (!p)
               return (
                 <span key={s} className="dcol">
-                  {s === 0 && day}
+                  {s === 0 && (
+                    <>
+                      <span className="dprice" style={{ top: LOW }}>
+                        no price
+                      </span>
+                      {day}
+                    </>
+                  )}
                 </span>
               );
             return (

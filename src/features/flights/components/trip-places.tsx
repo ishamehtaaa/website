@@ -7,7 +7,8 @@ import { changeTrip } from "@/features/flights/lib/save-settings";
 
 export type PlaceTab = { code: string; name: string; price?: string; deal?: boolean; panel: ReactNode };
 
-// A trip's places side by side, cheapest first, with one shown underneath.
+// A trip's places, cheapest first, and everything about the one picked: a list
+// down the side with it beside, or on phones a row to swipe with it underneath.
 // Which places they are is changed in "edit" (trip-edit.tsx).
 export function TripPlaces({ tabs }: { tabs: PlaceTab[] }) {
   const [picked, setPicked] = useState(tabs[0]?.code);
@@ -24,11 +25,13 @@ export function TripPlaces({ tabs }: { tabs: PlaceTab[] }) {
         ))}
       </div>
       {/* all of them stay mounted, so going back keeps the day you'd picked */}
-      {tabs.map(t => (
-        <div key={t.code} hidden={t.code !== shown}>
-          {t.panel}
-        </div>
-      ))}
+      <div className="spanel">
+        {tabs.map(t => (
+          <div key={t.code} hidden={t.code !== shown}>
+            {t.panel}
+          </div>
+        ))}
+      </div>
     </>
   );
 }

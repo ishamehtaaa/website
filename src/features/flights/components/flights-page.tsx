@@ -284,28 +284,22 @@ function placesOf(w: Trip): PlaceInfo[] {
 
 // Closed: a line with its name, when, and the cheapest place. A price well
 // under usual is green, and a trip to act on says so with a sun. The rest (how
-// good, which days, pto) waits until it's open. I can change it there (`mine`).
+// good, which days, pto) waits until it's open. Open, the line stays as it was,
+// with pto and edit where the place and price were. I can change it (`mine`).
 function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
   const surprises = w.surprises ?? [];
   const places = placesOf(w);
   const best = places[0]?.best;
   const now = NOW[w.level];
   return (
-    <details className="entry trip" id={w.id}>
+    <details className={cx("entry trip", w.booked && "going")} id={w.id}>
       <summary className="row">
         <span className="thead">
           <span className="r-title">{w.name}</span>
           {now && <Status at={LEVEL_AT[w.level]}>{now}</Status>}
         </span>
         <span className="r-meta twhen">{mdRange(w.depart, w.return)}</span>
-        {!w.booked && (
-          <span className="r-meta tfull">
-            <span>
-              {wday(w.depart)} to {wday(w.return)}
-            </span>
-            {w.pto.length > 0 && <span>{w.pto.length} pto</span>}
-          </span>
-        )}
+        {!w.booked && w.pto.length > 0 && <span className="r-meta tpto">{w.pto.length} pto</span>}
         {(best || w.booked) && <span className="r-meta twhere">{places[0].name}</span>}
         {best ? (
           <span className={cx("amount tprice", best.is_deal && "in")}>{best.price}</span>
@@ -345,7 +339,7 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
   const hasPlan = briefsEnabled() || briefFor(w, p.code).status !== "none";
   const stays = (["hotel", "rental"] as const).flatMap(kind => p.stays.find(g => g.kind === kind && g.items.length) ?? []);
   const plan = hasPlan && (
-    <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className={w.booked ? "btn primary" : "btn"}>
+    <Link href={`/flights/brief/${encodeURIComponent(w.id)}/${p.code}`} className={w.booked ? "btn primary" : "btn mplan"}>
       plan
     </Link>
   );
@@ -354,15 +348,14 @@ function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
       {w.booked ? (
         <Going trip={w} name={shortName(p.name)} plan={plan} />
       ) : p.best ? (
-        <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} />
-      ) : (
-        plan
-      )}
-      {stays.length > 0 && (
+        <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} />
+      ) : null}
+      {(stays.length > 0 || (plan && !w.booked)) && (
         <div className="pmore">
           {stays.map(g => (
             <StayList key={g.kind} group={g} />
           ))}
+          {!w.booked && plan}
         </div>
       )}
       {!p.best && !stays.length && !hasPlan && !w.booked && <p className="hint">nothing found here yet</p>}
@@ -380,12 +373,11 @@ function Going({ trip: w, name, plan }: { trip: Trip; name: string; plan: React.
   ];
   return (
     <div className="dpick">
-      <div className="dbuy">
-        <b className="amount">{name}</b>
-        <span className="deal">booked</span>
-        <span className="dact">{plan}</span>
-      </div>
       <dl className="facts">
+        <div className="fbig">
+          <dt className="deal">booked</dt>
+          <dd className="amount">{name}</dd>
+        </div>
         {facts.map(([what, value]) => (
           <div key={what}>
             <dt>{what}</dt>
@@ -393,6 +385,7 @@ function Going({ trip: w, name, plan }: { trip: Trip; name: string; plan: React.
           </div>
         ))}
       </dl>
+      {plan}
     </div>
   );
 }
@@ -405,7 +398,8 @@ function StayList({ group: { kind, items, guests, searched_at } }: { group: Stay
   return (
     <details className="st-kind">
       <summary title={`a night, for ${plural(guests, "guest")}, checked ${md(searched_at)}`}>
-        <span className="textlink">{kind === "hotel" ? "hotels" : "rentals"}</span> from {items[0].night} a night
+        <span className="st-k">{kind === "hotel" ? "hotels" : "rentals"}</span>
+        <span className="textlink">from {items[0].night} a night</span>
       </summary>
       <ul>
         {items.slice(0, STAY_SHOWN).map((s: Stay) => (
