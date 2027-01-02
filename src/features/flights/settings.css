@@ -17,7 +17,7 @@
   .ptoyear .rlabel { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--text-sm); }
   .addoff {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
     gap: var(--space-3);
     padding: var(--space-5) 0;
@@ -53,7 +53,7 @@
   .places { display: flex; flex-direction: column; gap: var(--space-6); }
   .pgrid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-5);
     border-top: 1px solid var(--line);
     @media (min-width: 641px) { grid-template-columns: repeat(4, 1fr); }

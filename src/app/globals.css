@@ -1003,6 +1003,8 @@ dialog.sheet {
   background: transparent;
   width: 100%;
   max-width: none;
+  max-height: calc(100% - var(--space-3));
+  overscroll-behavior: contain;
   margin: auto auto 0; /* pinned to the bottom edge */
   @media (min-width: 641px) {
     /* not auto: a modal dialog is pinned to both side edges, so auto would
@@ -1063,6 +1065,15 @@ dialog.sheet::backdrop {
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: 18px;
+  /* a long one on a phone: save stays in reach while it scrolls */
+  @media (max-width: 640px) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: var(--space-2) -22px calc(-22px - var(--safe-bottom));
+    padding: 10px 22px calc(22px + var(--safe-bottom));
+    background: var(--surface);
+  }
 }
 /* hide, remove and the like sit apart from cancel and ok */
 .modal .start { display: flex; gap: var(--space-2); margin-right: auto; }

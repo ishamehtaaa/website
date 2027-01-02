@@ -2,6 +2,9 @@
 .date-in {
   position: relative;
   display: block;
+  min-width: 0;
+  /* left to itself, an iPhone makes the field wider than the room it's given */
+  input { appearance: none; display: block; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 42px; margin: 0; @media (min-width: 641px) { min-height: 0; } }
   &:not([data-typing]) input {
     -webkit-text-fill-color: transparent;
     &::-webkit-datetime-edit { opacity: 0; }

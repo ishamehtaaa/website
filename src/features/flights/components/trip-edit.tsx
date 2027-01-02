@@ -153,7 +153,13 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
       <div className="field">
         <span>where</span>
         <div className="chips">
-          {w.destinations.map(nameOf).join(", ")}
+          {w.destinations.length > 0 && (
+            <ul className="epicked">
+              {w.destinations.map(code => (
+                <li key={code}>{nameOf(code)}</li>
+              ))}
+            </ul>
+          )}
           <PlacePicker
             label={w.destinations.length ? "change" : "+ place"}
             many
@@ -195,7 +201,7 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
                 <option value={0}>no, these dates</option>
                 {[1, 2, 3, 4, 5, 6, 7].map(n => (
                   <option key={n} value={n}>
-                    {plural(n, "day")} either way
+                    ± {plural(n, "day")}
                   </option>
                 ))}
               </select>
@@ -212,7 +218,12 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
       </div>
       {ok && (
         <div className="field">
-          <span>tap a day to change it. {[`${w.pto.length} pto`, ...left].join(", ")}</span>
+          <span className="ecost">
+            tap a day to change it
+            {[`${w.pto.length} pto`, ...left].map(said => (
+              <b key={said}>{said}</b>
+            ))}
+          </span>
           <div className="tdays">
             {weekdaysOf(w, years).map(d => (
               <button
