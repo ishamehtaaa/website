@@ -5,8 +5,7 @@ import { Out } from "@/components/out";
 import { cx } from "@/lib/text";
 import type { FlexPoint } from "@/features/flights/server/flights";
 import { addDays } from "@/lib/dates";
-import { BookedIt } from "./trip-booked";
-import { fmt, offBy, versusUsual, wd, wmd } from "@/features/flights/lib/days";
+import { fmt, versusUsual, wd, wmd } from "@/features/flights/lib/days";
 
 /** A priced day, and the airport it's from when a trip has more than one. */
 export type DayPoint = FlexPoint & { from?: string };
@@ -23,8 +22,8 @@ const FULL_SWELL = 0.25;
 // One place's prices as a tide: a day you could leave every so often along the
 // shore (same number of nights), the water as high as its price. Cheap is low
 // tide. The boat is on the day that's picked, the cheapest to begin with, and
-// the lines above say how good its price is, which days those are and what your
-// own dates cost, with where to buy it and the plan beside. A price is only
+// the lines above say how good its price is and which days those are, with where
+// to buy it and the plan beside. A price is only
 // written on the shore where it changes.
 export function DayPrices({
   depart,
@@ -32,15 +31,12 @@ export function DayPrices({
   points,
   best,
   plan,
-  place,
 }: {
   depart: string;
   flex: number;
   points: DayPoint[];
   best: DayPoint;
   plan: ReactNode;
-  /** when it's mine to say I've booked it */
-  place?: { code: string; name: string };
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(best.shift);
@@ -73,7 +69,6 @@ export function DayPrices({
   }, []);
 
   const versus = versusUsual(picked);
-  const yours = at.get(0);
 
   return (
     <div>
@@ -90,25 +85,15 @@ export function DayPrices({
               book
             </Out>
             {plan}
-            {place && <BookedIt key={picked.shift} trip={depart} {...place} depart={picked.depart} return_on={picked.return} />}
           </span>
         </div>
         <p>
           <span className="dwhen">
             {wmd(picked.depart)} to {wmd(picked.return)}
           </span>
-          , {picked.shift === 0 ? "your dates" : offBy(picked.shift)}
           {picked.from && `, from ${picked.from}`}
         </p>
-        {!yours && <p>no price found for your dates</p>}
-        {yours && picked !== yours && (
-          <p>
-            your dates are{" "}
-            <button type="button" className="textlink" onClick={() => setShift(0)}>
-              {yours.price}
-            </button>
-          </p>
-        )}
+        {!at.has(0) && <p>no price found for your dates</p>}
       </div>
       <div className="dsea" ref={box} role="group" aria-label="day you leave">
         <div className="dwater" style={{ "--days": days, height: DEEP } as React.CSSProperties}>

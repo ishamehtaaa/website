@@ -28,7 +28,7 @@ export function Places({
 
   async function remove(code: string) {
     const going = s.travel_windows.find(w => w.booked === code);
-    if (going) throw new ApiError(400, `“${going.name}” is booked to there`);
+    if (going) throw new ApiError(400, `“${going.name}” is booked to there. change the trip first`);
     const only = tripsWith(code).find(w => w.destinations.length === 1);
     if (only) throw new ApiError(400, `it's the only place on “${only.name}”. change the trip first`);
     await commit(

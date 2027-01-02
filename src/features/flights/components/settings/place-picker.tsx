@@ -19,8 +19,6 @@ export function PlacePicker({
   haulOf,
   onPick,
   onNew,
-  onOpen,
-  onClose,
 }: {
   label?: string;
   many?: boolean;
@@ -30,11 +28,9 @@ export function PlacePicker({
   haulOf: HaulOf;
   onPick: (code: string) => void;
   onNew: (a: Airport) => void;
-  onOpen?: () => void;
-  onClose?: () => void;
 }) {
   return (
-    <Picker label={label} many={many} onOpen={onOpen} onClose={onClose}>
+    <Picker label={label} many={many}>
       {({ needle, airports, err, picked }) => {
         const mine = places
           .filter(p => !needle || p.name.toLowerCase().includes(needle) || p.code.toLowerCase().includes(needle))

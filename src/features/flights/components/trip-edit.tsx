@@ -18,15 +18,15 @@ import { PlacePicker } from "@/features/flights/components/settings/place-picker
 import { marksFor, ptoIn, ptoLeft, weekdaysOf, yearOf, type DayUse, type PtoYear } from "@/features/flights/lib/timeoff";
 
 // "edit" on a trip, and "+ trip" in the top bar: the same small panel, over
-// the page, and the only place trips are changed. An open trip's places change
-// in its own row (trip-places.tsx), so only a new one asks for them here.
+// the page, and the only place trips are changed: where, when, and which place is
+// booked. Booking one stops the prices and plans for the rest, on these dates.
 
 const NEXT_USE: Record<DayUse, DayUse> = { pto: "wfh", wfh: "off", off: "pto" };
 
 // What the panel needs: my settings as they are now, and my pto by year.
 type Loaded = { mine: SettingsPayload; years: PtoYear[] };
 
-export function useTripPanel() {
+function useTripPanel() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const open = () =>
     attempt("couldn't open that", async () => {
@@ -86,7 +86,8 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
   const ok = nights >= 1 && nights <= 60;
   const places = [...mine.settings.destinations.curated, ...added];
   const nameOf = (code: string) => shortName(places.find(p => p.code === code)?.name ?? code);
-  const setPlaces = (destinations: string[]) => setW({ ...w, destinations });
+  const setPlaces = (destinations: string[]) =>
+    setW({ ...w, destinations, booked: w.booked && destinations.includes(w.booked) ? w.booked : null });
 
   function setDates(depart: string, return_on: string) {
     // moving the day it leaves moves the whole trip
@@ -129,8 +130,10 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
     if (!next.name) return setError("give the trip a name");
     if (!ok) return setError("a trip is 1 to 60 nights");
     if (!w.destinations.length) return setError("pick at least one place");
+    const fresh = added.filter(p => w.destinations.includes(p.code));
+    const said = next.booked ? (next.booked === old?.booked ? "saved" : `booked, ${nameOf(next.booked)} it is`) : undefined;
     return send(
-      () => (old ? changeTrip(old.depart, () => next, [], next.booked ? "saved" : undefined) : addTrip(next, added.filter(p => w.destinations.includes(p.code)))),
+      () => (old ? changeTrip(old.depart, () => next, fresh, said) : addTrip(next, fresh, said)),
       `#w-${w.depart}`,
     );
   }
@@ -147,26 +150,36 @@ function TripPanel({ mine, years, old, onClose }: Loaded & { old?: TravelWindow;
       <Field label="name">
         <input value={w.name} placeholder="spring long weekend" onChange={e => setW({ ...w, name: e.target.value })} />
       </Field>
-      {!old && (
-        <div className="field">
-          <span>where</span>
-          <div className="chips">
-            {w.destinations.map(nameOf).join(", ")}
-            <PlacePicker
-              label={w.destinations.length ? "change" : "+ place"}
-              many
-              places={places}
-              chosen={w.destinations}
-              haulOf={p => p.haul ?? mine.hauls[p.code] ?? "medium"}
-              onPick={code => setPlaces(flip(w.destinations, code))}
-              onNew={a => {
-                setAdded([...added, { code: a.iata, name: placeName(a) }]);
-                setPlaces([...w.destinations, a.iata]);
-              }}
-            />
-            <CopyPlaces trips={others} chosen={w.destinations} nameOf={nameOf} onCopy={codes => setPlaces([...w.destinations, ...codes])} />
-          </div>
+      <div className="field">
+        <span>where</span>
+        <div className="chips">
+          {w.destinations.map(nameOf).join(", ")}
+          <PlacePicker
+            label={w.destinations.length ? "change" : "+ place"}
+            many
+            places={places}
+            chosen={w.destinations}
+            haulOf={p => p.haul ?? mine.hauls[p.code] ?? "medium"}
+            onPick={code => setPlaces(flip(w.destinations, code))}
+            onNew={a => {
+              setAdded([...added, { code: a.iata, name: placeName(a) }]);
+              setPlaces([...w.destinations, a.iata]);
+            }}
+          />
+          {!old && <CopyPlaces trips={others} chosen={w.destinations} nameOf={nameOf} onCopy={codes => setPlaces([...w.destinations, ...codes])} />}
         </div>
+      </div>
+      {w.destinations.length > 0 && (
+        <Field label="booked">
+          <select value={w.booked ?? ""} onChange={e => setW({ ...w, booked: e.target.value || null })}>
+            <option value="">not yet</option>
+            {w.destinations.map(code => (
+              <option key={code} value={code}>
+                {nameOf(code)}
+              </option>
+            ))}
+          </select>
+        </Field>
       )}
       <div className="tdates">
         <Field label="leave">

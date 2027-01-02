@@ -11,7 +11,6 @@ import { LEVEL_AT, LEVEL_LABEL, md, mdRange, wd, wmd } from "@/features/flights/
 import { DayPrices, type DayPoint } from "./day-prices";
 import { EditTrip, NewTrip } from "./trip-edit";
 import { HideFare } from "./hide-fare";
-import { BookedIt, NotBooked } from "./trip-booked";
 import { AddPlace, TripPlaces } from "./trip-places";
 import { shortName } from "@/features/flights/lib/hauls";
 import { OpenOnHash } from "./open-on-hash";
@@ -315,17 +314,15 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
       <div className="tbody">
         {mine && <EditTrip depart={w.depart} />}
         {w.booked ? (
-          <PlacePanel trip={w} place={places[0]} mine={mine} />
+          <PlacePanel trip={w} place={places[0]} />
         ) : (
           <TripPlaces
-            depart={w.depart}
-            editable={mine}
             tabs={places.map(p => ({
               code: p.code,
               name: shortName(p.name),
               price: p.best?.price,
               deal: p.best?.is_deal,
-              panel: <PlacePanel trip={w} place={p} mine={mine} />,
+              panel: <PlacePanel trip={w} place={p} />,
             }))}
           />
         )}
@@ -341,7 +338,7 @@ function TripRow({ trip: w, mine }: { trip: Trip; mine: boolean }) {
   );
 }
 
-function PlacePanel({ trip: w, place: p, mine }: { trip: Trip; place: PlaceInfo; mine: boolean }) {
+function PlacePanel({ trip: w, place: p }: { trip: Trip; place: PlaceInfo }) {
   const hasPlan = briefsEnabled() || briefFor(w, p.code).status !== "none";
   const stays = (["hotel", "rental"] as const).flatMap(kind => p.stays.find(g => g.kind === kind && g.items.length) ?? []);
   const plan = hasPlan && (
@@ -349,19 +346,9 @@ function PlacePanel({ trip: w, place: p, mine }: { trip: Trip; place: PlaceInfo;
       plan
     </Link>
   );
-  const place = mine ? { code: p.code, name: shortName(p.name) } : undefined;
   return (
     <div className="pbody">
-      {p.best ? (
-        <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} place={place} />
-      ) : (
-        <div className="pacts">
-          {plan}
-          {w.booked
-            ? mine && <NotBooked trip={w.depart} />
-            : place && <BookedIt trip={w.depart} {...place} depart={w.depart} return_on={w.return} />}
-        </div>
-      )}
+      {p.best ? <DayPrices depart={w.depart} flex={w.flex_days} points={p.points} best={p.best} plan={plan} /> : plan}
       {stays.length > 0 && (
         <div className="pmore">
           {stays.map(g => (

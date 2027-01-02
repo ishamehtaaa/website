@@ -36,9 +36,9 @@ export async function changeTrip(depart: string, make: (w: TravelWindow) => Trav
   flash(said);
 }
 
-export async function addTrip(trip: TravelWindow, added: Destination[]) {
+export async function addTrip(trip: TravelWindow, added: Destination[], said = "trip added, prices soon") {
   await change(s => ({ ...withPlaces(s, added), travel_windows: [...s.travel_windows, trip] }));
-  flash("trip added, prices soon");
+  flash(said);
 }
 
 export async function removeTrip(depart: string) {

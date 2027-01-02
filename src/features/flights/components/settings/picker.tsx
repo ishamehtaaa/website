@@ -41,14 +41,10 @@ export type Search = { needle: string; airports: Airport[]; err: string | null; 
 export function Picker({
   label,
   many,
-  onOpen,
-  onClose,
   children,
 }: {
   label: string;
   many?: boolean;
-  onOpen?: () => void;
-  onClose?: () => void;
   children: (search: Search) => ReactNode;
 }) {
   const [q, setQ] = useState("");
@@ -86,11 +82,9 @@ export function Picker({
           unlift.current?.();
           unlift.current = null;
           if (e.newState === "open") {
-            onOpen?.();
             if (window.matchMedia(PHONE).matches) unlift.current = liftAboveKeyboard(e.currentTarget);
           } else {
             setQ("");
-            onClose?.();
           }
         }}
       >

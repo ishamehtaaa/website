@@ -16,9 +16,6 @@ export function mdRange(a: string, b: string): string {
   return `${start} to ${a.slice(0, 7) === b.slice(0, 7) ? fmt(b, { day: "numeric" }) + `, ${b.slice(0, 4)}` : md(b)}`;
 }
 
-// "5 days early": how far a price's dates are from the trip's own
-export const offBy = (shift: number) => `${Math.abs(shift)} ${Math.abs(shift) === 1 ? "day" : "days"} ${shift < 0 ? "early" : "later"}`;
-
 // How a price compares with what Google says it usually costs. Within 5% is
 // just the usual price; empty when Google doesn't say.
 export function versusUsual(p: { price_num: number; usual?: string | null; is_deal: boolean }): string {
